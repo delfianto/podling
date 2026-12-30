@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extractEpochFromFilename,
+  parseCaptionEntriesResponse,
   parseCheckpointsResponse,
   parseDatasetsResponse,
   parseLossResponse,
@@ -16,6 +17,17 @@ describe("API Zod normalization schemas", () => {
     expect(datasets).toHaveLength(1);
     expect(datasets[0]?.count).toBe(580);
     expect(datasets[0]?.captioned).toBe(580);
+  });
+
+  it("retains images with null or absent captions alongside captioned images", () => {
+    const entries = parseCaptionEntriesResponse({
+      items: [
+        { name: "one.jpg", path: "/one.jpg", caption: null },
+        { name: "two.jpg", path: "/two.jpg", caption: "a landscape" },
+        { name: "three.jpg", path: "/three.jpg" },
+      ],
+    });
+    expect(entries.map((entry) => entry.caption)).toEqual(["", "a landscape", ""]);
   });
 
   it("extracts checkpoint epoch numbers from safetensors filenames when omitted", () => {

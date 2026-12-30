@@ -247,7 +247,10 @@ export function parseLossResponse(raw: unknown): LossDataPoint[] {
 const CaptionEntrySchema = z.looseObject({
   name: z.string(),
   path: z.string(),
-  caption: z.string().optional().default(""),
+  caption: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? ""),
   width: z.number().optional(),
   height: z.number().optional(),
   removed: z.boolean().optional(),
