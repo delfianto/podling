@@ -14,10 +14,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
 </script>
 
 <template>
-  <BaseCard
-    title="Compute Devices &amp; Host Storage Telemetry"
-    subtitle="Real-time multi-GPU VRAM allocation, thermal headroom, host memory, and container workspace capacity."
-  >
+  <BaseCard title="Hardware" subtitle="GPU memory, temperature and host resource usage.">
     <template #icon>
       <HardDrive class="h-4 w-4 text-info" />
     </template>
@@ -33,7 +30,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
           :key="gpu.index"
           class="rounded-lg border border-hairline bg-base-300/60 p-3.5 space-y-2.5"
         >
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <Cpu
                 class="h-4 w-4 shrink-0"
@@ -61,7 +58,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
           </div>
 
           <div class="space-y-1">
-            <div class="flex items-center justify-between font-mono text-[11px] text-subtle">
+            <div class="flex items-center justify-between font-mono text-caption text-subtle">
               <span>
                 VRAM: {{ formatBytes(gpu.vramUsedBytes) }} / {{ formatBytes(gpu.vramTotalBytes) }}
               </span>
@@ -86,7 +83,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="rounded-lg border border-hairline bg-base-300/60 p-3">
           <div
-            class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted"
+            class="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wider text-muted"
           >
             <Activity class="h-3.5 w-3.5 text-info" />
             <span>Host CPU</span>
@@ -94,7 +91,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
           <div class="mt-1 font-mono text-xs font-semibold text-base-content">
             {{ stats.cpu_util ?? 0 }}% Utilization
           </div>
-          <div class="mt-1 font-mono text-[11px] text-muted">
+          <div class="mt-1 font-mono text-caption text-muted">
             Temp: {{ stats.cpu_temp ? `${stats.cpu_temp}°C` : "—" }} · Peak VRAM:
             {{ formatBytes(stats.vram_peak) }}
           </div>
@@ -102,7 +99,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
 
         <div class="rounded-lg border border-hairline bg-base-300/60 p-3">
           <div
-            class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted"
+            class="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wider text-muted"
           >
             <Layers class="h-3.5 w-3.5 text-info" />
             <span>System Memory</span>
@@ -110,14 +107,14 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
           <div class="mt-1 font-mono text-xs font-semibold text-base-content">
             {{ formatBytes(stats.ram[0]) }} / {{ formatBytes(stats.ram[1]) }}
           </div>
-          <div class="mt-1 font-mono text-[11px] text-muted">
+          <div class="mt-1 font-mono text-caption text-muted">
             RAM Peak: {{ formatBytes(stats.ram_peak) }}
           </div>
         </div>
 
         <div class="rounded-lg border border-hairline bg-base-300/60 p-3">
           <div
-            class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted truncate"
+            class="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wider text-muted truncate"
           >
             <HardDrive class="h-3.5 w-3.5 text-muted shrink-0" />
             <span class="truncate">Storage ({{ stats.disk.path }})</span>
@@ -125,7 +122,7 @@ const gpus = computed(() => resolveAvailableGpus(props.stats));
           <div class="mt-1 font-mono text-xs font-semibold text-base-content">
             {{ formatBytes(stats.disk.free) }} Free
           </div>
-          <div class="mt-1 font-mono text-[11px] text-muted">
+          <div class="mt-1 font-mono text-caption text-muted">
             Total: {{ formatBytes(stats.disk.total) }}
           </div>
         </div>

@@ -18,6 +18,7 @@ onMounted(async () => {
 <template>
   <div class="h-full overflow-y-auto bg-canvas p-6">
     <div class="mx-auto max-w-6xl space-y-6">
+      <h1 class="workspace-heading">System settings</h1>
       <!-- Section 1: UI Ergonomics & Density -->
       <SystemErgonomicsCard />
 

@@ -17,8 +17,8 @@ withDefaults(
 
 <template>
   <section
-    class="rounded-xl border border-hairline"
-    :class="[elevated ? 'bg-base-300' : 'bg-base-200/80', padded ? 'p-4 sm:p-5' : '']"
+    class="rounded-lg border border-hairline"
+    :class="[elevated ? 'bg-base-300' : 'bg-base-200', padded ? 'p-4 sm:p-5' : '']"
   >
     <div
       v-if="title || $slots.header || $slots.actions"
@@ -31,7 +31,7 @@ withDefaults(
         <div class="flex items-center gap-2.5 min-w-0">
           <slot name="icon" />
           <div class="min-w-0">
-            <h2 class="text-sm font-semibold text-base-content truncate">{{ title }}</h2>
+            <h2 class="panel-title">{{ title }}</h2>
             <p v-if="subtitle" class="text-xs text-muted">{{ subtitle }}</p>
           </div>
         </div>

@@ -60,10 +60,10 @@ const subtitleText = computed(() => {
         class="fixed top-14 right-5 z-50 w-96 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md select-none"
         :class="
           isSuccess
-            ? 'border-success/60 bg-[#0a180f]/95 shadow-success/10 text-base-content'
+            ? 'border-success/60 bg-base-200 shadow-success/10 text-base-content'
             : isWarningOnly
-              ? 'border-warning/70 bg-[#1c1608]/95 shadow-warning/15 text-base-content'
-              : 'border-error/70 bg-[#1c0a0c]/95 shadow-error/15 text-base-content'
+              ? 'border-warning/70 bg-base-200 shadow-warning/15 text-base-content'
+              : 'border-error/70 bg-base-200 shadow-error/15 text-base-content'
         "
         role="alert"
         aria-live="assertive"

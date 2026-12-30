@@ -1,56 +1,47 @@
 <script setup lang="ts">
-import { Sliders } from "@lucide/vue";
+import { Sun, Moon } from "@lucide/vue";
 import { BaseCard, BasePillGroup, BaseToggle } from "@/components/common";
-import { useSystemStore } from "@/stores/system";
-
-const systemStore = useSystemStore();
+import { useSystemStore, type Appearance, type UiDensity, type FontScale } from "@/stores/system";
+const system = useSystemStore();
 </script>
-
 <template>
-  <BaseCard>
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
-        <Sliders class="h-4 w-4 text-primary" />
-        <div>
-          <h2 class="text-sm font-semibold text-base-content">
-            UI Density &amp; Pedagogical Prose Mode
-          </h2>
-          <p class="text-xs text-muted">
-            Customize typography scale, control spacing, and whether inline parameter guides are
-            expanded by default.
-          </p>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- Font Scale Selector -->
+  <BaseCard title="Display">
+    <div class="flex flex-wrap gap-x-10 gap-y-4 items-center text-xs text-subtle">
+      <div class="space-y-2">
+        <p>Appearance</p>
         <BasePillGroup
-          :model-value="systemStore.fontScale"
+          :model-value="system.theme"
           :options="[
-            { value: 'normal', label: 'Normal (16px)' },
-            { value: 'large', label: 'Large (18px)' },
-            { value: 'xlarge', label: 'XL (20px)' },
+            { value: 'light', label: 'Light', icon: Sun },
+            { value: 'dark', label: 'Dark', icon: Moon },
           ]"
-          @update:model-value="
-            (val) => systemStore.setFontScale(val as 'normal' | 'large' | 'xlarge')
-          "
+          @update:model-value="system.theme = $event as Appearance"
         />
-
-        <BasePillGroup
-          :model-value="systemStore.density"
-          :options="[
-            { value: 'default', label: 'Standard (34px)' },
-            { value: 'compact', label: 'Compact (28px)' },
-          ]"
-          @update:model-value="(val) => (systemStore.density = val as 'default' | 'compact')"
-        />
-
-        <div
-          class="flex h-8.5 items-center gap-2 rounded-lg border border-hairline bg-base-300/60 px-3 text-xs select-none hover:border-primary/40 transition"
-        >
-          <BaseToggle v-model="systemStore.explainMode" size="compact" label="Show Explain Prose" />
-        </div>
       </div>
+      <div class="space-y-2">
+        <p>Text size</p>
+        <BasePillGroup
+          :model-value="system.fontScale"
+          :options="[
+            { value: 'normal', label: 'Normal' },
+            { value: 'large', label: 'Large' },
+            { value: 'xlarge', label: 'Extra large' },
+          ]"
+          @update:model-value="system.setFontScale($event as FontScale)"
+        />
+      </div>
+      <div class="space-y-2">
+        <p>Spacing</p>
+        <BasePillGroup
+          :model-value="system.density"
+          :options="[
+            { value: 'default', label: 'Standard' },
+            { value: 'compact', label: 'Compact' },
+          ]"
+          @update:model-value="system.density = $event as UiDensity"
+        />
+      </div>
+      <BaseToggle v-model="system.explainMode" label="Show field explanations" />
     </div>
   </BaseCard>
 </template>

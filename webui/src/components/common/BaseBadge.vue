@@ -44,7 +44,7 @@ const variantClass = computed(() => {
 });
 
 const sizeClass = computed(() => {
-  return props.size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-1.5 py-0.5 text-[10px]";
+  return props.size === "sm" ? "px-2 py-0.5 text-caption" : "px-1.5 py-0.5 text-caption";
 });
 </script>
 

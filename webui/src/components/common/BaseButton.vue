@@ -12,13 +12,13 @@ export type ButtonVariant =
   | "error";
 
 export type ButtonSize =
-  | "default" // 38.25px (h-8.5 rounded-lg) - Primary actions, modals, toolbar controls
-  | "compact" // 33.75px (h-7.5 rounded-md) - List items, card CTAs, banner actions
-  | "pill" // 33.75px (h-7.5 rounded-md) - Segmented pills inside BasePillGroup
-  | "square-default" // 38.25px × 38.25px (h-8.5 w-8.5 rounded-lg) - Square icon button
-  | "square-compact" // 33.75px × 33.75px (h-7.5 w-7.5 rounded-md) - Steppers, reorder, delete
+  | "default" // 34px (h-8.5 rounded-lg) - Primary actions, modals, toolbar controls
+  | "compact" // 30px (h-7.5 rounded-md) - List items, card CTAs, banner actions
+  | "pill" // 30px (h-7.5 rounded-md) - Segmented pills inside BasePillGroup
+  | "square-default" // 34px × 34px (h-8.5 w-8.5 rounded-lg) - Square icon button
+  | "square-compact" // 30px × 30px (h-7.5 w-7.5 rounded-md) - Steppers, reorder, delete
   | "icon-xs" // 24px × 24px (h-6 w-6 rounded) - Ultra-compact row icon button
-  | "xs"; // 24px (h-6 rounded px-2 text-[11px] gap-1) - Compact inline actions & badges
+  | "xs"; // 24px (h-6 rounded px-2 text-caption gap-1) - Compact inline actions & badges
 
 const props = withDefaults(
   defineProps<{
@@ -50,24 +50,24 @@ const variantClasses = computed(() => {
   if (props.size === "pill") {
     if (props.active) {
       if (props.variant === "warning") {
-        return "bg-warning text-warning-content shadow-xs";
+        return "bg-warning text-warning-content";
       }
       if (props.variant === "neutral") {
-        return "bg-neutral text-neutral-content shadow-xs";
+        return "bg-neutral text-neutral-content";
       }
-      return "bg-primary text-primary-content shadow-xs";
+      return "bg-primary/12 text-primary";
     }
     return "btn-ghost text-subtle hover:text-base-content";
   }
 
   // Active state for non-pill buttons (e.g. toggles)
   if (props.active) {
-    return "bg-primary text-primary-content shadow-xs";
+    return "bg-primary text-primary-content";
   }
 
   switch (props.variant) {
     case "primary":
-      return "btn-primary text-primary-content shadow-xs hover:brightness-105";
+      return "btn-primary text-primary-content hover:brightness-105";
     case "secondary":
       return "btn-secondary text-secondary-content shadow-xs hover:brightness-105";
     case "neutral":
@@ -82,7 +82,7 @@ const variantClasses = computed(() => {
       return "btn-ghost border-0 bg-transparent text-subtle hover:bg-base-200/60 hover:text-base-content";
     case "ghost":
     default:
-      return "btn-ghost border border-hairline bg-base-200 text-subtle hover:text-base-content hover:border-primary/50";
+      return "btn-ghost border-transparent text-subtle hover:bg-surface-hover hover:text-base-content";
   }
 });
 
@@ -93,7 +93,7 @@ const sizeClasses = computed(() => {
     case "compact":
       return "btn-sm h-7.5 rounded-md px-2.5 text-xs gap-1.5";
     case "pill":
-      return "btn-sm h-7.5 join-item border-0 px-3.5 text-xs font-semibold rounded-md gap-1.5";
+      return "btn-sm h-7.5 border-0 px-2.5 text-xs font-semibold rounded-md gap-1.5";
     case "square-default":
       return "btn-sm h-8.5 w-8.5 p-0 rounded-lg gap-0";
     case "square-compact":
@@ -101,7 +101,7 @@ const sizeClasses = computed(() => {
     case "icon-xs":
       return "btn-xs h-6 w-6 p-0 rounded gap-0 min-h-0";
     case "xs":
-      return "btn-xs h-6 rounded px-2 text-[11px] gap-1 min-h-0 font-medium";
+      return "btn-xs h-6 rounded px-2 text-caption gap-1 min-h-0 font-medium";
     default:
       return "btn-sm h-8.5 rounded-lg px-3 text-xs gap-1.5";
   }
@@ -113,7 +113,7 @@ const sizeClasses = computed(() => {
     :type="type"
     :title="title"
     :disabled="disabled || loading"
-    class="btn transition inline-flex items-center justify-center font-sans font-semibold cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed"
+    class="btn transition inline-flex items-center justify-center font-sans cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed"
     :class="[sizeClasses, variantClasses]"
     @click="emit('click', $event)"
   >

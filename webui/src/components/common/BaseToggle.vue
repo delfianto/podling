@@ -119,6 +119,7 @@ const activeTrackBgClass = computed(() => {
       :name="name"
       type="button"
       role="switch"
+      :aria-label="label || title"
       :aria-checked="isChecked"
       :disabled="disabled"
       class="group relative inline-flex shrink-0 cursor-pointer rounded-full border transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100 disabled:cursor-not-allowed select-none"
@@ -135,11 +136,7 @@ const activeTrackBgClass = computed(() => {
       <span
         aria-hidden="true"
         class="pointer-events-none inline-block rounded-full shadow-md transition-all duration-200 ease-in-out"
-        :class="[
-          thumbSizeClass,
-          thumbTranslateClass,
-          isChecked ? 'bg-white shadow-xs' : 'bg-subtle group-hover:bg-white shadow-xs',
-        ]"
+        :class="[thumbSizeClass, thumbTranslateClass, isChecked ? 'bg-base-100' : 'bg-subtle']"
       >
         <slot name="thumb" :checked="isChecked" />
       </span>

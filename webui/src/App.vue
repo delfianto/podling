@@ -3,9 +3,9 @@ import { onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
 import { ApiError, apiGet, setUnauthorizedHandler } from "@/api/client";
-import AppIconRail from "@/components/shell/AppIconRail.vue";
+import AppHeader from "@/components/shell/AppHeader.vue";
 import LoginGateScreen from "@/components/shell/LoginGateScreen.vue";
-import TopTelemetryBar from "@/components/shell/TopTelemetryBar.vue";
+
 import PlanOverlayPopup from "@/components/common/PlanOverlayPopup.vue";
 import { useSchemaStore } from "@/stores/schema";
 import { useRunStore } from "@/stores/run";
@@ -147,26 +147,22 @@ onUnmounted(() => {
 
 <template>
   <div
-    data-theme="fizgig"
-    class="flex h-screen w-screen overflow-hidden bg-base-100 text-base-content antialiased selection:bg-primary/30"
+    class="flex flex-col h-dvh w-full overflow-hidden bg-base-100 text-base-content antialiased selection:bg-primary/30"
   >
     <LoginGateScreen v-if="requiresAuth" @authenticated="initializeWorkspace" />
 
     <template v-else-if="authChecked">
-      <AppIconRail @logged-out="handleLoggedOut" />
+      <AppHeader @logged-out="handleLoggedOut" />
 
-      <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopTelemetryBar />
-        <div class="min-h-0 flex-1 overflow-hidden">
-          <RouterView />
-        </div>
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <RouterView />
       </div>
 
       <PlanOverlayPopup />
     </template>
 
     <Teleport to="body">
-      <Toaster theme="dark" rich-colors position="bottom-right" />
+      <Toaster :theme="systemStore.theme" rich-colors position="bottom-right" />
     </Teleport>
   </div>
 </template>

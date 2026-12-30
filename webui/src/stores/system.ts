@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { type LocalBundlesResponse } from "@shared/types";
 import { apiGet, apiPost } from "@/api/client";
 
+export type Appearance = "light" | "dark";
 export type UiDensity = "default" | "compact";
 export type FontScale = "normal" | "large" | "xlarge";
 
@@ -28,6 +29,16 @@ function safeStorageSet(key: string, val: string): void {
 }
 
 export const useSystemStore = defineStore("system", () => {
+  // index.html resolves browser preference and saved appearance before first paint.
+  const theme = ref<Appearance>(
+    typeof document !== "undefined" && document.documentElement.dataset.theme === "light"
+      ? "light"
+      : "dark",
+  );
+  watch(theme, (value) => {
+    safeStorageSet("fizgig.ui.theme", value);
+    if (typeof document !== "undefined") document.documentElement.dataset.theme = value;
+  });
   const density = ref<UiDensity>((safeStorageGet("fizgig.ui.density") as UiDensity) || "default");
   const fontScale = ref<FontScale>((safeStorageGet("fizgig.ui.fontScale") as FontScale) || "large");
   const explainMode = ref<boolean>(safeStorageGet("fizgig.ui.explain") === "1");
@@ -106,6 +117,7 @@ export const useSystemStore = defineStore("system", () => {
   }
 
   return {
+    theme,
     density,
     fontScale,
     explainMode,

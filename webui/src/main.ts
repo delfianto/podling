@@ -3,10 +3,6 @@ import { createPinia } from "pinia";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import CockpitPage from "./pages/CockpitPage.vue";
-import ComposerPage from "./pages/ComposerPage.vue";
-import DatasetsPage from "./pages/DatasetsPage.vue";
-import WorkbenchPage from "./pages/WorkbenchPage.vue";
-import SystemPage from "./pages/SystemPage.vue";
 import "./app.css";
 
 const router = createRouter({
@@ -14,10 +10,10 @@ const router = createRouter({
   routes: [
     { path: "/", redirect: "/cockpit" },
     { path: "/cockpit", name: "cockpit", component: CockpitPage },
-    { path: "/composer", name: "composer", component: ComposerPage },
-    { path: "/datasets", name: "datasets", component: DatasetsPage },
-    { path: "/workbench", name: "workbench", component: WorkbenchPage },
-    { path: "/system", name: "system", component: SystemPage },
+    { path: "/composer", name: "composer", component: () => import("./pages/ComposerPage.vue") },
+    { path: "/datasets", name: "datasets", component: () => import("./pages/DatasetsPage.vue") },
+    { path: "/workbench", name: "workbench", component: () => import("./pages/WorkbenchPage.vue") },
+    { path: "/system", name: "system", component: () => import("./pages/SystemPage.vue") },
   ],
 });
 

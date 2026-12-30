@@ -28,7 +28,7 @@ function selectOption(val: T): void {
 
 <template>
   <div
-    class="join border border-hairline-strong bg-base-300 p-0.5 rounded-lg h-8.5 items-center inline-flex"
+    class="max-w-full overflow-x-auto gap-0.5 bg-base-300 p-0.5 rounded-md h-8.5 items-center inline-flex shrink-0 whitespace-nowrap [&>.btn]:shrink-0"
   >
     <slot>
       <template v-if="options && options.length > 0">
@@ -37,6 +37,7 @@ function selectOption(val: T): void {
           :key="String(opt.value)"
           size="pill"
           :active="modelValue === opt.value"
+          :aria-pressed="modelValue === opt.value"
           :variant="opt.variant ?? 'ghost'"
           :title="opt.title"
           @click="selectOption(opt.value)"

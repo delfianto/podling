@@ -40,10 +40,7 @@ async function openBundleInComposer(family: string, bundleKey: string): Promise<
 </script>
 
 <template>
-  <BaseCard
-    title="Declarative Model Catalog (models.json)"
-    subtitle="Read-only local manifest bundles hydrated into Fizgig preferences at container startup."
-  >
+  <BaseCard title="Model catalog" subtitle="Local bundles loaded from models.json at startup.">
     <template #icon>
       <Package class="h-4 w-4 text-primary" />
     </template>
@@ -63,7 +60,7 @@ async function openBundleInComposer(family: string, bundleKey: string): Promise<
         class="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-base-300/50 px-3 py-2 text-xs"
       >
         <FolderGit2 class="h-3.5 w-3.5 text-info" />
-        <span class="font-semibold text-subtle">External Mount Roots:</span>
+        <span class="font-semibold text-subtle">Model paths</span>
         <BaseBadge
           v-for="(val, key) in systemStore.localBundles.externalRoots"
           :key="key"
@@ -93,7 +90,7 @@ async function openBundleInComposer(family: string, bundleKey: string): Promise<
           class="flex flex-col justify-between rounded-lg border p-3.5 transition-colors"
           :class="
             bundle.active
-              ? 'border-success/40 bg-success/5'
+              ? 'border-hairline bg-base-200'
               : 'border-hairline bg-base-300/50 hover:border-hairline-strong'
           "
         >
@@ -132,7 +129,7 @@ async function openBundleInComposer(family: string, bundleKey: string): Promise<
             <div
               v-for="(spec, prefKey) in bundle.preferences"
               :key="prefKey"
-              class="flex items-center justify-between gap-2 font-mono text-[11px]"
+              class="flex items-center justify-between gap-2 font-mono text-caption"
             >
               <span class="text-muted shrink-0">{{ prefKey }}</span>
               <span class="truncate text-subtle" :title="resolveSpecLabel(spec)">

@@ -1,6 +1,12 @@
-# Fizgig Web UI (Modern Linear-Dark Front-End)
+# Fizgig Web UI
 
-A high-density, modern web interface for [Fizgig](https://github.com/delfianto/container-builds/tree/main/images/fizgig) LoRA/fine-tuning trainer built with Vue 3.5, VoidZero Vite+ (`vp`), TypeScript, Tailwind CSS 4, DaisyUI 5, and Pinia 4.
+A desktop-first web interface for [Fizgig](https://github.com/delfianto/container-builds/tree/main/images/fizgig) LoRA/fine-tuning trainer built with Vue 3.5, VoidZero Vite+ (`vp`), TypeScript, Tailwind CSS 4, DaisyUI 5, and Pinia 4.
+
+## Display and layout
+
+The first visit uses the browser color preference. Switch themes with the sun or moon in the header, or choose **System → Display** to adjust appearance, type size, spacing and field explanations. Preferences stay in the current browser. IBM Plex Sans and IBM Plex Mono ship with the app. The hardware button opens live GPU, CPU, memory and storage details.
+
+Datasets opens in **Review** with an image grid and a full-frame inspector. Use **Caption Studio** for batch tools and **Image prep** for resizing and cropping. On small screens the grid becomes a horizontal strip. For run configuration, batch editing and block tuning, use a laptop or desktop.
 
 ## Key Enhancements over Upstream
 
@@ -8,8 +14,8 @@ A high-density, modern web interface for [Fizgig](https://github.com/delfianto/c
    - Upstream Fizgig mixed active training controls, a 4,300px-tall hyperparameter form, and live telemetry inside a single `ttk.Notebook` tab (`5. Training`).
    - The new UI splits these into dedicated workspaces:
      - **Live Cockpit (`/cockpit`)**: Real-time KPI strip, smoothed EMA loss curve with outlier clipping, multi-epoch sample preview comparison matrix, live safetensors checkpoint browser with direct downloads, and streaming server logs.
-     - **Run Composer (`/composer`)**: Progressive disclosure architecture offering an **Essential Studio** mode (clean 80/20 workflow with dataset picker, wand auto-naming, trigger tokenizer check, recipe math pills, quick epoch buttons, and preflight launch station) and an **Expert Tuning** mode (7 organized bays for granular control over all 35+ hyperparameters with live search).
-     - **Dataset Studio (`/datasets`)**: Master-detail browser, inline image caption editor with instant saving, trigger word tokenizer inspector, bulk find/replace with dry-run preview, and aspect-ratio bucketing tool.
+     - **Run Composer (`/composer`)**: Progressive disclosure architecture offering an **Essentials** mode (clean 80/20 workflow with dataset picker, wand auto-naming, trigger tokenizer check, recipe math pills, quick epoch buttons, and preflight launch station) and an **Expert** mode (7 organized bays for granular control over all 35+ hyperparameters with live search).
+     - **Dataset Studio (`/datasets`)**: Master-detail browser, image inspector and caption editor with explicit saving, trigger word tokenizer inspector, bulk find/replace with dry-run preview, and aspect-ratio bucketing tool.
      - **Workbench (`/workbench`)**: Parametric 38-block transformer weight equalizer with 5 category master sliders (Composition, Identity, Structure, Lighting, Texture), epoch tournament arena, and safetensors header metadata viewer.
      - **System & Catalog (`/system`)**: First-class integration with `fizgig-docker` declarative model bundles (`models.json`), GPU/VRAM telemetry, and UI density toggle.
 
@@ -72,7 +78,7 @@ webui/
 │   └── fizgig-proxy.ts     # Authenticated BFF proxy & local catalog resolver
 └── src/
     ├── main.ts             # Vue 3 + Pinia + Vue Router initialization
-    ├── App.vue             # Shell layout (64px Icon Rail + 44px Telemetry Bar)
+    ├── App.vue             # Shell layout with horizontal workspace navigation
     ├── app.css             # Tailwind v4 + DaisyUI 5 Linear-dark theme
     ├── api/
     │   └── client.ts       # Typed fetch wrapper and media URL builders
@@ -85,15 +91,15 @@ webui/
     │   ├── schema/
     │   │   └── SchemaField.vue         # Polymorphic input renderer for all 13 Fizgig kinds
     │   ├── shell/
-    │   │   ├── AppIconRail.vue         # 64px left navigation rail
-    │   │   └── TopTelemetryBar.vue     # 44px top GPU VRAM / RAM / Queue header
+    │   │   ├── AppHeader.vue           # Navigation and appearance switch
+    │   │   └── TopTelemetryBar.vue     # Hardware usage popover
     │   └── telemetry/
     │       ├── LivePreviewDrawer.vue   # Isolated drawer for live sample overrides
     │       ├── LossChartCanvas.vue     # Canvas loss curve with EMA smoothing
     │       └── SampleMatrixGrid.vue    # Multi-epoch sample preview grid & A/B crossfader
     └── pages/
         ├── CockpitPage.vue             # Live Cockpit, Queue, and Run History
-        ├── ComposerPage.vue            # 3-Column hyperparameter composer
+        ├── ComposerPage.vue            # Two-column training draft and launch footer
         ├── DatasetsPage.vue            # Caption Studio & Image Prep
         ├── WorkbenchPage.vue           # Block Studio Equalizer & LoRA Royale
         └── SystemPage.vue              # Hardware status & models.json bundles

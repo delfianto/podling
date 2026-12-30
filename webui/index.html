@@ -1,8 +1,20 @@
 <!doctype html>
-<html lang="en" data-theme="fizgig">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Set the palette before the stylesheet loads, including on the sign-in screen.
+      try {
+        const saved = localStorage.getItem("fizgig.ui.theme");
+        document.documentElement.dataset.theme =
+          saved === "dark" || saved === "light"
+            ? saved
+            : matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+      } catch {}
+    </script>
     <title>Fizgig — Training Cockpit &amp; Studio</title>
   </head>
   <body
