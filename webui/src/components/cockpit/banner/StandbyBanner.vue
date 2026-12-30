@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { ArrowRight, RotateCcw, Plus, Cpu, Images, History } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import { useLocalStorage } from "@vueuse/core";
+import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
 import { BaseButton } from "@/components/common";
 import { useRunStore } from "@/stores/run";
 import { useSchemaStore } from "@/stores/schema";
-import { cleanGpuName, gpuVramPercent, resolveAvailableGpus, formatLoss } from "@/utils";
-import { thumbUrl } from "@/api/client";
+import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/utils";
+import { type HistoricalRun } from "@shared/types";
+import RecentRuns from "../RecentRuns.vue";
+import { parseCaptionEntriesResponse } from "@/api/schemas";
+import { apiGet, formatBytes, thumbUrl } from "@/api/client";
 
 defineProps<{
   sessionDismissed: boolean;
@@ -14,17 +18,49 @@ defineProps<{
 
 const emit = defineEmits<{
   (e: "restore-session"): void;
-  (e: "inspect-latest"): void;
+  (e: "inspect", run: HistoricalRun): void;
   (e: "view-history"): void;
 }>();
 const run = useRunStore();
 const schema = useSchemaStore();
 const gpus = computed(() => resolveAvailableGpus(run.stats));
-const latest = computed(() => run.historicalRuns[0]);
+// A single small collection has room for a representative contact sheet.
+// Larger libraries use the existing summaries without fetching a caption list.
+const showImages = useLocalStorage("fizgig.ui.overviewImages", true);
+const preview = ref<string[]>([]);
+const previewFolder = computed(() => {
+  const ds = schema.datasets[0];
+  return showImages.value && ds && schema.datasets.length === 1 && ds.count > 4 && ds.count <= 1000
+    ? ds.path
+    : "";
+});
+watch(
+  previewFolder,
+  async (folder, _previous, cleanup) => {
+    preview.value = [];
+    if (!folder) return;
+    const controller = new AbortController();
+    cleanup(() => controller.abort());
+    try {
+      const entries = parseCaptionEntriesResponse(
+        await apiGet("/api/captions", { folder }, { signal: controller.signal }),
+      );
+      if (controller.signal.aborted || !entries.length) return;
+      const n = Math.min(12, entries.length);
+      preview.value = Array.from(
+        { length: n },
+        (_, i) => entries[Math.round((i * (entries.length - 1)) / Math.max(n - 1, 1))]!.path,
+      );
+    } catch {
+      // The dataset summary remains usable if the additional previews fail.
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-1 sm:px-5 py-4 lg:py-7 space-y-6">
+  <main class="mx-auto max-w-[1840px] px-1 sm:px-4 py-3 lg:py-5 space-y-5">
     <div class="flex flex-wrap justify-between items-center gap-3">
       <div>
         <h1 class="workspace-heading">Training overview</h1>
@@ -50,15 +86,26 @@ const latest = computed(() => run.historicalRuns[0]);
         >
       </div>
     </div>
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] items-start gap-5">
       <section class="panel overflow-hidden">
         <div class="flex items-center justify-between px-4 py-3 border-b border-hairline">
           <h2 class="panel-title">
             Datasets <span class="text-muted font-normal">{{ schema.datasets.length }}</span>
           </h2>
-          <BaseButton size="compact" variant="bare" @click="$router.push('/datasets')"
-            >Open library <ArrowRight class="size-4"
-          /></BaseButton>
+          <div class="flex items-center gap-1">
+            <BaseButton
+              variant="bare"
+              size="square-compact"
+              :title="showImages ? 'Hide dataset previews' : 'Show dataset previews'"
+              :aria-pressed="showImages"
+              @click="showImages = !showImages"
+            >
+              <EyeOff v-if="showImages" class="size-4" /><Eye v-else class="size-4" />
+            </BaseButton>
+            <BaseButton size="compact" variant="bare" @click="$router.push('/datasets')"
+              >Open library <ArrowRight class="size-4"
+            /></BaseButton>
+          </div>
         </div>
         <div class="divide-y divide-hairline px-4">
           <router-link
@@ -70,12 +117,15 @@ const latest = computed(() => run.historicalRuns[0]);
             <div class="flex gap-3 items-center">
               <Images v-if="!ds.thumbs?.length" class="text-muted size-5" />
               <div class="min-w-0 flex-1">
-                <h3 class="truncate font-medium text-sm group-hover:text-primary" :title="ds.path">
+                <h3
+                  class="truncate font-semibold text-base group-hover:text-primary"
+                  :title="ds.path"
+                >
                   {{ ds.name }}
                 </h3>
                 <p class="text-muted text-caption">{{ ds.count }} images</p>
               </div>
-              <div class="text-right text-caption">
+              <div class="text-right text-xs">
                 <span :class="(ds.captioned ?? 0) < ds.count ? 'text-warning' : 'text-success'"
                   >{{ ds.captioned ?? 0 }} / {{ ds.count }} captioned</span
                 >
@@ -87,14 +137,18 @@ const latest = computed(() => run.historicalRuns[0]);
                 </div>
               </div>
             </div>
-            <div v-if="ds.thumbs?.length" class="grid grid-cols-4 gap-2">
+            <div
+              v-if="showImages && (preview.length || ds.thumbs?.length)"
+              class="grid grid-cols-4 gap-2.5"
+            >
               <img
-                v-for="path in ds.thumbs.slice(0, 4)"
+                v-for="(path, index) in preview.length ? preview : ds.thumbs?.slice(0, 4)"
                 :key="path"
                 :src="thumbUrl(path, 320)"
                 alt=""
                 loading="lazy"
                 class="aspect-square object-cover w-full rounded-md bg-base-300"
+                :class="{ 'extra-frame': index >= 8 }"
               />
             </div>
           </router-link>
@@ -104,29 +158,11 @@ const latest = computed(() => run.historicalRuns[0]);
         </div>
       </section>
       <div class="space-y-5 min-w-0">
-        <section class="panel p-4 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="panel-title">Latest run</h2>
-            <BaseButton size="compact" variant="bare" @click="emit('view-history')"
-              ><History class="size-4" />Run history</BaseButton
-            >
-          </div>
-          <template v-if="latest">
-            <div class="space-y-1">
-              <h3 class="text-lg font-medium truncate" :title="latest.lora">{{ latest.lora }}</h3>
-              <p class="text-xs text-muted">
-                {{ latest.family_label || latest.family }} · {{ latest.status || "Saved"
-                }}<span v-if="latest.lowest_loss != null">
-                  · Lowest loss {{ formatLoss(latest.lowest_loss) }}</span
-                >
-              </p>
-            </div>
-            <BaseButton variant="outline" @click="emit('inspect-latest')"
-              >Inspect loss and samples <ArrowRight class="size-4"
-            /></BaseButton>
-          </template>
-          <p v-else class="text-xs text-muted">Completed runs will appear here.</p>
-        </section>
+        <RecentRuns
+          :runs="run.historicalRuns"
+          @history="emit('view-history')"
+          @inspect="emit('inspect', $event)"
+        />
         <section class="panel p-4 space-y-4">
           <h2 class="panel-title">Compute devices</h2>
           <div v-for="gpu in gpus" :key="gpu.index" class="space-y-2">
@@ -144,10 +180,42 @@ const latest = computed(() => run.historicalRuns[0]);
                 :style="{ width: gpuVramPercent(gpu.vramUsedBytes, gpu.vramTotalBytes) + '%' }"
               />
             </div>
+            <div class="flex flex-wrap justify-between gap-2 text-caption font-mono text-muted">
+              <span
+                >{{ formatBytes(gpu.vramUsedBytes) }} / {{ formatBytes(gpu.vramTotalBytes) }}</span
+              >
+              <span>{{ gpu.util }}% load</span><span v-if="gpu.temp">{{ gpu.temp }}°C</span
+              ><span v-if="gpu.power != null">{{ gpu.power }} W</span>
+            </div>
           </div>
           <p v-if="!gpus.length" class="text-xs text-muted">No GPU data available.</p>
+          <dl
+            v-if="run.stats"
+            class="flex flex-wrap gap-y-2 gap-x-7 pt-3 border-t border-hairline text-caption text-muted [&_dd]:font-mono [&_dd]:text-base-content"
+          >
+            <div v-if="run.stats.cpu_util != null">
+              <dt>CPU load</dt>
+              <dd>{{ run.stats.cpu_util }}%</dd>
+            </div>
+            <div v-if="run.stats.ram">
+              <dt>Memory</dt>
+              <dd>{{ formatBytes(run.stats.ram[0]) }} / {{ formatBytes(run.stats.ram[1]) }}</dd>
+            </div>
+            <div v-if="run.stats.disk">
+              <dt>Disk free</dt>
+              <dd>{{ formatBytes(run.stats.disk.free) }}</dd>
+            </div>
+          </dl>
         </section>
       </div>
     </div>
   </main>
 </template>
+
+<style scoped>
+@media (max-height: 900px), (max-width: 1023px) {
+  .extra-frame {
+    display: none;
+  }
+}
+</style>

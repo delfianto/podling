@@ -377,9 +377,7 @@ onUnmounted(() => {
           @clone="cloneRunToComposer"
           @dismiss="requestDismissSession"
           @restore-session="restoreDismissedSession"
-          @inspect-latest="
-            runStore.historicalRuns[0] && inspectRunSamplesAndLoss(runStore.historicalRuns[0])
-          "
+          @inspect="inspectRunSamplesAndLoss"
           @view-history="activeSubView = 'history'"
           @return-to-live="switchBackToLiveRun"
         />
