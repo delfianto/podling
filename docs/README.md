@@ -35,3 +35,9 @@ This directory contains the engineering, UX/UI, visual design, and API architect
    - Build the **Datasets** master-detail workspace (dataset browser, Image Prep, SAM 3.1 mask editor, and Caption Studio with tokenizer check and bulk find/replace), **Workbench** (LoRA Royale crossfader/travel, virtualized Block Studio, Profiler, Extract, RefMod, Metadata), and **System** (`fizgig_local` bundle manager & preferences).
 4. **Phase 4 — Container Integration:**
    - Mount the compiled `ui/dist` bundle and `/api/local/*` routes into the container's companion Starlette server and add automated smoke/unit tests.
+
+## Review of the implemented Vue interface
+
+[WebUI design review](07-webui-design-review.md) covers the current interface, verified workflow failures, before-and-after screenshots and a [standalone dataset review prototype](review/contact-sheet.html).
+
+The audit records the starting point at `94391e2`. The subsequent desktop-first redesign uses IBM Plex and teal in both themes. Compare the implemented [light](review/desktop-light.png) and [dark](review/desktop-dark.png) dataset views, and the [desktop](review/live-dark.png) and [phone](review/live-phone.png) training monitor. These captures use synthetic dataset and run data.

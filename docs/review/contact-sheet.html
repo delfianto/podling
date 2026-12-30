@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fizgig · Dataset review concept</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --line: #2d3036;
+        --paper: #101115;
+        --ink: #f3f4f7;
+        --quiet: #a5abb6;
+        --iris: #adb5ff;
+        --amber: #ffcb89;
+        --mint: #92dbbe;
+        font:
+          14px/1.45 Inter,
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      header,
+      .row,
+      footer,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      header,
+      footer {
+        padding: 0 22px;
+        background: #15161a;
+        flex: none;
+      }
+      header {
+        height: 52px;
+        border-bottom: 1px solid var(--line);
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 17px;
+        font-weight: 650;
+        letter-spacing: -0.6px;
+      }
+      .logo svg {
+        color: var(--iris);
+      }
+      .path {
+        border-left: 1px solid #454851;
+        padding-left: 16px;
+        margin-left: 6px;
+      }
+      small,
+      .small,
+      footer,
+      .file {
+        font-size: 12px;
+      }
+      .muted,
+      small,
+      footer,
+      .path {
+        color: var(--quiet);
+      }
+      .mono,
+      .file {
+        font:
+          12px/1.5 "JetBrains Mono",
+          ui-monospace,
+          monospace;
+      }
+      .end {
+        margin-left: auto;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 540px);
+        flex: 1;
+        min-height: 0;
+      }
+      section,
+      aside {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      section {
+        padding: 22px clamp(16px, 2vw, 38px) 0;
+      }
+      aside {
+        border-left: 1px solid var(--line);
+        background: #16171b;
+        overflow: auto;
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.2;
+        letter-spacing: -0.9px;
+        margin: 0 0 6px;
+        font-weight: 590;
+      }
+      p {
+        margin: 0;
+      }
+      #track {
+        height: 4px;
+        display: flex;
+        gap: 3px;
+        margin: 19px 0 14px;
+      }
+      #track i {
+        flex: 1;
+        background: #3d404a;
+        border-radius: 1px;
+      }
+      #track .done {
+        background: #92a0d5;
+      }
+      #track .dirty {
+        background: var(--amber);
+      }
+      button,
+      textarea,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      input {
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 7px 12px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 520;
+      }
+      button:hover {
+        background: #282931;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid #dce0ff;
+        outline-offset: 3px;
+      }
+      .primary {
+        background: var(--iris);
+        color: #111328;
+        font-weight: 650;
+        border-color: transparent;
+      }
+      .primary:hover {
+        background: #c4caff;
+      }
+      .tabs {
+        gap: 20px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 0;
+      }
+      .tabs button {
+        border: none;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        color: var(--quiet);
+        padding: 10px 0 13px;
+      }
+      .tabs [aria-pressed="true"] {
+        color: var(--ink);
+        border-bottom-color: var(--iris);
+      }
+      .tabs button span {
+        margin-left: 5px;
+        font: 12px monospace;
+        color: var(--quiet);
+      }
+      input {
+        min-width: 50px;
+        width: 155px;
+        cursor: text;
+        margin-bottom: 6px;
+        background: #17181d;
+      }
+      #sheet {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+        align-content: start;
+        gap: 18px 12px;
+        overflow: auto;
+        padding: 16px 5px 30px;
+        margin: 0 -5px;
+        scroll-padding: 8px;
+      }
+      #sheet button {
+        padding: 0;
+        border: 0;
+        text-align: left;
+        min-width: 0;
+        position: relative;
+      }
+      .frame {
+        aspect-ratio: 4/5;
+        border-radius: 4px;
+        display: block;
+        overflow: hidden;
+      }
+      .frame svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #sheet [aria-pressed="true"] .frame {
+        outline: 2px solid var(--iris);
+        outline-offset: 2px;
+      }
+      #sheet [aria-pressed="true"] .file {
+        color: var(--iris);
+      }
+      .file {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: var(--quiet);
+        margin-top: 7px;
+        font-size: 11px;
+      }
+      .state {
+        color: var(--amber);
+        font: 12px system-ui;
+      }
+      #sheet .state {
+        font-size: 11px;
+      }
+      #sheet .check {
+        color: #848c9e;
+        font-size: 14px;
+        line-height: 14px;
+      }
+      #sheet p {
+        grid-column: 1/-1;
+      }
+      .info {
+        padding: 14px 18px;
+      }
+      .info button {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        font-size: 18px;
+      }
+      .info {
+        gap: 7px;
+      }
+      #image {
+        background: #0b0c0e;
+        display: flex;
+        justify-content: center;
+        min-height: 180px;
+        flex: 1;
+        cursor: zoom-in;
+        border: 0;
+        border-radius: 0;
+        padding: 12px;
+        width: 100%;
+        overflow: hidden;
+      }
+      #image svg,
+      dialog svg {
+        height: 100%;
+        max-width: 100%;
+        aspect-ratio: 4/5;
+      }
+      #image:focus-visible {
+        outline-offset: -3px;
+      }
+      .panel {
+        padding: 16px 20px 20px;
+      }
+      label {
+        font-weight: 600;
+      }
+      textarea {
+        border: 1px solid #454852;
+        border-radius: 6px;
+        background: #101115;
+        width: 100%;
+        resize: vertical;
+        min-height: 94px;
+        margin: 11px 0 4px;
+        padding: 11px 12px;
+        line-height: 1.55;
+      }
+      .actions {
+        margin-top: 16px;
+        gap: 8px;
+      }
+      .actions button {
+        flex: 1;
+      }
+      .textlink {
+        border: 0;
+        color: var(--iris);
+        padding: 4px 0;
+      }
+      footer {
+        height: 36px;
+        border-top: 1px solid var(--line);
+        gap: 16px;
+      }
+      footer button {
+        font-size: 12px;
+        padding: 2px 6px;
+        border: none;
+      }
+      dialog {
+        width: min(90vw, 700px);
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid #43464e;
+        border-radius: 9px;
+        padding: 16px;
+      }
+      dialog::backdrop {
+        background: #060709e0;
+      }
+      dialog svg {
+        height: 70vh;
+        display: block;
+        margin: 12px auto 0;
+      }
+      #plan {
+        width: min(92vw, 460px);
+        padding: 22px;
+      }
+      #plan p {
+        margin: 16px 0;
+      }
+      #plan h2 {
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 950px) {
+        #sheet {
+          grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+        }
+        .tabs {
+          gap: 12px;
+        }
+        input {
+          width: 105px;
+        }
+        .path,
+        .hint {
+          display: none;
+        }
+      }
+      @media (max-width: 780px) {
+        body {
+          height: auto;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+        }
+        section {
+          padding: 14px 14px 0;
+        }
+        header {
+          padding: 0 14px;
+          height: 44px;
+        }
+        h1 {
+          font-size: 20px;
+        }
+        #sheet {
+          display: flex;
+          flex: none;
+          gap: 12px;
+          padding: 10px 5px;
+        }
+        #sheet button {
+          min-width: 82px;
+        }
+        .file {
+          font-size: 10px;
+          display: block;
+        }
+        #sheet .state {
+          display: block;
+        }
+        #sheet .check {
+          position: absolute;
+          right: 0;
+          bottom: 0;
+        }
+        aside {
+          border: 0;
+          border-top: 1px solid var(--line);
+        }
+        #image {
+          flex: none;
+          height: 36dvh;
+        }
+        .info {
+          padding: 6px 14px;
+        }
+        .panel {
+          padding: 10px 14px;
+        }
+        .tabs {
+          gap: 14px;
+        }
+        input {
+          width: 80px;
+        }
+        .tabs button span {
+          margin-left: 1px;
+        }
+        .tabs button {
+          white-space: nowrap;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+        .intro {
+          gap: 6px;
+        }
+        .intro button {
+          padding: 5px 7px;
+        }
+        footer {
+          padding: 0 14px;
+        }
+        .actions {
+          margin-top: 10px;
+        }
+        #track {
+          margin: 12px 0 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M1 6l6-4h16l-6 4zM1 13l6-4h12l-6 4zM1 20l6-4h5l-6 4z" /></svg
+        >Fizgig
+      </div>
+      <span class="path">Datasets &nbsp; / &nbsp; Caption review</span>
+      <span class="end small muted">Interactive study &nbsp; · &nbsp; Local demo</span>
+    </header>
+    <main>
+      <section aria-label="Contact sheet">
+        <div class="row intro">
+          <div>
+            <h1>Alpine studies</h1>
+            <p class="muted" id="summary" aria-live="polite"></p>
+          </div>
+          <button id="review" class="end"></button>
+        </div>
+        <div id="track" aria-hidden="true"></div>
+        <div class="row tabs" aria-label="Filter images" role="group">
+          <button data-filter="all">All <span></span></button>
+          <button data-filter="missing">Missing <span></span></button>
+          <button data-filter="draft">Drafts <span></span></button>
+          <input
+            id="search"
+            class="end"
+            type="search"
+            placeholder="Find frame…"
+            aria-label="Find by number or saved caption"
+          />
+        </div>
+        <div id="sheet"></div>
+      </section>
+      <aside aria-label="Image inspector">
+        <div class="row info">
+          <b class="mono" id="filename"></b><small id="dims">1200 × 1500</small>
+          <button class="end" id="previous" aria-label="Previous frame">‹</button
+          ><button id="next" aria-label="Next frame">›</button>
+        </div>
+        <button id="image" aria-label="Enlarge full frame"></button>
+        <div class="panel">
+          <div class="row">
+            <label for="caption">Training caption</label
+            ><span class="end state" id="status" role="status"></span>
+          </div>
+          <textarea
+            id="caption"
+            rows="4"
+            placeholder="Describe the image or insert a suggestion…"
+          ></textarea>
+          <div class="row">
+            <button class="textlink" id="insert">Insert suggestion</button
+            ><span class="end mono muted" id="words"></span>
+          </div>
+          <div class="actions">
+            <button id="reset">Discard draft</button
+            ><button class="primary" id="save">Save &amp; next</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span>In-memory demo</span
+      ><span class="hint"
+        >← → &nbsp; Browse &nbsp; &nbsp; Ctrl / ⌘ + Enter &nbsp; Save &amp; next</span
+      ><button class="end" id="restart">Restart demo</button>
+    </footer>
+    <dialog id="zoom" aria-label="Full frame">
+      <div class="row">
+        <strong id="zoomname"></strong
+        ><button class="end" onclick="this.closest('dialog').close()">Close</button>
+      </div>
+      <div id="full"></div>
+    </dialog>
+    <dialog id="plan" aria-labelledby="title">
+      <h2 id="title">Run draft</h2>
+      <p>Alpine studies &nbsp; · &nbsp; 24 of 24 captions saved</p>
+      <p>SDXL &nbsp; / &nbsp; Rank 32 &nbsp; / &nbsp; 50 epochs</p>
+      <p class="muted">
+        Caption coverage is complete. Model files, GPU memory and the training plan still need a
+        preflight check.
+      </p>
+      <p class="state">Demo only. No job will be created.</p>
+      <button onclick="this.closest('dialog').close()">Back to dataset</button>
+    </dialog>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const palettes = [
+        [
+          "#6089a0",
+          "#ffe6b6",
+          "#fff9da",
+          "#4e7882",
+          "#102836",
+          "a blue mountain range under a pale sun",
+        ],
+        [
+          "#ba604a",
+          "#ffcc8c",
+          "#ffe4b2",
+          "#a74937",
+          "#321e2b",
+          "sunlit ridges in burnt orange and deep plum",
+        ],
+        [
+          "#67766e",
+          "#e7dfbd",
+          "#ffedc6",
+          "#587069",
+          "#172d30",
+          "misty evergreen ridges beneath a warm sky",
+        ],
+        [
+          "#494766",
+          "#df9b83",
+          "#ffd9ab",
+          "#86586b",
+          "#211f35",
+          "purple mountain silhouettes at twilight",
+        ],
+        [
+          "#ae9d8e",
+          "#f8ebdd",
+          "#ffffec",
+          "#7b7880",
+          "#262733",
+          "layers of gray peaks fading into a cream sky",
+        ],
+      ];
+      function landscape(i) {
+        let seed = i * 917 + 153;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const [sky, haze, sun, rock, ink] = palettes[i % 5];
+        let x = 48 + 143 * rnd(),
+          y = 55 + 95 * rnd();
+        let s =
+          '<svg viewBox="0 0 240 300" aria-hidden="true"><defs><linearGradient id="g' +
+          i +
+          '" x2="0" y2="1"><stop stop-color="' +
+          sky +
+          '"/><stop offset=".72" stop-color="' +
+          haze +
+          '"/><stop offset="1" stop-color="' +
+          rock +
+          '"/></linearGradient></defs><rect width="240" height="300" fill="url(#g' +
+          i +
+          ')"/><circle cx="' +
+          x +
+          '" cy="' +
+          y +
+          '" r="' +
+          (18 + 38 * rnd()) +
+          '" fill="' +
+          sun +
+          '"/>';
+        for (let k = 0; k < 5; k++) {
+          let peak = 45 + 155 * rnd(),
+            base = 86 + k * 34 + 24 * rnd(),
+            path = "M-10 310";
+          for (let j = -10; j <= 250; j += 3) {
+            let h =
+              base + Math.abs(j - peak) * (0.23 + 0.04 * k) + 8 * Math.sin(j / 14 + k) + rnd() * 6;
+            if (k > 2)
+              h = base + Math.sin(j / 61 + i + k * 3) * 34 + 9 * Math.sin(j / 47) + rnd() * 7;
+            path += " L" + j + " " + Math.round(h);
+          }
+          s +=
+            '<path d="' +
+            path +
+            ' V310Z" fill="' +
+            (k < 2 ? rock : ink) +
+            '" opacity="' +
+            [0.4, 0.8, 0.52, 0.78, 1][k] +
+            '"/>';
+        }
+        return s + "</svg>";
+      }
+      const frames = Array.from({ length: 24 }, (_, i) => {
+        const suggestion =
+          "Alpine print, " + palettes[i % 5][5] + ", a circular sun and overlapping ridgelines.";
+        const saved = i % 4 === 1 ? "" : suggestion;
+        return {
+          name: "F" + String(i + 1).padStart(3, "0"),
+          svg: landscape(i),
+          saved,
+          draft: saved,
+          suggestion,
+        };
+      });
+      let current = 1,
+        filter = "all";
+      const dirty = (f) => f.draft !== f.saved;
+      const matches = (f) =>
+        (filter === "all" || (filter === "missing" ? !f.saved : dirty(f))) &&
+        (f.name + " " + f.saved).toLowerCase().includes($("search").value.trim().toLowerCase());
+      const visible = () => frames.map((f, i) => (matches(f) ? i : -1)).filter((i) => i >= 0);
+      const tabs = [...document.querySelectorAll("[data-filter]")];
+      function update() {
+        const count = {
+          all: frames.length,
+          missing: frames.filter((f) => !f.saved).length,
+          draft: frames.filter(dirty).length,
+        };
+        $("summary").textContent =
+          24 -
+          count.missing +
+          " of 24 captioned" +
+          (count.draft ? "  ·  " + count.draft + " unsaved" : "");
+        $("review").textContent = count.draft
+          ? "Review drafts"
+          : count.missing
+            ? "Review " + count.missing + " missing"
+            : "Review run →";
+        $("track").innerHTML = frames
+          .map((f) => '<i class="' + (dirty(f) ? "dirty" : f.saved ? "done" : "") + '"></i>')
+          .join("");
+        for (const t of tabs) {
+          t.setAttribute("aria-pressed", t.dataset.filter === filter);
+          t.firstElementChild.textContent = count[t.dataset.filter];
+        }
+        const f = frames[current],
+          active = !!f;
+        for (const id of ["caption", "image", "next", "previous", "save", "reset", "insert"])
+          $(id).disabled = !active;
+        $("dims").hidden = !active;
+        $("filename").textContent = active ? f.name + ".jpg" : "No frame selected";
+        $("status").textContent = active
+          ? dirty(f)
+            ? "Unsaved"
+            : f.saved
+              ? "Saved"
+              : "Missing"
+          : "";
+        $("status").style.color = active && !dirty(f) && f.saved ? "var(--mint)" : "var(--amber)";
+        $("save").disabled = !active || !dirty(f) || !f.draft.trim();
+        $("reset").disabled = !active || !dirty(f);
+        $("insert").hidden = !active || !!f.draft;
+        $("words").textContent =
+          (active && f.draft.trim() ? f.draft.trim().split(/\s+/).length : 0) + " words";
+        $("previous").disabled = $("next").disabled = visible().length < 2;
+      }
+      function draw(ensure = true) {
+        const ids = visible();
+        if (!ids.includes(current)) current = ids[0] ?? -1;
+        const f = frames[current];
+        $("sheet").innerHTML =
+          ids
+            .map((i) => {
+              const a = frames[i];
+              return (
+                '<button data-index="' +
+                i +
+                '" aria-pressed="' +
+                (current === i) +
+                '"><span class="frame">' +
+                a.svg +
+                '</span><span class="file">' +
+                a.name +
+                ' <span class="state">' +
+                (dirty(a)
+                  ? "Draft"
+                  : a.saved
+                    ? '<span aria-label="Saved" class="check">✓</span>'
+                    : "Missing") +
+                "</span></span></button>"
+              );
+            })
+            .join("") ||
+          '<p class="muted">No matching frames. <button id="clear">Show all</button></p>';
+        $("image").innerHTML = f ? f.svg.replaceAll("g" + current, "large" + current) : "";
+        $("caption").value = f?.draft || "";
+        update();
+        if (ensure)
+          $("sheet")
+            .querySelector("[aria-pressed=true]")
+            ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      function select(i) {
+        current = i;
+        draw();
+      }
+      function browse(n) {
+        const ids = visible();
+        if (ids.length) select(ids[(ids.indexOf(current) + n + ids.length) % ids.length]);
+      }
+      function change(mode) {
+        $("search").value = "";
+        filter = mode;
+        draw();
+      }
+      tabs.forEach((t) => (t.onclick = () => change(t.dataset.filter)));
+      $("sheet").onclick = (e) => {
+        if (e.target.id === "clear") {
+          change("all");
+          return;
+        }
+        const b = e.target.closest("button");
+        if (b) {
+          select(+b.dataset.index);
+          $("sheet").querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+        }
+      };
+      $("search").oninput = () => draw(false);
+      $("review").onclick = () => {
+        if (frames.some(dirty)) change("draft");
+        else if (frames.some((f) => !f.saved)) change("missing");
+        else $("plan").showModal();
+      };
+      $("previous").onclick = () => browse(-1);
+      $("next").onclick = () => browse(1);
+      $("caption").oninput = () => {
+        const f = frames[current];
+        f.draft = $("caption").value;
+        update();
+        const label = $("sheet").querySelector("[aria-pressed=true] .state");
+        if (label) label.textContent = dirty(f) ? "Draft" : f.saved ? "✓" : "Missing";
+      };
+      $("insert").onclick = () => {
+        $("caption").value = frames[current].suggestion;
+        $("caption").oninput();
+        $("caption").focus();
+      };
+      function commit(discard) {
+        const ids = visible(),
+          old = current,
+          f = frames[old];
+        if (!f || !dirty(f) || (!discard && !f.draft.trim())) return;
+        if (!discard) f.saved = f.draft.trim();
+        f.draft = f.saved;
+        const next = visible();
+        if (!next.length) {
+          change("all");
+        } else if (!discard || !next.includes(old)) {
+          const after = ids.slice(ids.indexOf(old) + 1).find((i) => next.includes(i));
+          select(after ?? next[0]);
+        } else draw();
+        $("caption").focus({ preventScroll: true });
+      }
+      $("reset").onclick = () => commit(true);
+      $("save").onclick = () => commit(false);
+      $("restart").onclick = () => location.reload();
+      $("image").onclick = () => {
+        $("zoomname").textContent = $("filename").textContent;
+        $("full").innerHTML = $("image").innerHTML.replaceAll("large", "zoom");
+        $("zoom").showModal();
+      };
+      document.onkeydown = (e) => {
+        if (document.querySelector("dialog[open]")) return;
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          commit(false);
+          return;
+        }
+        if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          browse(e.key === "ArrowRight" ? 1 : -1);
+          $("sheet").querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
+        }
+      };
+      draw(false);
+    </script>
+  </body>
+</html>
