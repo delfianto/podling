@@ -1,0 +1,14 @@
+listen: 127.0.0.1:8094
+max_loaded_models: 1
+queue_limit: 4
+startup_timeout_seconds: 120
+shutdown_timeout_seconds: 8
+profiles:
+  gemma-e2b:
+    config: gemma-e2b.yaml
+    idle_timeout_seconds: 120
+    min_free_mib: 4000
+  gemma-e4b:
+    config: gemma-e4b.yaml
+    idle_timeout_seconds: 120
+    min_free_mib: 5000

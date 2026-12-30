@@ -1,0 +1,49 @@
+{
+  "name": "fizgig-webui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "High-density Linear-style Web UI for Fizgig",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vue-tsc -p tsconfig.json --noEmit && vp build",
+    "start": "bun server/prod-server.ts",
+    "preview": "vp preview",
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "check": "vp fmt --check -c .oxfmtrc.json && vp lint --type-aware -c .oxlintrc.json",
+    "check:fix": "vp fmt --write -c .oxfmtrc.json && vp lint --type-aware -c .oxlintrc.json --fix",
+    "lint": "vp lint --type-aware -c .oxlintrc.json src shared server",
+    "format": "vp fmt --write -c .oxfmtrc.json",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lucide/vue": "^1.91.0",
+    "@vueuse/core": "^15.1.0",
+    "pinia": "^4.1.0",
+    "reka-ui": "^2.12.0",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1",
+    "vue-sonner": "^2.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@voidzero-dev/vite-plus-core": "8.4.2000",
+    "daisyui": "^5.8.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.1"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

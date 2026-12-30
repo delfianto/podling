@@ -1,0 +1,31 @@
+registry: daemon.yaml
+presets:
+  direct:
+    label: Direct · Gemma 4 E4B
+    witnesses:
+      - model: gemma-e4b
+        prompt: >-
+          Write one factual training caption. Describe the visible subject, pose,
+          clothing, framing, lighting, setting, and medium when relevant. Avoid
+          guessing names, motives, camera settings, or text. Return only the caption.
+  validated:
+    label: Validated · Gemma 4 E2B + E4B
+    witnesses:
+      - model: gemma-e2b
+        prompt: Describe visible subject, pose, clothing, and distinctive details. Return caption prose.
+      - model: gemma-e4b
+        prompt: Describe visible subject, composition, lighting, medium, and background. Return caption prose.
+    distill:
+      model: gemma-e2b
+      prompt: Combine the observations into a factual draft. Omit contradictory details. Return only the draft.
+    validate_image:
+      model: gemma-e4b
+      prompt: >-
+        Check the observations and draft against this image. Remove unsupported claims
+        and correct visible errors. Return only a factual natural-language training caption.
+    format_caption:
+      model: gemma-e2b
+      prompt: >-
+        Return only a JSON object with two string keys, "short" and "taggy".
+        Write concise training prose in short and comma-separated tags in taggy.
+        Use only facts from the supplied caption. Do not use Markdown.

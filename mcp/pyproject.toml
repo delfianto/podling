@@ -1,0 +1,33 @@
+[project]
+name = "podling"
+version = "0.1.0"
+description = "Podling — Fizgig WebUI gateway, MCP companion, and dataset captioning backend"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0", "pillow>=11", "pyyaml>=6.0.3"]
+
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.basedpyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+extraPaths = ["src"]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "ruff>=0.17.7",
+]
