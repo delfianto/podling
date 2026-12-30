@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import { Activity, Eye, History, ListOrdered, RefreshCw } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -30,6 +31,23 @@ function parseCockpitTab(raw: unknown): "live" | "queue" | "history" {
 
 const activeSubView = ref<"live" | "queue" | "history">(parseCockpitTab(route.query.tab));
 
+const combined = useMediaQuery("(min-width: 1280px)");
+const cockpitTabs = computed(() => {
+  const monitor = { value: "live", label: "Monitor", icon: Activity };
+  return combined.value
+    ? [monitor, { value: "queue", label: "Queue & history", icon: ListOrdered }]
+    : [
+        monitor,
+        { value: "queue", label: "Queue", icon: ListOrdered },
+        { value: "history", label: "History", icon: History },
+      ];
+});
+
+// Keep the original deep link when the two views share a tab.
+const visibleTab = computed(() =>
+  combined.value && activeSubView.value === "history" ? "queue" : activeSubView.value,
+);
+
 watch(
   () => route.query.tab,
   (qTab) => {
@@ -38,6 +56,7 @@ watch(
 );
 
 watch(activeSubView, (tab) => {
+  if (tab !== "live") void runStore.fetchHistoricalRuns();
   const currentQ = parseCockpitTab(route.query.tab);
   if (currentQ !== tab) {
     const nextQuery = { ...route.query };
@@ -198,7 +217,8 @@ async function switchBackToLiveRun(): Promise<void> {
 
 watch(
   () => runStore.run?.running,
-  (running) => {
+  (running, wasRunning) => {
+    if (wasRunning && !running) void runStore.fetchHistoricalRuns();
     if (running) {
       sessionDismissed.value = false;
       try {
@@ -272,16 +292,11 @@ onUnmounted(() => {
     >
       <div class="flex flex-wrap min-w-0 items-center gap-2">
         <BasePillGroup
-          :model-value="activeSubView"
-          :options="[
-            { value: 'live', label: 'Monitor', icon: Activity },
-            { value: 'queue', label: 'Queue', icon: ListOrdered },
-            { value: 'history', label: 'History', icon: History },
-          ]"
+          :model-value="visibleTab"
+          :options="cockpitTabs"
           @update:model-value="
             (val) => {
-              activeSubView = val as 'live' | 'queue' | 'history';
-              if (val === 'history') runStore.fetchHistoricalRuns();
+              if (val !== visibleTab) activeSubView = parseCockpitTab(val);
             }
           "
         />
@@ -320,10 +335,18 @@ onUnmounted(() => {
         <BaseButton
           variant="ghost"
           size="compact"
-          title="Refresh telemetry, samples, and checkpoints"
+          :title="
+            activeSubView === 'live'
+              ? 'Refresh telemetry, samples, and checkpoints'
+              : 'Refresh queue and history'
+          "
           @click="
             async () => {
               await runStore.pollRun();
+              if (activeSubView !== 'live') {
+                await runStore.fetchHistoricalRuns();
+                return;
+              }
               await runStore.pollStats();
               if (inspectingHistoricalRun) {
                 runStore.fetchLiveLoss(inspectingHistoricalRun.id);
@@ -449,16 +472,19 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- SUB-VIEW 2: QUEUE MANAGER -->
-    <CockpitQueueSubView v-else-if="activeSubView === 'queue'" />
-
-    <!-- SUB-VIEW 3: HISTORICAL RUNS -->
-    <CockpitHistorySubView
+    <main
       v-else
-      :historical-runs="runStore.historicalRuns"
-      @inspect="inspectRunSamplesAndLoss"
-      @clone="cloneRunToComposer"
-    />
+      class="mx-auto grid min-h-0 w-full max-w-[1840px] flex-1 grid-rows-1 gap-5 p-3 sm:p-5 lg:px-6"
+      :class="combined ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.95fr)]' : 'grid-cols-1'"
+    >
+      <CockpitQueueSubView v-show="combined || activeSubView === 'queue'" />
+      <CockpitHistorySubView
+        v-show="combined || activeSubView === 'history'"
+        :historical-runs="runStore.historicalRuns"
+        @inspect="inspectRunSamplesAndLoss"
+        @clone="cloneRunToComposer"
+      />
+    </main>
 
     <!-- Safe, Explicit Live Preview Override Drawer -->
     <LivePreviewDrawer :open="overrideDrawerOpen" @close="overrideDrawerOpen = false" />

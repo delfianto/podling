@@ -1,138 +1,285 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Activity, Copy } from "@lucide/vue";
+import { Activity, Copy, Search } from "@lucide/vue";
 import { type HistoricalRun } from "@shared/types";
 import { BaseButton, BaseInput } from "@/components/common";
+import { formatDecimal, formatLearnRate, formatLoss } from "@/utils";
+import { runDuration, runMetrics } from "@/utils/run-history";
+import RunLossTrend from "./RunLossTrend.vue";
 
-const props = defineProps<{
-  historicalRuns: HistoricalRun[];
-}>();
-
-const emit = defineEmits<{
-  (e: "inspect", item: HistoricalRun): void;
-  (e: "clone", item: HistoricalRun): void;
-}>();
+const props = defineProps<{ historicalRuns: HistoricalRun[] }>();
+const emit = defineEmits<{ inspect: [item: HistoricalRun]; clone: [item: HistoricalRun] }>();
 
 const historySearch = ref("");
+const selectedId = ref("");
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-const filteredHistory = computed(() => {
-  const q = historySearch.value.trim().toLowerCase();
-  if (!q) return props.historicalRuns;
-  return props.historicalRuns.filter(
-    (r) =>
-      r.lora.toLowerCase().includes(q) ||
-      r.family.toLowerCase().includes(q) ||
-      (r.image_folder && r.image_folder.toLowerCase().includes(q)),
-  );
-});
-
-function renderMiniSparkline(vals?: number[]): string {
-  if (!vals || vals.length < 2) return "";
-  const min = Math.min(...vals);
-  const max = Math.max(...vals);
-  const span = Math.max(1e-6, max - min);
-  const w = 80;
-  const h = 22;
-  return vals
+function sparkline(run: HistoricalRun) {
+  const values = run.loss_spark?.length ? run.loss_spark : run.curve?.map(([, loss]) => loss);
+  if (!values || values.length < 2) return "";
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return values
     .map((v, i) => {
-      const x = (i / (vals.length - 1)) * w;
-      const y = h - ((v - min) / span) * (h - 4) - 2;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      const x = (i / (values.length - 1)) * 80;
+      const y = max === min ? 12 : 22 - ((v - min) / (max - min)) * 20;
+      return x + "," + y;
     })
     .join(" ");
 }
+
+const rows = computed(() =>
+  props.historicalRuns.map((run) => ({
+    run,
+    family: run.family_label || run.family,
+    date: run.started_at ? dateFormat.format(run.started_at * 1000) : "—",
+    time: run.started_at ? timeFormat.format(run.started_at * 1000) : "",
+    duration: runDuration(run),
+    spark: sparkline(run),
+    metrics: runMetrics(run),
+  })),
+);
+
+const filtered = computed(() => {
+  const q = historySearch.value.trim().toLowerCase();
+  if (!q) return rows.value;
+  return rows.value.filter(({ run, family }) =>
+    [run.lora, run.family, family, run.image_folder, run.status].some((v) =>
+      v?.toLowerCase().includes(q),
+    ),
+  );
+});
+const selected = computed(
+  () => filtered.value.find((row) => row.run.id === selectedId.value) ?? filtered.value[0],
+);
 </script>
 
 <template>
-  <div class="flex-1 overflow-y-auto p-4">
-    <div class="mx-auto max-w-6xl rounded-lg border border-hairline bg-base-300">
-      <div
-        class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-base-200 px-4 py-3"
+  <div class="history flex min-h-0 flex-col gap-4 overflow-y-auto">
+    <section
+      class="panel flex flex-col overflow-hidden"
+      :class="filtered.length > 3 ? 'min-h-64' : 'shrink-0'"
+    >
+      <header
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3"
       >
-        <h2 class="text-sm font-semibold text-base-content">
-          Run History ({{ filteredHistory.length }})
+        <h2 class="panel-title">
+          Run history <span class="ml-1 font-normal text-muted">{{ filtered.length }}</span>
         </h2>
-        <div class="w-72">
+        <label class="w-90 max-w-full">
+          <span class="sr-only">Filter run history</span>
           <BaseInput
             v-model="historySearch"
-            placeholder="Filter by LoRA name, model family, or dataset..."
-          />
-        </div>
-      </div>
-
-      <div class="divide-y divide-hairline text-xs">
-        <div v-if="filteredHistory.length === 0" class="p-8 text-center text-xs text-muted">
-          No historical runs match the search filter.
-        </div>
-
+            type="search"
+            size="compact"
+            placeholder="Run, model, dataset, status"
+          >
+            <template #prefix><Search class="size-4" /></template>
+          </BaseInput>
+        </label>
+      </header>
+      <div v-if="filtered.length" class="min-h-0 scroll-pt-10 overflow-y-auto">
         <div
-          v-for="item in filteredHistory"
-          :key="item.id"
-          class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover"
+          class="history-row sticky top-0 z-1 bg-base-300 py-2 text-caption text-muted"
+          aria-hidden="true"
         >
-          <div class="flex items-center gap-3">
+          <span>Run / dataset</span>
+          <span class="started">Started</span>
+          <span>Status</span>
+          <span class="elapsed text-right">Duration</span>
+          <span class="epoch text-right">Epoch</span>
+          <span class="trend">Loss</span>
+          <span class="lowest text-right">Lowest loss</span>
+        </div>
+        <BaseButton
+          v-for="row in filtered"
+          :key="row.run.id"
+          variant="bare"
+          class="history-row"
+          :aria-pressed="row.run.id === selected?.run.id"
+          @click="selectedId = row.run.id"
+        >
+          <span class="min-w-0">
+            <span class="block truncate font-semibold text-base-content" :title="row.run.lora">{{
+              row.run.lora
+            }}</span>
             <span
-              class="rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
-              :class="
-                item.status === 'running'
-                  ? 'bg-warning/15 text-warning'
-                  : item.status === 'completed' || item.status === 'done'
-                    ? 'bg-success/15 text-success'
-                    : 'bg-base-200 text-subtle'
-              "
+              class="block truncate text-caption font-normal text-muted"
+              :title="row.run.image_folder"
+              >{{ row.family }} · {{ row.run.image_folder || "—" }}</span
             >
-              {{ item.status || "saved" }}
-            </span>
-
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-sm font-semibold text-base-content">
-                  {{ item.lora }}
-                </span>
-                <span class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-[10px] text-subtle">
-                  {{ item.family_label || item.family }}
-                </span>
-              </div>
-              <div class="mt-0.5 font-mono text-[11px] text-muted">
-                Dataset: {{ item.image_folder }}
-                <span v-if="item.lowest_loss">
-                  · Lowest loss:
-                  <strong class="text-success">
-                    {{ Number(item.lowest_loss).toFixed(4) }}
-                  </strong>
-                  <template v-if="item.lowest_epoch"> (ep {{ item.lowest_epoch }}) </template>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3">
+          </span>
+          <span class="started text-caption">
+            <span class="block text-base-content">{{ row.date }}</span>
+            <span class="font-normal text-muted">{{ row.time }}</span>
+          </span>
+          <span
+            class="truncate capitalize text-caption"
+            :class="{
+              'text-success': ['completed', 'finished', 'done'].includes(row.run.status ?? ''),
+              'text-warning': row.run.status === 'stopped',
+              'text-error': row.run.status === 'failed',
+              'text-primary': row.run.status === 'running',
+            }"
+            >{{ row.run.status || "Saved" }}</span
+          >
+          <span class="elapsed text-right tabular-nums"
+            ><span class="sr-only">Duration </span>{{ row.duration }}</span
+          >
+          <span class="epoch text-right font-mono"
+            ><span class="sr-only">Epoch </span>{{ row.metrics.epoch ?? "—" }}</span
+          >
+          <span class="trend">
             <svg
-              v-if="item.loss_spark && item.loss_spark.length > 1"
-              width="82"
-              height="24"
-              class="rounded border border-hairline bg-base-100 px-0.5"
+              v-if="row.spark"
+              class="w-full h-6 text-primary"
+              viewBox="0 0 80 24"
+              preserveAspectRatio="none"
+              aria-hidden="true"
             >
-              <path
-                :d="renderMiniSparkline(item.loss_spark)"
-                fill="none"
-                stroke="var(--color-primary)"
+              <polyline
+                :points="row.spark"
+                stroke="currentColor"
+                vector-effect="non-scaling-stroke"
                 stroke-width="1.5"
+                fill="none"
               />
             </svg>
-
-            <BaseButton size="compact" variant="ghost" @click="emit('inspect', item)">
-              <template #icon-left><Activity class="h-3.5 w-3.5 text-primary" /></template>
-              <span>Inspect Loss &amp; Samples</span>
-            </BaseButton>
-
-            <BaseButton size="compact" variant="ghost" @click="emit('clone', item)">
-              <template #icon-left><Copy class="h-3.5 w-3.5" /></template>
-              <span>Clone to Composer</span>
-            </BaseButton>
-          </div>
-        </div>
+            <template v-else>—</template>
+          </span>
+          <span class="lowest text-right font-mono text-base-content"
+            ><span class="sr-only">Lowest loss </span>{{ formatLoss(row.metrics.loss) }}</span
+          >
+        </BaseButton>
       </div>
-    </div>
+      <p v-else class="p-4 text-xs text-muted">
+        {{
+          historicalRuns.length ? "No runs match this filter." : "No training runs recorded yet."
+        }}
+      </p>
+    </section>
+
+    <section v-if="selected" class="panel shrink-0">
+      <header
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3"
+      >
+        <div class="min-w-0 flex-auto basis-48">
+          <h3 class="panel-title truncate" :title="selected.run.lora">{{ selected.run.lora }}</h3>
+          <p class="truncate text-caption text-muted" :title="selected.run.image_folder">
+            {{ selected.family }} · {{ selected.run.image_folder || "—" }}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <BaseButton size="compact" variant="outline" @click="emit('clone', selected.run)"
+            ><Copy class="size-3.5" />Clone to Composer</BaseButton
+          >
+          <BaseButton size="compact" variant="primary" @click="emit('inspect', selected.run)"
+            ><Activity class="size-3.5" />Inspect loss and samples</BaseButton
+          >
+        </div>
+      </header>
+      <div class="details grid gap-5 p-4">
+        <RunLossTrend :run="selected.run">
+          <p class="text-xs text-muted">No loss curve recorded for this run.</p>
+        </RunLossTrend>
+        <dl
+          class="grid content-start grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs [&>dt]:text-muted [&>dd]:truncate [&>dd]:text-right [&>dd]:font-mono"
+        >
+          <dt>Lowest loss</dt>
+          <dd>
+            {{ formatLoss(selected.metrics.loss)
+            }}<span v-if="selected.metrics.lowestEpoch != null" class="text-caption text-muted">
+              · Ep {{ selected.metrics.lowestEpoch }}</span
+            >
+          </dd>
+          <dt>Epoch</dt>
+          <dd>
+            {{ selected.metrics.epoch ?? "—"
+            }}<template v-if="selected.run.values.MAX_TRAIN_EPOCHS">
+              / {{ selected.run.values.MAX_TRAIN_EPOCHS }}</template
+            >
+          </dd>
+          <dt>Learning rate</dt>
+          <dd>{{ formatLearnRate(selected.run.values.LEARNING_RATE) }}</dd>
+          <dt>Rank</dt>
+          <dd>{{ formatDecimal(selected.run.values.NETWORK_DIM, "—") }}</dd>
+          <dt>Batch size</dt>
+          <dd>{{ formatDecimal(selected.run.values.BATCH_SIZE, "—") }}</dd>
+          <dt>Optimizer</dt>
+          <dd :title="String(selected.run.values.OPTIMIZER_TYPE ?? '')">
+            {{ selected.run.values.OPTIMIZER_TYPE || "—" }}
+          </dd>
+        </dl>
+      </div>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.history {
+  container-type: inline-size;
+}
+.history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 5rem 5rem 3rem 4.5rem 5rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding-inline: 1rem;
+  border-left: 3px solid transparent;
+}
+.btn.history-row {
+  height: auto;
+  padding-block: 0.6rem;
+  border-radius: 0;
+  border-top: 1px solid var(--color-hairline);
+  text-align: left;
+}
+.btn.history-row[aria-pressed="true"] {
+  border-left-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+@container (min-width: 36rem) {
+  .details {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 32%);
+  }
+}
+@container (width < 44rem) {
+  .trend {
+    display: none;
+  }
+  .history-row {
+    grid-template-columns: minmax(0, 1fr) 5rem 5rem 5rem 3rem 5rem;
+  }
+}
+@container (width < 40rem) {
+  .elapsed,
+  .epoch {
+    display: none;
+  }
+  .history-row {
+    grid-template-columns: minmax(0, 1fr) 5rem 5rem 5rem;
+  }
+}
+@container (width < 30rem) {
+  .started {
+    display: none;
+  }
+  .history-row {
+    grid-template-columns: minmax(0, 1fr) 4rem 5rem;
+  }
+}
+@container (width < 23rem) {
+  .lowest {
+    display: none;
+  }
+  .history-row {
+    grid-template-columns: minmax(0, 1fr) 4rem;
+  }
+}
+</style>
