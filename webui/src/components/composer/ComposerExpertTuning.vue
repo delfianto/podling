@@ -135,13 +135,15 @@ const activeToggleCount = computed(() => {
 </script>
 
 <template>
-  <main class="flex-1 overflow-hidden grid grid-cols-[240px_1fr]">
+  <main
+    class="flex-1 overflow-hidden grid grid-rows-[auto_1fr] md:grid-rows-1 md:grid-cols-[210px_1fr]"
+  >
     <!-- Expert Left Category Tabs -->
     <aside
-      class="flex flex-col border-r border-hairline bg-base-200/50 p-2.5 space-y-1 overflow-y-auto"
+      class="flex md:flex-col border-r border-hairline bg-base-200 p-2.5 md:space-y-1 overflow-auto [&>button]:shrink-0"
     >
       <div
-        class="mb-2 px-2 pt-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted"
+        class="mb-2 px-2 pt-1 hidden md:flex items-center justify-between text-caption font-bold uppercase tracking-wider text-muted"
       >
         <span>Expert Sections</span>
         <span class="badge badge-xs font-mono font-normal">{{ visibleSections.length }}</span>
@@ -158,7 +160,7 @@ const activeToggleCount = computed(() => {
         class="flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition cursor-pointer"
         :class="
           selectedSectionIndex === idx && !paramFilter
-            ? 'bg-primary text-primary-content font-bold shadow'
+            ? 'bg-primary/10 text-primary font-semibold'
             : 'text-subtle hover:bg-base-300'
         "
         @click="
@@ -181,7 +183,7 @@ const activeToggleCount = computed(() => {
     <section class="flex flex-col overflow-hidden bg-base-100">
       <!-- Sub-header with Section Meta & Search Filter -->
       <div
-        class="flex items-center justify-between gap-4 border-b border-hairline bg-base-200/50 px-5 py-3 shrink-0"
+        class="flex flex-wrap items-center justify-between gap-4 border-b border-hairline bg-base-200/50 px-5 py-3 shrink-0"
       >
         <div class="space-y-1 min-w-0">
           <div class="flex items-center gap-2.5">
@@ -197,17 +199,11 @@ const activeToggleCount = computed(() => {
                   : currentVisibleSection?.section.title
               }}
             </h2>
-            <span class="badge badge-sm badge-neutral font-mono text-[11px] shrink-0">
-              {{ displayedRows.length }} params
+            <span class="badge badge-sm badge-neutral font-mono text-caption shrink-0">
+              {{ displayedRows.length }}
+              {{ displayedRows.length === 1 ? "parameter" : "parameters" }}
             </span>
           </div>
-          <p class="text-xs text-muted pl-8.5 leading-relaxed">
-            {{
-              paramFilter
-                ? `Found ${displayedRows.length} parameter(s) matching "${paramFilter}" across active sections.`
-                : `Fine-tune active ${composerStore.formState.kind || "standard"} hyperparameters for ${composerStore.family} while preserving recipe baseline defaults.`
-            }}
-          </p>
         </div>
 
         <!-- Search Input with Clear Action -->
@@ -272,7 +268,7 @@ const activeToggleCount = computed(() => {
                     {{ activeToggleCount }} / {{ toggleRows.length }} Active
                   </span>
                 </div>
-                <span class="text-[11px] text-muted hidden sm:inline">
+                <span class="text-caption text-muted hidden sm:inline">
                   Shortened labels · Full descriptions &amp; live recommendations in
                   <span class="font-semibold text-primary">?</span>
                 </span>

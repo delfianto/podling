@@ -50,9 +50,9 @@ const computeStatus = computed(() => {
   if (vramStatus.value.ok) {
     return {
       status: "ready",
-      label: "Ready",
+      label: "Memory fits",
       badgeClass: "badge-success",
-      cardBorder: "border-hairline bg-base-200/50",
+      cardBorder: "border-hairline bg-base-200",
     };
   }
 
@@ -69,16 +69,16 @@ const computeStatus = computed(() => {
 
 <template>
   <section
-    class="rounded-xl border p-2.5 space-y-2 transition-colors"
+    class="rounded-lg border p-4 space-y-3 transition-colors"
     :class="computeStatus.cardBorder"
   >
     <!-- Header -->
-    <div class="flex items-center justify-between border-b border-hairline/60 pb-1.5">
+    <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
         <Cpu class="h-4 w-4 text-primary" />
-        <h3 class="text-xs font-bold uppercase tracking-wider text-base-content">Compute Device</h3>
+        <h3 class="panel-title">Compute device</h3>
       </div>
-      <span class="badge badge-sm font-semibold text-[11px]" :class="computeStatus.badgeClass">
+      <span class="badge badge-sm font-semibold text-caption" :class="computeStatus.badgeClass">
         {{ computeStatus.label }}
       </span>
     </div>
@@ -87,10 +87,11 @@ const computeStatus = computed(() => {
     <div class="space-y-1">
       <div class="flex items-center justify-between">
         <label class="text-xs font-semibold text-subtle">
-          <span>Target Training GPU:</span>
+          <span>Training GPU</span>
         </label>
-        <span class="text-[11px] font-mono text-muted">
-          {{ availableGpus.length }} device(s) detected
+        <span class="text-caption font-mono text-muted">
+          {{ availableGpus.length }}
+          {{ availableGpus.length === 1 ? "device" : "devices" }} detected
         </span>
       </div>
 
@@ -104,18 +105,16 @@ const computeStatus = computed(() => {
     </div>
 
     <!-- Estimated VRAM Telemetry & Headroom Strip -->
-    <div
-      class="flex items-center justify-between rounded-lg border border-hairline bg-base-300/70 px-2.5 py-1.5 text-xs font-mono"
-    >
+    <div class="flex items-center justify-between flex-wrap gap-2 text-xs font-mono">
       <div class="flex items-center gap-1.5 text-subtle truncate">
-        <span class="text-[11px] text-muted">Est. VRAM:</span>
-        <span class="font-bold text-base-content text-[11px]">~{{ estVramGb }} GB</span>
+        <span class="text-caption text-muted">Est. VRAM:</span>
+        <span class="font-bold text-base-content text-caption">~{{ estVramGb }} GB</span>
         <span class="text-muted">·</span>
-        <span class="text-[11px] text-muted truncate">
+        <span class="text-caption text-muted truncate">
           Free: {{ selectedGpu?.vramFreeGb ?? 0 }} / {{ selectedGpu?.vramTotalGb ?? 0 }} GB
         </span>
       </div>
-      <div class="flex items-center gap-1 text-[11px] shrink-0">
+      <div class="flex items-center gap-1 text-caption shrink-0">
         <span class="text-muted">Headroom:</span>
         <span
           class="font-bold font-mono"
@@ -146,7 +145,7 @@ const computeStatus = computed(() => {
                 : "Insufficient Free VRAM (High OOM Risk)"
             }}
           </div>
-          <p class="text-[11px] leading-relaxed opacity-90">
+          <p class="text-caption leading-relaxed opacity-90">
             Estimated job requirement is <strong>~{{ estVramGb }} GB</strong>, but
             {{ selectedGpu?.name }} only has
             <strong>{{ selectedGpu?.vramFreeGb }} GB free</strong> (out of

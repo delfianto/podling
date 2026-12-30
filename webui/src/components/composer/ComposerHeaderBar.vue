@@ -2,14 +2,14 @@
 import { computed } from "vue";
 import {
   AlertTriangle,
-  CheckCircle2,
+  Cpu,
   Info,
   ListPlus,
   Play,
   RotateCcw,
   ShieldCheck,
   Sliders,
-  Sparkles,
+  Settings2,
 } from "@lucide/vue";
 import { type DatasetSummary } from "@shared/types";
 import BaseButton from "@/components/common/BaseButton.vue";
@@ -60,14 +60,14 @@ const headerStatusMessage = computed(() => {
     if (props.selectedDatasetInfo && (props.selectedDatasetInfo.count ?? 0) > 0) {
       return {
         kind: "warning",
-        title: "Training Locked",
-        text: `Dataset incomplete (${props.selectedDatasetInfo.captioned ?? 0}/${props.selectedDatasetInfo.count} tagged). 100% required.`,
+        title: "Dataset",
+        text: `${props.selectedDatasetInfo.count - (props.selectedDatasetInfo.captioned ?? 0)} images need captions before training.`,
       };
     }
     return {
       kind: "warning",
-      title: "Training Locked",
-      text: "No valid dataset selected. 100% tagged dataset required.",
+      title: "Dataset",
+      text: "Select a captioned dataset to train.",
     };
   }
 
@@ -89,25 +89,27 @@ const headerStatusMessage = computed(() => {
     };
   }
 
-  // 4. Ready to train
+  // This is an estimate. Submission still runs preflight.
   return {
     kind: "ready",
-    title: "Ready to Train",
+    title: "Compute estimate",
     text: selectedGpu.value
       ? `GPU ${selectedGpu.value.index} (${selectedGpu.value.name}) · Est. ~${composerStore.estimatedVramGb} GB`
-      : "Preflight verified. Ready to launch.",
+      : "GPU information unavailable.",
   };
 });
 </script>
 
 <template>
-  <header class="flex shrink-0 flex-col gap-2.5 border-b border-hairline bg-base-200 px-4 py-2.5">
-    <!-- ROW 1: Model & Recipe Selection (Left) + Mode Switcher (Right) -->
-    <div class="flex flex-wrap items-center justify-between gap-3 w-full">
+  <div class="contents">
+    <!-- Keep model selection above the editor and submission controls below it. -->
+    <div
+      class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-base-200 px-4 lg:px-6 py-3"
+    >
       <!-- Left: Model & Recipe Dropdowns -->
       <div class="flex flex-wrap items-center gap-3 min-w-0">
         <div class="flex items-center gap-2 shrink-0">
-          <span class="text-xs font-bold uppercase tracking-wider text-muted"> Model </span>
+          <span class="text-xs font-medium text-subtle"> Model </span>
           <BaseSelect
             :model-value="composerStore.family"
             class="min-w-44 font-semibold"
@@ -120,12 +122,10 @@ const headerStatusMessage = computed(() => {
         </div>
 
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-xs font-bold uppercase tracking-wider text-muted shrink-0">
-            Recipe
-          </span>
+          <span class="text-xs font-medium text-subtle shrink-0"> Recipe </span>
           <BaseSelect
             :model-value="composerStore.presetName"
-            class="w-72 sm:w-80 lg:w-96 truncate"
+            class="w-60 sm:w-80 lg:w-sm min-w-0 truncate"
             @update:model-value="composerStore.applyPreset(String($event))"
           >
             <optgroup label="Curated Recipes">
@@ -148,7 +148,7 @@ const headerStatusMessage = computed(() => {
           <BaseButton
             v-if="composerStore.modifiedKeys.size > 0"
             variant="outline"
-            class="border-primary/40 bg-primary/15 text-primary hover:bg-primary hover:text-primary-content shrink-0"
+            class="shrink-0"
             title="Reset all customized parameters back to recipe defaults"
             @click="composerStore.resetAllToPreset()"
           >
@@ -165,12 +165,12 @@ const headerStatusMessage = computed(() => {
           :active="mode === 'essential'"
           @click="emit('update:mode', 'essential')"
         >
-          <template #icon-left><Sparkles class="h-3.5 w-3.5" /></template>
-          <span>Essential Studio</span>
+          <template #icon-left><Settings2 class="h-3.5 w-3.5" /></template>
+          <span>Essentials</span>
         </BaseButton>
         <BaseButton size="pill" :active="mode === 'expert'" @click="emit('update:mode', 'expert')">
           <template #icon-left><Sliders class="h-3.5 w-3.5" /></template>
-          <span>Expert Tuning</span>
+          <span>Expert</span>
           <span
             v-if="composerStore.modifiedKeys.size > 0"
             class="badge badge-xs badge-warning font-mono ml-0.5"
@@ -181,13 +181,22 @@ const headerStatusMessage = computed(() => {
       </BasePillGroup>
     </div>
 
-    <!-- ROW 2: Action Buttons (Left) + Right-Aligned Status / Preflight Warning Banner along the same line -->
-    <div class="flex items-center justify-between gap-3 w-full border-t border-hairline/60 pt-2">
-      <!-- Left: Check Plan, Add to Queue, Start Training -->
-      <div class="flex items-center gap-2 shrink-0">
+    <footer
+      class="order-last shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-base-200 px-4 lg:px-6 py-3"
+    >
+      <div
+        class="flex items-center gap-2 text-xs min-w-0"
+        :class="headerStatusMessage.kind === 'warning' ? 'text-warning' : 'text-subtle'"
+      >
+        <AlertTriangle v-if="headerStatusMessage.kind === 'warning'" class="size-4 shrink-0" />
+        <Info v-else-if="headerStatusMessage.kind === 'info'" class="size-4 shrink-0" />
+        <Cpu v-else class="size-4 shrink-0" />
+        <strong class="font-medium">{{ headerStatusMessage.title }}</strong>
+        <span>{{ headerStatusMessage.text }}</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <BaseButton
           variant="outline"
-          class="border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary font-bold shadow-xs"
           :disabled="composerStore.validatingPlan"
           @click="emit('validate-plan')"
         >
@@ -197,7 +206,6 @@ const headerStatusMessage = computed(() => {
 
         <BaseButton
           :variant="runStore.isActiveOrStarting && canProcess ? 'primary' : 'outline'"
-          class="border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary font-bold shadow-xs"
           :class="{ 'text-primary-content': runStore.isActiveOrStarting && canProcess }"
           :disabled="!canProcess"
           :title="
@@ -213,7 +221,6 @@ const headerStatusMessage = computed(() => {
 
         <BaseButton
           variant="primary"
-          class="font-bold shadow-sm"
           :disabled="!canProcess || runStore.isActiveOrStarting"
           :title="
             !canProcess
@@ -228,42 +235,6 @@ const headerStatusMessage = computed(() => {
           <span>Start Training</span>
         </BaseButton>
       </div>
-
-      <!-- Right: Right-Aligned Status / Preflight Warning Banner along the same line! -->
-      <div class="flex items-center justify-end min-w-0">
-        <div
-          v-if="headerStatusMessage.kind === 'warning'"
-          class="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs text-warning shadow-xs"
-        >
-          <AlertTriangle class="h-4 w-4 shrink-0 text-warning" />
-          <div class="flex items-center gap-1.5 truncate">
-            <strong class="font-bold shrink-0">{{ headerStatusMessage.title }}:</strong>
-            <span class="truncate">{{ headerStatusMessage.text }}</span>
-          </div>
-        </div>
-
-        <div
-          v-else-if="headerStatusMessage.kind === 'info'"
-          class="flex items-center gap-2 rounded-lg border border-info/40 bg-info/10 px-3 py-1.5 text-xs text-info shadow-xs"
-        >
-          <Info class="h-4 w-4 shrink-0 text-info" />
-          <div class="flex items-center gap-1.5 truncate">
-            <strong class="font-bold shrink-0">{{ headerStatusMessage.title }}:</strong>
-            <span class="truncate">{{ headerStatusMessage.text }}</span>
-          </div>
-        </div>
-
-        <div
-          v-else
-          class="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-1.5 text-xs text-success shadow-xs"
-        >
-          <CheckCircle2 class="h-4 w-4 shrink-0 text-success" />
-          <div class="flex items-center gap-1.5 truncate">
-            <strong class="font-bold shrink-0">{{ headerStatusMessage.title }}:</strong>
-            <span class="truncate font-mono">{{ headerStatusMessage.text }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </header>
+    </footer>
+  </div>
 </template>

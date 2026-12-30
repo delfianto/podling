@@ -18,22 +18,21 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 </script>
 
 <template>
-  <section class="rounded-xl border border-hairline bg-base-300/80 p-2.5 space-y-1.5">
-    <div class="flex items-center justify-between border-b border-hairline pb-1">
+  <section class="panel p-4 space-y-3">
+    <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
-        <Clock class="h-3.5 w-3.5 text-warning" />
-        <h2 class="text-xs font-bold uppercase tracking-wider text-base-content">
-          Training Schedule
-        </h2>
+        <Clock class="h-3.5 w-3.5 text-muted" />
+        <h2 class="panel-title">Training schedule</h2>
       </div>
-      <span class="font-mono text-[11px] text-muted">
-        Saves every {{ composerStore.draftValues.SAVE_EVERY_N_EPOCHS ?? 1 }} epoch(s)
+      <span class="font-mono text-caption text-muted">
+        Saves every {{ composerStore.draftValues.SAVE_EVERY_N_EPOCHS ?? 1 }}
+        {{ Number(composerStore.draftValues.SAVE_EVERY_N_EPOCHS ?? 1) === 1 ? "epoch" : "epochs" }}
       </span>
     </div>
 
     <div class="space-y-1.5">
       <div class="flex items-center justify-between">
-        <label class="text-xs font-semibold text-subtle"> Total Epochs: </label>
+        <label class="text-xs font-semibold text-subtle"> Epochs </label>
         <div class="flex items-center gap-1.5">
           <BaseButton
             v-for="ep in [15, 30, 50, 75]"
@@ -46,7 +45,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
           >
             {{ ep }}
           </BaseButton>
-          <div class="w-16">
+          <div class="w-20 min-w-18">
             <BaseInput
               :model-value="currentEpochs"
               type="number"
@@ -66,6 +65,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
         <input
           :value="Math.min(100, Math.max(10, currentEpochs))"
           type="range"
+          aria-label="Training epochs"
           min="10"
           max="100"
           step="1"
@@ -101,7 +101,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
                   : 'bg-base-content/25 group-hover:bg-base-content/50'
               "
             />
-            <span class="text-[10px] mt-0.5 leading-none font-mono">{{ tick }}</span>
+            <span class="text-caption mt-0.5 leading-none font-mono">{{ tick }}</span>
           </button>
         </div>
       </div>

@@ -36,36 +36,24 @@ const isSelectedDatasetReady = computed(() => {
 </script>
 
 <template>
-  <main class="flex-1 overflow-y-auto p-2.5 sm:p-3 lg:flex lg:flex-col">
-    <div
-      class="mx-auto w-full max-w-6xl grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0"
-    >
-      <!-- LEFT COLUMN (7 cols): Data, Recipe Summary, and Schedule -->
-      <div class="flex flex-col gap-2.5 lg:col-span-7 lg:min-h-0">
+  <main class="flex-1 overflow-y-auto p-3 lg:p-5">
+    <div class="mx-auto grid max-w-[1600px] gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div class="flex min-w-0 flex-col gap-4">
         <ComposerDatasetCard
-          class="flex-1 min-h-68 max-h-170"
           :selected-dataset-info="selectedDatasetInfo"
           :is-selected-dataset-ready="isSelectedDatasetReady"
           @select-dataset="emit('select-dataset', $event)"
           @auto-name="emit('auto-name')"
         />
-
+        <ComposerScheduleCard @set-quick-epochs="emit('set-quick-epochs', $event)" />
+      </div>
+      <div class="flex min-w-0 flex-col gap-4">
         <ComposerRecipeCard
-          class="shrink-0"
           :parsed-recipe="parsedRecipe"
           :current-preset-note="currentPresetNote"
         />
-
-        <ComposerScheduleCard
-          class="shrink-0"
-          @set-quick-epochs="emit('set-quick-epochs', $event)"
-        />
-      </div>
-
-      <!-- RIGHT COLUMN (5 cols): Preview Prompts & Compute Device -->
-      <div class="flex flex-col gap-2.5 lg:col-span-5 lg:min-h-0">
-        <ComposerPromptsCard class="flex-1 min-h-68 max-h-170" />
-        <ComposerReadinessCard class="shrink-0" />
+        <ComposerPromptsCard />
+        <ComposerReadinessCard />
       </div>
     </div>
   </main>

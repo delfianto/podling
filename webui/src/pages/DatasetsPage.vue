@@ -1,43 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Scissors } from "@lucide/vue";
+import { ArrowRight, RefreshCw, LayoutGrid, List, Scissors } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type CaptionEntry, type DatasetSummary } from "@shared/types";
 import { apiGet, apiPost } from "@/api/client";
 import { parseCaptionEntriesResponse } from "@/api/schemas";
-import { BasePillGroup } from "@/components/common";
+import { BaseButton, BaseSelect, BasePillGroup } from "@/components/common";
 import { useSchemaStore } from "@/stores/schema";
 import { useComposerStore } from "@/stores/composer";
 import DatasetCaptionStudio from "@/components/datasets/DatasetCaptionStudio.vue";
 import DatasetImagePrep from "@/components/datasets/DatasetImagePrep.vue";
-import DatasetSidebar from "@/components/datasets/DatasetSidebar.vue";
+import DatasetReview from "@/components/datasets/DatasetReview.vue";
 
 const route = useRoute();
 const router = useRouter();
 const schemaStore = useSchemaStore();
 const composerStore = useComposerStore();
 
-const activeSubTab = ref<"captions" | "prep">(route.query.tab === "prep" ? "prep" : "captions");
-
-watch(
-  () => route.query.tab,
-  (qTab) => {
-    activeSubTab.value = qTab === "prep" ? "prep" : "captions";
+const activeSubTab = computed({
+  get: () =>
+    route.query.tab === "prep" ? "prep" : route.query.tab === "captions" ? "captions" : "review",
+  set: (tab: string) => {
+    void router.replace({ query: { ...route.query, tab: tab === "review" ? undefined : tab } });
   },
-);
-
-watch(activeSubTab, (tab) => {
-  const cur = route.query.tab === "prep" ? "prep" : "captions";
-  if (cur !== tab) {
-    const nextQuery = { ...route.query };
-    if (tab === "captions") {
-      delete nextQuery.tab;
-    } else {
-      nextQuery.tab = tab;
-    }
-    void router.replace({ query: nextQuery });
-  }
 });
 const selectedFolder = ref<string>("");
 const loadingCaptions = ref(false);
@@ -137,6 +123,12 @@ async function saveAllDirty(): Promise<void> {
   }
 }
 
+function selectFolder(path: string) {
+  selectedFolder.value = path;
+  const dataset = schemaStore.datasets.find((ds) => ds.path === path)?.name;
+  void router.replace({ query: { ...route.query, dataset } });
+}
+
 function sendToComposer(folderPath: string): void {
   composerStore.selectDataset(folderPath, true);
   toast.success(`Selected ${folderPath} in Run Composer`);
@@ -152,70 +144,108 @@ watch(selectedFolder, (folder) => {
 onMounted(async () => {
   await schemaStore.fetchDatasets();
   if (!selectedFolder.value && schemaStore.datasets.length > 0) {
-    selectedFolder.value = schemaStore.datasets[0]!.path;
+    const requested = schemaStore.datasets.find((ds) => ds.name === route.query.dataset);
+    if (route.query.dataset && !requested) {
+      toast.warning("This dataset is no longer available. Choose a folder.");
+      return;
+    }
+    selectedFolder.value = (requested ?? schemaStore.datasets[0]!).path;
   }
 });
 </script>
 
 <template>
-  <div class="grid h-full grid-cols-[280px_1fr] overflow-hidden bg-canvas">
-    <!-- Left Sidebar: Dataset Browser -->
-    <DatasetSidebar
-      :datasets="schemaStore.datasets"
-      :selected-folder="selectedFolder"
-      @select="(folder) => (selectedFolder = folder)"
-      @send-to-composer="sendToComposer"
-      @refresh="schemaStore.fetchDatasets()"
+  <main class="h-full flex flex-col bg-canvas">
+    <header
+      class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-base-200 px-3 lg:px-6 py-3"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <BaseSelect
+          :model-value="selectedFolder"
+          @update:model-value="selectFolder(String($event))"
+          aria-label="Dataset folder"
+          class="max-w-xs min-w-0 font-semibold"
+          :title="selectedFolder"
+        >
+          <option v-if="!selectedFolder" value="" disabled>
+            {{ schemaStore.datasets.length ? "Select dataset" : "No datasets" }}
+          </option>
+          <option
+            v-for="ds in schemaStore.datasets"
+            :key="ds.path"
+            :value="ds.path"
+            :title="ds.path"
+          >
+            {{ ds.name }} · {{ ds.count }} images
+          </option>
+        </BaseSelect>
+        <BaseButton
+          variant="bare"
+          size="square-compact"
+          title="Refresh datasets"
+          @click="schemaStore.fetchDatasets()"
+          ><RefreshCw class="size-4"
+        /></BaseButton>
+        <span
+          v-if="selectedDataset"
+          class="text-caption text-muted hidden lg:block whitespace-nowrap"
+          >{{ selectedDataset.captioned ?? 0 }} / {{ selectedDataset.count }} captioned</span
+        >
+      </div>
+      <BasePillGroup
+        class="max-sm:order-last"
+        v-model="activeSubTab"
+        :options="[
+          { value: 'review', label: 'Review', icon: LayoutGrid },
+          { value: 'captions', label: 'Caption Studio', icon: List },
+          { value: 'prep', label: 'Image prep', icon: Scissors },
+        ]"
+      />
+      <BaseButton v-if="selectedDataset" variant="outline" @click="sendToComposer(selectedFolder)"
+        >Use in run <ArrowRight class="size-4"
+      /></BaseButton>
+    </header>
+    <p v-if="!selectedFolder && schemaStore.datasets.length" class="m-auto text-xs text-muted">
+      Choose a dataset above.
+    </p>
+    <DatasetReview
+      v-else-if="activeSubTab === 'review'"
+      :key="selectedFolder"
+      :folder="selectedFolder"
+      :entries="entries"
+      :drafts="editedCaptions"
+      :dirty="dirtyPaths"
+      :loading="loadingCaptions"
+      :saving="savingAll"
+      @change="onCaptionChange"
+      @save="saveCaption"
+      @save-all="saveAllDirty"
     />
 
-    <!-- Main Workspace: Caption Studio & Image Prep -->
-    <main class="flex flex-col overflow-hidden">
-      <!-- Top Bar Sub-Tab Switcher -->
-      <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-base-200 px-4 py-2"
-      >
-        <div class="flex items-center gap-3">
-          <BasePillGroup
-            :model-value="activeSubTab"
-            :options="[
-              { value: 'captions', label: 'Caption Studio' },
-              { value: 'prep', label: 'Image Prep & Bucketing', icon: Scissors },
-            ]"
-            @update:model-value="(val) => (activeSubTab = val as 'captions' | 'prep')"
-          />
+    <DatasetCaptionStudio
+      v-else-if="activeSubTab === 'captions'"
+      class="batch-editor"
+      :selected-folder="selectedFolder"
+      :entries="entries"
+      :edited-captions="editedCaptions"
+      :dirty-paths="dirtyPaths"
+      :loading="loadingCaptions"
+      :saving-all="savingAll"
+      @caption-change="onCaptionChange"
+      @save-caption="saveCaption"
+      @save-all-dirty="saveAllDirty"
+      @reload-captions="
+        () => {
+          void loadDatasetCaptions(selectedFolder);
+          void schemaStore.fetchDatasets();
+        }
+      "
+    />
 
-          <span v-if="selectedDataset" class="font-mono text-xs text-subtle">
-            {{ selectedDataset.path }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Sub-tab 1: Caption Studio -->
-      <DatasetCaptionStudio
-        v-if="activeSubTab === 'captions'"
-        :selected-folder="selectedFolder"
-        :entries="entries"
-        :edited-captions="editedCaptions"
-        :dirty-paths="dirtyPaths"
-        :loading="loadingCaptions"
-        :saving-all="savingAll"
-        @caption-change="onCaptionChange"
-        @save-caption="saveCaption"
-        @save-all-dirty="saveAllDirty"
-        @reload-captions="
-          () => {
-            void loadDatasetCaptions(selectedFolder);
-            void schemaStore.fetchDatasets();
-          }
-        "
-      />
-
-      <!-- Sub-tab 2: Image Prep & Bucketing Inspector -->
-      <DatasetImagePrep
-        v-else
-        :selected-folder="selectedFolder"
-        @refresh-datasets="schemaStore.fetchDatasets()"
-      />
-    </main>
-  </div>
+    <DatasetImagePrep
+      v-else
+      :selected-folder="selectedFolder"
+      @refresh-datasets="schemaStore.fetchDatasets()"
+    />
+  </main>
 </template>
