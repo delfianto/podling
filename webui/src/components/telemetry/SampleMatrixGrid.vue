@@ -217,13 +217,13 @@ onUnmounted(() => {
       <div class="flex items-center gap-2 overflow-hidden">
         <span class="text-xs font-semibold text-base-content shrink-0">Preview</span>
         <span
-          class="font-mono-num rounded bg-base-300 px-1.5 py-0.5 text-[11px] text-subtle shrink-0"
+          class="font-mono-num rounded bg-base-300 px-1.5 py-0.5 text-caption text-subtle shrink-0"
         >
           {{ items.length }} renders
         </span>
         <span
           v-if="modeNote"
-          class="hidden truncate text-[11px] text-muted xl:inline"
+          class="hidden truncate text-caption text-muted xl:inline"
           :title="modeNote"
         >
           · {{ modeNote }}
@@ -277,7 +277,7 @@ onUnmounted(() => {
             class="btn btn-sm h-7.5 border-0 px-2 rounded-md transition cursor-pointer"
             :class="
               paneMode === 'split'
-                ? 'bg-primary text-primary-content shadow-xs'
+                ? 'bg-primary/12 text-primary'
                 : 'btn-ghost text-subtle hover:text-base-content'
             "
             title="Standard Split View (~50/50 balance with telemetry)"
@@ -290,7 +290,7 @@ onUnmounted(() => {
             class="btn btn-sm h-7.5 border-0 px-2 rounded-md transition cursor-pointer"
             :class="
               paneMode === 'wide'
-                ? 'bg-primary text-primary-content shadow-xs'
+                ? 'bg-primary/12 text-primary'
                 : 'btn-ghost text-subtle hover:text-base-content'
             "
             title="Expand Preview Pane to 2/3 of screen width"
@@ -340,8 +340,10 @@ onUnmounted(() => {
           v-if="promptColumns.length > 2"
           class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-hairline/60"
         >
-          <span class="text-[11px] font-semibold text-muted uppercase tracking-wider mr-1 shrink-0">
-            Prompt Filter:
+          <span
+            class="text-caption font-semibold text-muted uppercase tracking-wider mr-1 shrink-0"
+          >
+            Prompts
           </span>
           <button
             type="button"
@@ -362,7 +364,7 @@ onUnmounted(() => {
             class="btn btn-sm h-7.5 rounded-md shrink-0 truncate max-w-50 px-3 text-xs font-semibold cursor-pointer transition"
             :class="
               selectedPromptFilter === col.index
-                ? 'bg-primary text-primary-content shadow-xs'
+                ? 'bg-primary/12 text-primary'
                 : 'btn-ghost text-subtle hover:text-base-content'
             "
             :title="col.text"
@@ -375,9 +377,9 @@ onUnmounted(() => {
 
         <!-- Sticky Prompt Column Headers (When 'All Prompts' or Wide Mode) -->
         <div
-          class="sticky top-0 z-10 grid gap-2.5 border-b border-hairline bg-base-300/95 pb-2 backdrop-blur"
+          class="sticky top-0 z-10 grid px-2.5 gap-2.5 border-b border-hairline bg-base-300/95 pb-2 backdrop-blur"
           :style="{
-            gridTemplateColumns: `68px repeat(${Math.max(1, visiblePromptColumns.length)}, minmax(${selectedPromptFilter === 'all' && paneMode !== 'wide' ? '140px' : '180px'}, 1fr))`,
+            gridTemplateColumns: `68px repeat(${Math.max(1, visiblePromptColumns.length)}, minmax(${selectedPromptFilter === 'all' && paneMode !== 'wide' ? '118px' : '168px'}, 1fr))`,
           }"
         >
           <div class="flex items-center text-xs font-semibold tracking-wider text-muted uppercase">
@@ -407,7 +409,7 @@ onUnmounted(() => {
               : 'border-hairline bg-base-200/70 hover:border-hairline-strong'
           "
           :style="{
-            gridTemplateColumns: `68px repeat(${Math.max(1, visiblePromptColumns.length)}, minmax(${selectedPromptFilter === 'all' && paneMode !== 'wide' ? '140px' : '180px'}, 1fr))`,
+            gridTemplateColumns: `68px repeat(${Math.max(1, visiblePromptColumns.length)}, minmax(${selectedPromptFilter === 'all' && paneMode !== 'wide' ? '118px' : '168px'}, 1fr))`,
           }"
         >
           <!-- Epoch Label Cell -->
@@ -445,7 +447,7 @@ onUnmounted(() => {
               />
               <!-- Bottom overlay strip -->
               <div
-                class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black/90 via-black/40 to-transparent px-2 py-1 text-[11px] text-white opacity-0 transition group-hover:opacity-100"
+                class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black/90 via-black/40 to-transparent px-2 py-1 text-caption text-white opacity-0 transition group-hover:opacity-100"
               >
                 <span class="font-mono-num font-semibold">Ep {{ ep }} · P{{ col.index + 1 }}</span>
                 <span class="flex items-center gap-1"><Eye class="h-3 w-3" /> Inspect</span>
@@ -511,7 +513,7 @@ onUnmounted(() => {
               class="btn btn-sm h-7.5 rounded-md gap-1.5 px-3 text-xs font-semibold cursor-pointer transition"
               :class="
                 carouselPromptIdx === col.index
-                  ? 'bg-primary text-primary-content shadow-xs'
+                  ? 'bg-primary/12 text-primary'
                   : 'btn-ghost text-subtle border border-hairline hover:text-base-content'
               "
               :title="col.text"
@@ -620,7 +622,7 @@ onUnmounted(() => {
             "
             class="flex items-center gap-3 border-t border-hairline pt-2"
           >
-            <span class="font-mono-num text-[11px] text-primary shrink-0">
+            <span class="font-mono-num text-caption text-primary shrink-0">
               Current: Ep {{ carouselCurrentSample.epoch }}
             </span>
             <input
@@ -631,7 +633,7 @@ onUnmounted(() => {
               step="0.01"
               class="range range-xs range-primary flex-1"
             />
-            <span class="font-mono-num text-[11px] text-warning shrink-0">
+            <span class="font-mono-num text-caption text-warning shrink-0">
               Pinned: Ep {{ carouselComparePinned.epoch }} ({{
                 Math.round(carouselCrossfadeAlpha * 100)
               }}%)
@@ -697,7 +699,7 @@ onUnmounted(() => {
                 #{{ item.seed }}
               </span>
             </div>
-            <p class="line-clamp-2 text-[11px] text-subtle">
+            <p class="line-clamp-2 text-caption text-subtle">
               {{ item.prompt || prompts[promptIdx(item)] || item.name }}
             </p>
           </div>

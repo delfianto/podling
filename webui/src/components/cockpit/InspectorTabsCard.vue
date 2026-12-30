@@ -68,7 +68,7 @@ watch(bottomTab, (tab) => {
         "
       />
 
-      <span class="font-mono text-[11px] text-muted truncate max-w-sm">
+      <span class="font-mono text-caption text-muted truncate max-w-sm">
         {{ outputDir || "—" }}
       </span>
     </div>
@@ -90,8 +90,11 @@ watch(bottomTab, (tab) => {
         :key="ckpt.path"
         class="flex items-center justify-between px-3.5 py-2.5 hover:bg-surface-hover"
       >
-        <div class="flex items-center gap-3 overflow-hidden">
-          <span class="font-mono text-sm font-semibold text-base-content">
+        <div class="flex min-w-0 items-center gap-3 overflow-hidden">
+          <span
+            class="truncate font-mono text-xs font-semibold text-base-content"
+            :title="ckpt.name"
+          >
             {{ ckpt.name }}
           </span>
           <span
@@ -103,7 +106,7 @@ watch(bottomTab, (tab) => {
         </div>
 
         <div class="flex shrink-0 items-center gap-3">
-          <span class="font-mono-num text-xs text-muted">
+          <span class="hidden sm:inline font-mono-num text-xs text-muted">
             {{ formatBytes(ckpt.size) }}
           </span>
           <a
@@ -121,13 +124,13 @@ watch(bottomTab, (tab) => {
     <div
       v-else-if="bottomTab === 'console'"
       ref="logContainerRef"
-      class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-[11px] leading-relaxed text-subtle"
+      class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-caption leading-relaxed text-subtle"
     >
       <pre class="whitespace-pre-wrap">{{ consoleLog || "No console output captured." }}</pre>
     </div>
 
     <!-- Tab 3: Launch Spec (Read-Only) -->
-    <div v-else class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-[11px] text-subtle">
+    <div v-else class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-caption text-subtle">
       <div class="mb-2 flex items-center justify-between">
         <span class="font-sans text-xs font-medium text-base-content">
           <template v-if="inspectingHistoricalRun?.lora || activeLora">

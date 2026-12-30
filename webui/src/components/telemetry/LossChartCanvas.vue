@@ -260,7 +260,7 @@ function onMouseLeave(): void {
   <div class="flex flex-col gap-2">
     <!-- Chart Control Strip -->
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <BaseToggle v-model="showSmooth" size="compact" label="Smooth" />
 
         <div v-if="showSmooth" class="flex items-center gap-2 pl-0.5">
@@ -273,7 +273,7 @@ function onMouseLeave(): void {
             class="chart-slider"
             title="EMA smoothing factor (0 = raw, 0.95 = heavy EMA)"
           />
-          <span class="font-mono-num w-7 text-[11px] text-muted">
+          <span class="font-mono-num w-7 text-caption text-muted">
             {{ smoothing.toFixed(2) }}
           </span>
         </div>
@@ -286,7 +286,7 @@ function onMouseLeave(): void {
       <!-- Lowest Smoothed Loss Pill -->
       <div
         v-if="bestSmoothedMarker"
-        class="font-mono-num flex items-center gap-2 text-[11px] text-subtle"
+        class="font-mono-num flex items-center gap-2 text-caption text-subtle"
       >
         <span class="inline-flex items-center gap-1 text-success">
           <span class="h-2 w-2 rounded-full bg-success" />
@@ -317,14 +317,14 @@ function onMouseLeave(): void {
             :x2="chartWidth - pad.right"
             :y1="tick.y"
             :y2="tick.y"
-            stroke="rgba(255,255,255,0.05)"
+            stroke="var(--color-hairline)"
             stroke-width="1"
           />
           <text
             :x="pad.left - 8"
             :y="tick.y + 4"
             text-anchor="end"
-            fill="#7d828c"
+            fill="var(--color-muted)"
             font-family="var(--font-mono)"
             font-size="12"
           >
@@ -339,7 +339,7 @@ function onMouseLeave(): void {
             :x2="ep.x"
             :y1="pad.top"
             :y2="height - pad.bottom"
-            :stroke="ep.showLabel ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.035)'"
+            :stroke="ep.showLabel ? 'var(--color-hairline-strong)' : 'var(--color-hairline)'"
             stroke-dasharray="2,3"
           />
           <text
@@ -347,7 +347,7 @@ function onMouseLeave(): void {
             :x="ep.x"
             :y="height - 10"
             text-anchor="middle"
-            fill="#7d828c"
+            fill="var(--color-muted)"
             font-family="var(--font-mono)"
             font-size="12"
           >
@@ -381,7 +381,7 @@ function onMouseLeave(): void {
           :cy="bestSmoothedMarker.y"
           r="4"
           fill="var(--color-chart-best)"
-          stroke="#08090a"
+          stroke="var(--color-base-100)"
           stroke-width="1.5"
         />
 
@@ -392,7 +392,7 @@ function onMouseLeave(): void {
             :x2="hoveredPoint.x"
             :y1="pad.top"
             :y2="height - pad.bottom"
-            stroke="rgba(255,255,255,0.28)"
+            stroke="var(--color-hairline-strong)"
             stroke-width="1"
           />
           <circle
@@ -409,7 +409,7 @@ function onMouseLeave(): void {
       <!-- Floating Hover Readout Pill -->
       <div
         v-if="hoveredPoint"
-        class="font-mono-num pointer-events-none absolute top-2 left-16 flex items-center gap-3 rounded border border-hairline-strong bg-base-300/95 px-2.5 py-1 text-[11px]"
+        class="font-mono-num pointer-events-none absolute top-2 left-16 flex items-center gap-3 rounded border border-hairline-strong bg-base-300/95 px-2.5 py-1 text-caption"
       >
         <span> Step <strong class="text-base-content">{{ hoveredPoint.step }}</strong> </span>
         <span v-if="hoveredPoint.epoch">

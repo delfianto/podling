@@ -9,17 +9,7 @@ const props = defineProps<{
   lossPoints: LossDataPoint[];
   lowestLossPoint: LossDataPoint | null;
   runValues?: Record<string, unknown>;
-  paneMode?: "collapsed" | "split" | "wide";
 }>();
-
-const gridClasses = computed(() => {
-  if (props.paneMode && props.paneMode !== "collapsed") {
-    // When preview is opened (split or wide), strictly 2 rows of 3 cards
-    return "grid-cols-3";
-  }
-  // When full width (preview collapsed): 6 cards on xl+ screens, 2 rows of 3 on narrower layouts
-  return "grid-cols-3 xl:grid-cols-6";
-});
 
 const epochDisplay = computed(() => {
   if (props.progress) {
@@ -73,56 +63,26 @@ const learnRateDisplay = computed(() => {
 </script>
 
 <template>
-  <div class="grid gap-2.5" :class="gridClasses">
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Epoch</div>
-      <div class="font-mono-num mt-1 text-xl font-bold text-base-content">
-        {{ epochDisplay }}
-      </div>
-    </div>
-
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Step</div>
-      <div class="font-mono-num mt-1 text-xl font-bold text-base-content">
-        {{ stepDisplay }}
-      </div>
-    </div>
-
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Speed</div>
-      <div class="font-mono-num mt-1 text-xl font-bold text-base-content">
-        {{ speedDisplay }}
-      </div>
-    </div>
-
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Loss</div>
-      <div
-        class="font-mono-num mt-1 text-xl font-bold"
-        :class="lossDisplay === '—' ? 'text-muted' : 'text-primary'"
+  <dl class="panel grid grid-cols-[repeat(auto-fit,minmax(114px,1fr))] gap-y-3 py-3">
+    <div
+      v-for="metric in [
+        ['Epoch', epochDisplay],
+        ['Step', stepDisplay],
+        ['Speed', speedDisplay],
+        ['Loss', lossDisplay],
+        ['Grad norm', gradNormDisplay],
+        ['Learning rate', learnRateDisplay],
+      ]"
+      :key="metric[0]"
+      class="px-3"
+    >
+      <dt class="text-caption text-muted">{{ metric[0] }}</dt>
+      <dd
+        class="font-mono-num text-xs font-semibold mt-1 break-words"
+        :class="{ 'text-primary': metric[0] === 'Loss' }"
       >
-        {{ lossDisplay }}
-      </div>
+        {{ metric[1] }}
+      </dd>
     </div>
-
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Grad Norm</div>
-      <div
-        class="font-mono-num mt-1 text-xl font-bold"
-        :class="gradNormDisplay === '—' ? 'text-muted' : 'text-base-content'"
-      >
-        {{ gradNormDisplay }}
-      </div>
-    </div>
-
-    <div class="rounded-lg border border-hairline bg-base-300 px-3.5 py-2.5">
-      <div class="text-xs font-semibold tracking-wider text-muted uppercase">Learn Rate</div>
-      <div
-        class="font-mono-num mt-1 text-xl font-bold"
-        :class="learnRateDisplay === '—' ? 'text-muted' : 'text-warning'"
-      >
-        {{ learnRateDisplay }}
-      </div>
-    </div>
-  </div>
+  </dl>
 </template>

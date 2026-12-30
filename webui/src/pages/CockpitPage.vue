@@ -85,6 +85,14 @@ const showDismissModal = ref(false);
 
 const isMonitorDismissed = computed(() => sessionDismissed.value && !inspectingHistoricalRun.value);
 
+const hasMonitor = computed(() =>
+  Boolean(
+    inspectingHistoricalRun.value ||
+    runStore.isActiveOrStarting ||
+    runStore.run?.resume ||
+    (runStore.isCompleted && !sessionDismissed.value),
+  ),
+);
 const progress = computed(() => {
   if (isMonitorDismissed.value) return null;
   return runStore.run?.progress ?? null;
@@ -260,9 +268,9 @@ onUnmounted(() => {
   <div class="flex h-full w-full flex-col overflow-hidden bg-canvas">
     <!-- Sub-Navigation Header Bar -->
     <div
-      class="flex shrink-0 items-center justify-between border-b border-hairline bg-base-200 px-4 py-2"
+      class="flex shrink-0 flex-wrap gap-2 items-center justify-between border-b border-hairline bg-base-200 px-4 py-2"
     >
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap min-w-0 items-center gap-2">
         <BasePillGroup
           :model-value="activeSubView"
           :options="[
@@ -297,16 +305,16 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1">
         <!-- Preview Pane Toggle Button -->
         <BaseButton
-          v-if="activeSubView === 'live'"
+          v-if="activeSubView === 'live' && hasMonitor"
           :variant="previewPaneMode !== 'collapsed' ? 'ghost' : 'primary'"
           :title="previewPaneMode !== 'collapsed' ? 'Hide preview pane' : 'Show preview pane'"
           @click="setPreviewPaneMode(previewPaneMode === 'collapsed' ? 'split' : 'collapsed')"
         >
           <template #icon-left><Eye class="h-3.5 w-3.5" /></template>
-          <span>Preview</span>
+          <span class="hidden sm:inline">Preview</span>
         </BaseButton>
 
         <BaseButton
@@ -341,7 +349,7 @@ onUnmounted(() => {
           "
         >
           <template #icon-left><RefreshCw class="h-3.5 w-3.5" /></template>
-          <span>Refresh</span>
+          <span class="hidden sm:inline">Refresh</span>
         </BaseButton>
       </div>
     </div>
@@ -349,13 +357,13 @@ onUnmounted(() => {
     <!-- SUB-VIEW 1: SPLIT-PANE LIVE COCKPIT (Left Telemetry + Right Sample Matrix) -->
     <div
       v-if="activeSubView === 'live'"
-      class="relative grid w-full flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12"
+      class="relative grid w-full flex-1 grid-cols-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:grid-cols-12"
     >
       <!-- Left Column: Live Run Banner + KPI Strip + Loss Chart + Inspector Card -->
       <div
-        class="flex flex-col gap-3 overflow-y-auto border-r border-hairline p-3.5 transition-all duration-200"
+        class="flex flex-col min-w-0 gap-3 lg:overflow-y-auto p-3.5"
         :class="
-          previewPaneMode === 'collapsed'
+          !hasMonitor || previewPaneMode === 'collapsed'
             ? 'lg:col-span-12'
             : previewPaneMode === 'wide'
               ? 'lg:col-span-4'
@@ -366,7 +374,6 @@ onUnmounted(() => {
         <LiveRunBanner
           :inspecting-historical-run="inspectingHistoricalRun"
           :session-dismissed="sessionDismissed"
-          :latest-historical-run="runStore.historicalRuns[0] ?? null"
           @clone="cloneRunToComposer"
           @dismiss="requestDismissSession"
           @restore-session="restoreDismissedSession"
@@ -377,59 +384,59 @@ onUnmounted(() => {
           @return-to-live="switchBackToLiveRun"
         />
 
-        <!-- 6-Card Tabular KPI Strip -->
-        <KpiMetricsStrip
-          :progress="progress"
-          :inspecting-historical-run="inspectingHistoricalRun"
-          :loss-points="isMonitorDismissed ? [] : runStore.lossPoints"
-          :lowest-loss-point="isMonitorDismissed ? null : runStore.lowestLossPoint"
-          :run-values="
-            isMonitorDismissed || (!runStore.hasLiveSession && !inspectingHistoricalRun)
-              ? undefined
-              : runStore.run?.values
-          "
-          :pane-mode="previewPaneMode"
-        />
-
-        <!-- Loss Chart Card -->
-        <div class="rounded-lg border border-hairline bg-base-300 p-3.5">
-          <LossChartCanvas
-            :points="isMonitorDismissed ? [] : runStore.lossPoints"
-            :total-steps="progress?.total_steps"
-            :total-epochs="progress?.total_epochs"
-            @hover-epoch="(ep) => (highlightedEpoch = ep)"
+        <template v-if="hasMonitor">
+          <KpiMetricsStrip
+            :progress="progress"
+            :inspecting-historical-run="inspectingHistoricalRun"
+            :loss-points="isMonitorDismissed ? [] : runStore.lossPoints"
+            :lowest-loss-point="isMonitorDismissed ? null : runStore.lowestLossPoint"
+            :run-values="
+              isMonitorDismissed || (!runStore.hasLiveSession && !inspectingHistoricalRun)
+                ? undefined
+                : runStore.run?.values
+            "
           />
-        </div>
 
-        <!-- Bottom Inspector Card: Checkpoints | Console Log | Active Spec -->
-        <InspectorTabsCard
-          :checkpoints="isMonitorDismissed ? [] : runStore.checkpoints"
-          :output-dir="
-            isMonitorDismissed
-              ? '—'
-              : inspectingHistoricalRun
-                ? inspectingHistoricalRun.output_dir
-                : runStore.hasLiveSession
-                  ? runStore.activeOutputDir
-                  : '—'
-          "
-          :console-log="isMonitorDismissed ? '' : runStore.consoleLog"
-          :inspecting-historical-run="inspectingHistoricalRun"
-          :active-lora="isMonitorDismissed ? null : runStore.activeLoraName || null"
-          :spec-values="
-            isMonitorDismissed
-              ? null
-              : (inspectingHistoricalRun?.values ??
-                (runStore.hasLiveSession ? runStore.run?.values : null) ??
-                null)
-          "
-        />
+          <!-- Loss Chart Card -->
+          <div class="panel p-3.5">
+            <LossChartCanvas
+              :points="isMonitorDismissed ? [] : runStore.lossPoints"
+              :total-steps="progress?.total_steps"
+              :total-epochs="progress?.total_epochs"
+              @hover-epoch="(ep) => (highlightedEpoch = ep)"
+            />
+          </div>
+
+          <!-- Bottom Inspector Card: Checkpoints | Console Log | Active Spec -->
+          <InspectorTabsCard
+            :checkpoints="isMonitorDismissed ? [] : runStore.checkpoints"
+            :output-dir="
+              isMonitorDismissed
+                ? '—'
+                : inspectingHistoricalRun
+                  ? inspectingHistoricalRun.output_dir
+                  : runStore.hasLiveSession
+                    ? runStore.activeOutputDir
+                    : '—'
+            "
+            :console-log="isMonitorDismissed ? '' : runStore.consoleLog"
+            :inspecting-historical-run="inspectingHistoricalRun"
+            :active-lora="isMonitorDismissed ? null : runStore.activeLoraName || null"
+            :spec-values="
+              isMonitorDismissed
+                ? null
+                : (inspectingHistoricalRun?.values ??
+                  (runStore.hasLiveSession ? runStore.run?.values : null) ??
+                  null)
+            "
+          />
+        </template>
       </div>
 
       <!-- Right Column: Epoch × Prompt Sample Matrix / Carousel -->
       <div
-        v-if="previewPaneMode !== 'collapsed'"
-        class="flex h-full flex-col overflow-hidden transition-all duration-200"
+        v-if="hasMonitor && previewPaneMode !== 'collapsed'"
+        class="flex h-[75dvh] lg:h-full min-w-0 flex-col overflow-hidden border-l border-hairline"
         :class="previewPaneMode === 'wide' ? 'lg:col-span-8' : 'lg:col-span-5'"
       >
         <SampleMatrixGrid

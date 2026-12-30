@@ -351,9 +351,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 xl:grid-cols-[1fr_360px]">
+  <div
+    class="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]"
+  >
     <!-- Left: Interactive Parametric Block Equalizer -->
-    <div class="flex flex-col gap-4 rounded-xl border border-hairline bg-base-200/80 p-4">
+    <div class="flex flex-col min-w-0 gap-4 panel p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="flex items-center gap-2">
@@ -389,14 +391,14 @@ onMounted(() => {
 
       <!-- Drag-Interactive Bar Graph Equalizer -->
       <div
-        class="relative flex h-64 items-end gap-1 rounded-lg border border-hairline bg-base-100 px-3 pb-7 pt-6 select-none touch-none"
+        class="relative flex h-64 lg:h-72 2xl:h-96 items-end gap-1 rounded-lg border border-hairline bg-base-100 px-3 pb-7 pt-6 select-none touch-none"
       >
         <!-- 1.0x Unity Reference Line -->
         <div
           class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-hairline-strong"
           style="bottom: calc(50% + 4px)"
         >
-          <span class="absolute right-2 -top-4 font-mono text-[10px] text-muted">
+          <span class="absolute right-2 -top-4 font-mono text-caption text-muted">
             1.00× unity
           </span>
         </div>
@@ -413,7 +415,7 @@ onMounted(() => {
         >
           <!-- Tooltip on hover / drag -->
           <div
-            class="pointer-events-none absolute -top-5 z-10 rounded border border-hairline-strong bg-base-300 px-1.5 py-0.5 font-mono text-[10px] text-base-content whitespace-nowrap"
+            class="pointer-events-none absolute -top-5 z-10 rounded border border-hairline-strong bg-base-300 px-1.5 py-0.5 font-mono text-caption text-base-content whitespace-nowrap"
             :class="draggingIdx === idx ? 'block' : 'hidden group-hover:block'"
           >
             {{ blk.shortLabel }}: {{ blk.weight.toFixed(2) }}×
@@ -435,21 +437,24 @@ onMounted(() => {
           </div>
 
           <!-- Block short label -->
-          <span class="absolute -bottom-5 font-mono text-[9px] text-muted truncate max-w-full">
+          <span
+            :title="blk.label"
+            class="absolute -bottom-5 font-mono text-[9px] text-muted truncate max-w-full"
+          >
             {{ blk.shortLabel }}
           </span>
         </div>
       </div>
 
       <!-- Compact Numeric Fine-Tune Strip (Responsive without horizontal overflow) -->
-      <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-8 2xl:grid-cols-10 pt-2">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-1.5 pt-2">
         <div
           v-for="(blk, idx) in blocks"
           :key="`num-${blk.id}`"
           class="flex items-center justify-between gap-1 rounded border border-hairline bg-base-300/50 px-2 py-1"
         >
           <span
-            class="font-mono text-[10px] font-semibold truncate"
+            class="font-mono text-caption font-semibold truncate"
             :style="{ color: blk.color }"
             :title="blk.label"
           >
@@ -461,7 +466,7 @@ onMounted(() => {
             step="0.05"
             min="0"
             max="2"
-            class="w-11 bg-transparent text-right font-mono text-[11px] text-base-content focus:outline-none"
+            class="w-11 bg-transparent text-right font-mono text-caption text-base-content focus:outline-none"
             @input="setSingleBlock(idx, Number(($event.target as HTMLInputElement).value))"
           />
         </div>
@@ -469,9 +474,7 @@ onMounted(() => {
     </div>
 
     <!-- Right: Semantic Category Master Sliders & Surgical Export -->
-    <div
-      class="flex flex-col justify-between gap-4 rounded-xl border border-hairline bg-base-200/80 p-4"
-    >
+    <div class="flex flex-col justify-between min-w-0 gap-4 panel p-4">
       <div class="space-y-3">
         <h3 class="text-xs font-semibold uppercase tracking-wider text-subtle">
           Semantic Category Multipliers
@@ -480,7 +483,7 @@ onMounted(() => {
         <div
           v-for="cat in categories"
           :key="cat.id"
-          class="rounded-lg border border-hairline bg-base-300/50 p-3 space-y-2"
+          class="border-b border-hairline pb-3 space-y-2"
         >
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 min-w-0">
@@ -507,7 +510,7 @@ onMounted(() => {
             @input="setCategoryMaster(cat.id, Number(($event.target as HTMLInputElement).value))"
           />
 
-          <div class="font-mono text-[10px] text-muted truncate">
+          <div class="font-mono text-caption text-muted truncate">
             {{ cat.blockIds.length }} block(s)
           </div>
         </div>
@@ -515,7 +518,7 @@ onMounted(() => {
 
       <div class="space-y-2.5 border-t border-hairline pt-3">
         <div>
-          <label class="mb-1 block text-[11px] font-semibold text-subtle">
+          <label class="mb-1 block text-caption font-semibold text-subtle">
             Output Safetensors Path
           </label>
           <BaseInput

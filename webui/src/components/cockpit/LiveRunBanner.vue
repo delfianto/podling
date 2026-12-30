@@ -11,12 +11,10 @@ withDefaults(
   defineProps<{
     inspectingHistoricalRun?: HistoricalRun | null;
     sessionDismissed?: boolean;
-    latestHistoricalRun?: HistoricalRun | null;
   }>(),
   {
     inspectingHistoricalRun: null,
     sessionDismissed: false,
-    latestHistoricalRun: null,
   },
 );
 
@@ -74,7 +72,6 @@ const runStore = useRunStore();
       v-else
       :session-dismissed="sessionDismissed"
       :last-run-lora="runStore.run?.lora"
-      :latest-historical-lora="latestHistoricalRun?.lora"
       @restore-session="emit('restore-session')"
       @inspect-latest="emit('inspect-latest')"
       @view-history="emit('view-history')"

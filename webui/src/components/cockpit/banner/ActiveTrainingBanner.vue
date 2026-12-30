@@ -43,7 +43,7 @@ async function handleAction(
 </script>
 
 <template>
-  <section class="rounded-xl border border-hairline bg-base-300 p-4 shadow-xs space-y-3">
+  <section class="panel p-4 space-y-3">
     <!-- Top Row: Stage & Run Identity on Left, Instant Controls on Right -->
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
       <div class="flex items-center gap-2 flex-wrap min-w-0">
@@ -66,7 +66,7 @@ async function handleAction(
       </div>
 
       <!-- Instant Training Controls -->
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5">
         <BaseButton
           size="compact"
           variant="ghost"
@@ -156,36 +156,12 @@ async function handleAction(
 
     <!-- Progress Row: Active Training vs Caching/Preparing State -->
     <div v-if="progress" class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-subtle font-mono-num gap-3">
-        <div class="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap">
-          <span>
-            Epoch
-            <strong class="text-base-content"
-              >{{ progress.epoch }} / {{ progress.total_epochs }}</strong
-            >
-          </span>
-          <span class="text-muted">·</span>
-          <span>
-            Step
-            <strong class="text-base-content"
-              >{{ progress.step }} / {{ progress.total_steps }}</strong
-            >
-          </span>
-          <span class="text-muted">·</span>
-          <span> Loss <strong class="text-primary">{{ progress.loss }}</strong> </span>
-        </div>
-        <div class="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0">
-          <span class="hidden sm:inline">{{ progress.speed }}</span>
-          <span class="hidden sm:inline text-muted">·</span>
-          <span> ETA <strong class="text-base-content">{{ progress.eta }}</strong> </span>
-          <span
-            class="rounded bg-primary/10 border border-primary/20 px-1.5 py-0.5 font-mono font-bold text-primary text-[11px]"
-          >
-            {{ progress.percent.toFixed(1) }}%
-          </span>
-        </div>
+      <div class="flex items-center justify-between text-xs text-subtle">
+        <span>Training progress</span>
+        <span class="font-mono text-base-content"
+          >{{ progress.percent.toFixed(1) }}% · ETA {{ progress.eta }}</span
+        >
       </div>
-
       <!-- Full-width Progress Bar -->
       <div class="h-2 w-full overflow-hidden rounded-full bg-base-100">
         <div

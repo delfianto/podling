@@ -22,14 +22,14 @@ const emit = defineEmits<{
   <div
     class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-base-200 px-4 py-2"
   >
-    <div class="flex items-center gap-2">
+    <div class="flex min-w-0 items-center gap-2">
       <BasePillGroup
         :model-value="activeTool"
         :options="[
-          { value: 'studio', label: 'Block Studio EQ', icon: Sliders },
+          { value: 'studio', label: 'Block weights', icon: Sliders },
           { value: 'royale', label: 'LoRA Royale', icon: Trophy },
           { value: 'profiler', label: 'Block Profiler', icon: Activity },
-          { value: 'metadata', label: 'Safetensors Metadata', icon: FileCode2 },
+          { value: 'metadata', label: 'Metadata', icon: FileCode2 },
         ]"
         @update:model-value="
           (val) => emit('set-tool', val as 'studio' | 'royale' | 'profiler' | 'metadata')
@@ -38,12 +38,12 @@ const emit = defineEmits<{
     </div>
 
     <!-- Target LoRA Checkpoint Selector -->
-    <div class="flex items-center gap-2">
-      <span class="text-xs font-medium text-subtle">Target LoRA:</span>
+    <div class="flex min-w-0 items-center gap-2">
+      <span class="text-xs font-medium text-subtle whitespace-nowrap">Target LoRA:</span>
       <BaseSelect
         :model-value="selectedLoraPath"
         mono
-        select-class="min-w-72"
+        select-class="w-xs min-w-0"
         @update:model-value="(val) => emit('select-lora', String(val))"
       >
         <option v-if="checkpoints.length === 0" value="">No saved checkpoints found</option>
