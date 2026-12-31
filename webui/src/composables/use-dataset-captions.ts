@@ -24,13 +24,8 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
     try {
       const res = await apiGet<unknown>("/api/captions", { folder: folderPath }, { signal });
       if (signal.aborted) return;
-      const list = parseCaptionEntriesResponse(res);
-      entries.value = list;
-      const map: Record<string, string> = {};
-      for (const item of list) {
-        map[item.path] = item.caption ?? "";
-      }
-      editedCaptions.value = map;
+      entries.value = parseCaptionEntriesResponse(res);
+      editedCaptions.value = {};
       dirtyPaths.value = new Set();
     } catch (err) {
       if (!signal.aborted)
@@ -41,14 +36,13 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
   }
 
   function onCaptionChange(payload: { path: string; value: string; original: string }): void {
-    editedCaptions.value[payload.path] = payload.value;
-    const next = new Set(dirtyPaths.value);
-    if (payload.value !== (payload.original ?? "")) {
-      next.add(payload.path);
+    if (payload.value !== payload.original) {
+      editedCaptions.value[payload.path] = payload.value;
+      dirtyPaths.value.add(payload.path);
     } else {
-      next.delete(payload.path);
+      delete editedCaptions.value[payload.path];
+      dirtyPaths.value.delete(payload.path);
     }
-    dirtyPaths.value = next;
   }
 
   async function saveCaption(
@@ -56,7 +50,7 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
     silent = false,
     folder = selectedFolder.value,
   ): Promise<boolean> {
-    const caption = editedCaptions.value[item.path] ?? "";
+    const caption = editedCaptions.value[item.path] ?? item.caption;
     try {
       await apiPost("/api/captions/save", {
         folder,
@@ -65,10 +59,10 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
         caption,
       });
       if (selectedFolder.value !== folder) return true;
+      // Keep any edits (including undo) made while the request was in flight.
+      const latest = editedCaptions.value[item.path] ?? item.caption;
       item.caption = caption;
-      const next = new Set(dirtyPaths.value);
-      if (editedCaptions.value[item.path] === caption) next.delete(item.path);
-      dirtyPaths.value = next;
+      onCaptionChange({ path: item.path, value: latest, original: caption });
       if (!silent) {
         toast.success(`Saved ${item.name}`);
         void schemaStore.fetchDatasets();
@@ -84,13 +78,10 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
 
   async function saveAllDirty(): Promise<void> {
     const folder = selectedFolder.value;
-    const paths = Array.from(dirtyPaths.value);
-    if (!paths.length || savingAll.value) return;
+    if (!dirtyPaths.value.size || savingAll.value) return;
     savingAll.value = true;
 
-    const itemsToSave = paths
-      .map((p) => entries.value.find((e) => e.path === p))
-      .filter((e): e is CaptionEntry => Boolean(e));
+    const itemsToSave = entries.value.filter((item) => dirtyPaths.value.has(item.path));
 
     let saved = 0;
     const batchSize = 8;

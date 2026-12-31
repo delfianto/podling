@@ -275,10 +275,6 @@ body {
 .batch-editor > div:first-child > div:first-child > div:last-child {
   flex-wrap: wrap;
 }
-.batch-editor > div:nth-child(2):not(.overflow-y-auto) {
-  max-height: 45dvh;
-  overflow: auto;
-}
 .batch-editor img + span {
   color: white;
 }

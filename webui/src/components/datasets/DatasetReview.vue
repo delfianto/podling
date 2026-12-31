@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useMediaQuery } from "@vueuse/core";
+import VirtualDatasetGrid from "./VirtualDatasetGrid.vue";
 import { computed, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Check, Maximize2, Search, Save } from "@lucide/vue";
 import { type CaptionEntry } from "@shared/types";
-import { mediaUrl, thumbUrl } from "@/api/client";
-import { BaseButton, BaseInput, BaseModal, BasePillGroup } from "@/components/common";
+import DatasetImage from "./DatasetImage.vue";
+import DatasetLightbox from "./DatasetLightbox.vue";
+import { thumbUrl } from "@/api/client";
+import { BaseButton, BaseInput, BasePillGroup } from "@/components/common";
 
 const props = defineProps<{
   folder: string;
@@ -20,13 +24,14 @@ const emit = defineEmits<{
 }>();
 const filter = ref("all");
 const query = ref("");
-const selected = ref("");
+const index = ref(0);
 const zoom = ref(false);
-const limit = ref(48);
-const grid = ref<HTMLElement>();
+const compact = useMediaQuery("(max-width: 800px)");
+const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
 const missing = computed(() => props.entries.filter((item) => !item.caption.trim()).length);
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase();
+  if (!term && filter.value === "all") return props.entries;
   return props.entries.filter((item) => {
     if (filter.value === "missing" && item.caption.trim()) return false;
     if (filter.value === "drafts" && !props.dirty.has(item.path)) return false;
@@ -35,40 +40,30 @@ const matches = computed(() => {
     );
   });
 });
-const index = computed(() =>
-  Math.max(
-    0,
-    matches.value.findIndex((item) => item.path === selected.value),
-  ),
-);
 const current = computed(() => matches.value[index.value]);
 const text = computed(() =>
   current.value ? (props.drafts[current.value.path] ?? current.value.caption) : "",
 );
 const wordCount = computed(() => (text.value.trim() ? text.value.trim().split(/\s+/).length : 0));
-watch([query, filter], () => {
-  limit.value = 48;
-  selected.value = "";
-  if (grid.value) grid.value.scrollTop = 0;
-});
-watch(current, (item) => {
-  if (item) selected.value = item.path;
-  else zoom.value = false;
+watch([matches, query, filter], ([items, term, mode], [previous, oldTerm, oldMode]) => {
+  if (term !== oldTerm || mode !== oldMode) {
+    index.value = 0;
+    grid.value?.reset();
+  } else {
+    const selected = previous[index.value];
+    index.value = selected ? Math.max(0, items.indexOf(selected)) : 0;
+  }
+  if (!items.length) zoom.value = false;
 });
 function move(step: number) {
-  const next = matches.value[index.value + step];
-  if (!next) return;
-  limit.value = Math.max(limit.value, index.value + step + 1);
-  selected.value = next.path;
+  const next = index.value + step;
+  if (matches.value[next]) index.value = next;
 }
-watch(
-  index,
-  () =>
-    grid.value
-      ?.querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-  { flush: "post" },
-);
+function browse(event: KeyboardEvent, step: number) {
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+  move(step);
+}
+watch(index, (i) => grid.value?.reveal(i), { flush: "post" });
 function edit(e: Event) {
   const item = current.value;
   if (item)
@@ -119,52 +114,53 @@ function save() {
           >
         </div>
       </div>
-      <div
+      <VirtualDatasetGrid
         ref="grid"
+        :mode="compact ? 'strip' : 'sheet'"
+        :items="matches"
+        tabindex="0"
         class="sheet"
-        @keydown.left.prevent="move(-1)"
-        @keydown.right.prevent="move(1)"
+        @keydown.left.prevent="browse($event, -1)"
+        @keydown.right.prevent="browse($event, 1)"
+        @keydown.enter.prevent="zoom = !!current"
       >
-        <BaseButton
-          v-for="item in matches.slice(0, limit)"
-          :key="item.path"
-          variant="bare"
-          class="tile"
-          :aria-pressed="item.path === current?.path"
-          :title="item.name"
-          @click="selected = item.path"
-        >
-          <span class="tile-image"
-            ><img
-              :src="thumbUrl(item.path, 384)"
-              alt=""
-              loading="lazy"
-              class="w-full h-full object-contain"
-          /></span>
-          <span class="flex items-center justify-between gap-2 w-full text-caption">
-            <span class="truncate">{{ item.name }}</span>
-            <span v-if="dirty.has(item.path)" class="text-warning">Draft</span>
-            <span
-              v-else-if="!item.caption.trim()"
-              class="text-warning"
-              title="Missing caption"
-              aria-label="Missing caption"
-              >—</span
-            >
-            <Check v-else class="size-3.5 shrink-0 text-muted" aria-label="Captioned" />
-          </span>
-        </BaseButton>
-        <BaseButton
-          v-if="limit < matches.length"
-          variant="outline"
-          class="col-span-full self-center"
-          @click="limit += 48"
-          >Show more ({{ matches.length - limit }} remaining)</BaseButton
-        >
-        <p v-if="!matches.length" class="col-span-full text-muted text-xs py-5">
-          No images match this filter.
-        </p>
-      </div>
+        <template #default="{ item, index: itemIndex }">
+          <BaseButton
+            :key="item.path"
+            variant="bare"
+            class="tile"
+            tabindex="-1"
+            @dblclick="zoom = true"
+            :aria-pressed="item.path === current?.path"
+            :title="item.name"
+            @click="index = itemIndex"
+          >
+            <span class="tile-image"
+              ><img
+                :src="thumbUrl(item.path, 384)"
+                alt=""
+                decoding="async"
+                loading="lazy"
+                class="w-full h-full object-contain"
+            /></span>
+            <span class="flex items-center justify-between gap-2 w-full text-caption">
+              <span class="truncate">{{ item.name }}</span>
+              <span v-if="dirty.has(item.path)" class="text-warning">Draft</span>
+              <span
+                v-else-if="!item.caption.trim()"
+                class="text-warning"
+                title="Missing caption"
+                aria-label="Missing caption"
+                >—</span
+              >
+              <Check v-else class="size-3.5 shrink-0 text-muted" aria-label="Captioned" />
+            </span>
+          </BaseButton>
+        </template>
+        <template #empty>
+          <p class="text-muted text-xs py-5">No images match this filter.</p>
+        </template>
+      </VirtualDatasetGrid>
     </section>
     <aside v-if="current" class="flex flex-col min-w-0 panel overflow-y-auto">
       <div class="flex items-center gap-2 px-4 py-3">
@@ -188,9 +184,9 @@ function save() {
         /></BaseButton>
       </div>
       <BaseButton variant="bare" class="preview" title="View original" @click="zoom = true">
-        <img
-          :src="thumbUrl(current.path, 1024)"
-          :alt="current.name"
+        <DatasetImage
+          v-if="!zoom"
+          :item="current"
           class="absolute inset-0 object-contain w-full h-full"
         />
         <Maximize2 class="absolute bottom-2 right-2 text-white bg-black/70 size-7 p-1.5 rounded" />
@@ -222,14 +218,14 @@ function save() {
           >
         </div>
       </div>
-      <BaseModal :open="zoom" :title="current.name" max-width="5xl" @close="zoom = false">
-        <img
-          v-if="zoom"
-          :src="mediaUrl(current.path)"
-          :alt="current.name"
-          class="mx-auto max-h-[75dvh] object-contain"
-        />
-      </BaseModal>
+      <DatasetLightbox
+        v-if="zoom"
+        :item="current"
+        :index="index"
+        :count="matches.length"
+        @move="move"
+        @close="zoom = false"
+      />
     </aside>
   </div>
 </template>
@@ -241,21 +237,11 @@ function save() {
   flex: 1;
   min-height: 0;
 }
-.sheet {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-  gap: 16px 12px;
-  align-content: start;
-  overflow: auto;
-  margin-inline: -4px;
-  padding: 4px;
-  scroll-padding: 5px;
-}
 .sheet .tile {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  height: auto;
+  height: 100%;
   font-weight: 450;
   min-width: 0;
   padding: 0;
@@ -265,7 +251,8 @@ function save() {
 }
 .tile-image {
   width: 100%;
-  aspect-ratio: 4/5;
+  flex: 1;
+  min-height: 0;
   background: var(--color-base-300);
   overflow: hidden;
   border-radius: 5px;
@@ -294,16 +281,6 @@ function save() {
   .review-layout {
     display: block;
     overflow: auto;
-  }
-  .sheet {
-    display: flex;
-    gap: 10px;
-    margin-inline: 0;
-    padding-bottom: 12px;
-  }
-  .sheet .tile {
-    width: 125px;
-    flex: none;
   }
   .btn.preview {
     flex: none;

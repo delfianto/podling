@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Replace,
-  Save,
-  Search,
-  Sparkles,
-} from "@lucide/vue";
+import { AlertTriangle, Plus, Replace, Save, Search, Sparkles } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type CaptionEntry } from "@shared/types";
 import { apiPost, thumbUrl } from "@/api/client";
-import { BaseBadge, BaseButton, BaseInput, BasePillGroup, BaseSelect } from "@/components/common";
+import { BaseBadge, BaseButton, BaseInput, BasePillGroup } from "@/components/common";
+import VirtualDatasetGrid from "./VirtualDatasetGrid.vue";
 import DatasetCaptionJobs from "./DatasetCaptionJobs.vue";
 import { useComposerStore } from "@/stores/composer";
 
@@ -44,9 +36,7 @@ const searchQuery = ref("");
 const filterMode = ref<"all" | "uncaptioned" | "dirty">("all");
 const activeUtility = ref<"none" | "tokens" | "affix" | "replace">("none");
 
-// Pagination state to avoid mounting 500–5000+ textareas at once
-const currentPage = ref(1);
-const pageSize = ref(48);
+const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
 
 // Trigger word tokenizer check
 const triggerWord = ref("");
@@ -63,48 +53,28 @@ const findText = ref("");
 const replaceText = ref("");
 const dryRunPreview = ref<{ changed?: number; note?: string } | null>(null);
 
-const uncaptionedCount = computed(() => {
-  let count = 0;
-  for (const item of props.entries) {
-    const cap = (props.editedCaptions[item.path] ?? item.caption ?? "").trim();
-    if (!cap) count++;
-  }
-  return count;
-});
+// Match Review: keep an uncaptioned image in place while its draft is being typed.
+const uncaptionedCount = computed(
+  () => props.entries.filter((item) => !item.caption.trim()).length,
+);
 
 const filteredEntries = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
+  if (!q && filterMode.value === "all") return props.entries;
   return props.entries.filter((item) => {
-    const currentCaption = props.editedCaptions[item.path] ?? item.caption ?? "";
-    if (filterMode.value === "uncaptioned" && currentCaption.trim().length > 0) {
+    if (filterMode.value === "uncaptioned" && item.caption.trim()) {
       return false;
     }
     if (filterMode.value === "dirty" && !props.dirtyPaths.has(item.path)) {
       return false;
     }
     if (!q) return true;
+    const currentCaption = props.editedCaptions[item.path] ?? item.caption;
     return item.name.toLowerCase().includes(q) || currentCaption.toLowerCase().includes(q);
   });
 });
 
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(filteredEntries.value.length / pageSize.value)),
-);
-
-watch([() => props.selectedFolder, searchQuery, filterMode, pageSize], () => {
-  currentPage.value = 1;
-});
-
-watch(totalPages, (maxP) => {
-  if (currentPage.value > maxP) {
-    currentPage.value = maxP;
-  }
-});
-
-const pagedEntries = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value;
-  return filteredEntries.value.slice(start, start + pageSize.value);
-});
+watch([() => props.selectedFolder, searchQuery, filterMode], () => grid.value?.reset());
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -248,7 +218,7 @@ async function runFindReplace(dryRun: boolean): Promise<void> {
     <!-- Collapsible Utility Drawer Row -->
     <div
       v-if="activeUtility !== 'none'"
-      class="border-b border-hairline bg-base-300/60 px-4 py-2.5 text-xs"
+      class="max-h-[45dvh] overflow-auto border-b border-hairline bg-base-300/60 px-4 py-2.5 text-xs"
     >
       <!-- Utility 1: Trigger Tokenizer Inspector -->
       <div v-if="activeUtility === 'tokens'" class="flex flex-wrap items-center gap-2">
@@ -355,8 +325,7 @@ async function runFindReplace(dryRun: boolean): Promise<void> {
       </div>
     </div>
 
-    <!-- Paginated Caption Cards Grid -->
-    <div class="flex-1 overflow-y-auto p-4">
+    <div class="flex min-h-0 flex-1 flex-col p-4">
       <div v-if="loading" class="flex h-48 items-center justify-center text-xs text-muted">
         Loading dataset images and captions...
       </div>
@@ -369,139 +338,91 @@ async function runFindReplace(dryRun: boolean): Promise<void> {
         <span>No matching images in this dataset filter.</span>
       </div>
 
-      <div v-else class="space-y-4">
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+      <VirtualDatasetGrid
+        v-else
+        ref="grid"
+        :items="filteredEntries"
+        mode="captions"
+        v-slot="{ item }"
+      >
+        <div
+          :key="item.path"
+          class="flex gap-3 rounded-lg border bg-base-200/80 p-2.5 transition-colors"
+          :class="
+            dirtyPaths.has(item.path)
+              ? 'border-warning/60 bg-warning/5'
+              : 'border-hairline hover:border-hairline-strong'
+          "
+        >
           <div
-            v-for="item in pagedEntries"
-            :key="item.path"
-            class="flex gap-3 rounded-lg border bg-base-200/80 p-2.5 transition-colors"
-            :class="
-              dirtyPaths.has(item.path)
-                ? 'border-warning/60 bg-warning/5'
-                : 'border-hairline hover:border-hairline-strong'
-            "
+            class="relative h-28 w-20 sm:w-28 shrink-0 overflow-hidden rounded-md border border-hairline bg-base-300"
           >
-            <div
-              class="relative h-28 w-28 shrink-0 overflow-hidden rounded-md border border-hairline bg-base-300"
+            <img
+              :src="thumbUrl(item.path, 256)"
+              :alt="item.name"
+              decoding="async"
+              loading="lazy"
+              class="h-full w-full object-cover"
+            />
+            <span
+              v-if="item.width && item.height"
+              class="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] text-subtle"
             >
-              <img
-                :src="thumbUrl(item.path, 256)"
-                :alt="item.name"
-                loading="lazy"
-                class="h-full w-full object-cover"
-              />
+              {{ item.width }}×{{ item.height }}
+            </span>
+          </div>
+
+          <div class="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-2">
               <span
-                v-if="item.width && item.height"
-                class="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] text-subtle"
+                class="truncate font-mono text-[11px] font-medium text-base-content"
+                :title="item.name"
               >
-                {{ item.width }}×{{ item.height }}
+                {{ item.name }}
               </span>
-            </div>
-
-            <div class="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  class="truncate font-mono text-[11px] font-medium text-base-content"
-                  :title="item.name"
+              <div class="flex items-center gap-1.5 shrink-0">
+                <BaseBadge
+                  :variant="
+                    countWords(editedCaptions[item.path] ?? item.caption ?? '') === 0
+                      ? 'warning'
+                      : 'neutral'
+                  "
+                  mono
                 >
-                  {{ item.name }}
-                </span>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <BaseBadge
-                    :variant="
-                      countWords(editedCaptions[item.path] ?? item.caption ?? '') === 0
-                        ? 'warning'
-                        : 'neutral'
-                    "
-                    mono
-                  >
-                    {{ countWords(editedCaptions[item.path] ?? item.caption ?? "") }}w
-                  </BaseBadge>
+                  {{ countWords(editedCaptions[item.path] ?? item.caption ?? "") }}w
+                </BaseBadge>
 
-                  <BaseButton
-                    v-if="dirtyPaths.has(item.path)"
-                    size="xs"
-                    variant="primary"
-                    title="Save caption (Ctrl+S)"
-                    @click="emit('save-caption', item)"
-                  >
-                    <template #icon-left><Save class="h-3 w-3" /></template>
-                    <span>Save</span>
-                  </BaseButton>
-                </div>
+                <BaseButton
+                  v-if="dirtyPaths.has(item.path)"
+                  size="xs"
+                  variant="primary"
+                  title="Save caption (Ctrl+S)"
+                  @click="emit('save-caption', item)"
+                >
+                  <template #icon-left><Save class="h-3 w-3" /></template>
+                  <span>Save</span>
+                </BaseButton>
               </div>
-
-              <textarea
-                :value="editedCaptions[item.path] ?? item.caption ?? ''"
-                rows="4"
-                placeholder="Enter training caption..."
-                class="textarea textarea-bordered w-full flex-1 border-hairline-strong bg-base-100 p-2 text-xs leading-snug text-base-content focus:border-primary focus:outline-none"
-                @input="
-                  emit('caption-change', {
-                    path: item.path,
-                    value: ($event.target as HTMLTextAreaElement).value,
-                    original: item.caption ?? '',
-                  })
-                "
-                @keydown.ctrl.s.prevent="emit('save-caption', item)"
-                @keydown.meta.s.prevent="emit('save-caption', item)"
-              />
             </div>
+
+            <textarea
+              :value="editedCaptions[item.path] ?? item.caption ?? ''"
+              rows="4"
+              placeholder="Enter training caption..."
+              class="textarea textarea-bordered w-full resize-none min-h-0 flex-1 border-hairline-strong bg-base-100 p-2 text-xs leading-snug text-base-content focus:border-primary focus:outline-none"
+              @input="
+                emit('caption-change', {
+                  path: item.path,
+                  value: ($event.target as HTMLTextAreaElement).value,
+                  original: item.caption ?? '',
+                })
+              "
+              @keydown.ctrl.s.prevent="emit('save-caption', item)"
+              @keydown.meta.s.prevent="emit('save-caption', item)"
+            />
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- Bottom Pagination Bar -->
-    <div
-      v-if="filteredEntries.length > 0"
-      class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-hairline bg-base-200 px-4 py-2 text-xs"
-    >
-      <div class="flex items-center gap-2 text-muted font-mono">
-        <span>
-          Showing {{ (currentPage - 1) * pageSize + 1 }}–{{
-            Math.min(filteredEntries.length, currentPage * pageSize)
-          }}
-          of {{ filteredEntries.length }} images
-        </span>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <span class="text-muted whitespace-nowrap shrink-0">Per page:</span>
-        <BaseSelect
-          :model-value="pageSize"
-          size="compact"
-          mono
-          :options="[
-            { value: 48, label: '48' },
-            { value: 96, label: '96' },
-            { value: 192, label: '192' },
-          ]"
-          @update:model-value="pageSize = Number($event)"
-        />
-
-        <BasePillGroup v-if="totalPages > 1">
-          <BaseButton
-            size="pill"
-            :disabled="currentPage <= 1"
-            title="Previous page"
-            @click="currentPage = Math.max(1, currentPage - 1)"
-          >
-            <ChevronLeft class="h-3.5 w-3.5" />
-          </BaseButton>
-          <span class="px-2.5 font-mono text-xs text-base-content whitespace-nowrap shrink-0">
-            Page {{ currentPage }} / {{ totalPages }}
-          </span>
-          <BaseButton
-            size="pill"
-            :disabled="currentPage >= totalPages"
-            title="Next page"
-            @click="currentPage = Math.min(totalPages, currentPage + 1)"
-          >
-            <ChevronRight class="h-3.5 w-3.5" />
-          </BaseButton>
-        </BasePillGroup>
-      </div>
+      </VirtualDatasetGrid>
     </div>
   </div>
 </template>
