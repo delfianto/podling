@@ -74,11 +74,11 @@ rm -rf "$tmp"
 Only run smoke probes against an explicitly authorized deployment URL and secret file. Never print secret values.
 
 ```sh
-cd mcp
+cd backend
 uv run --locked --extra mcp python -m fizgig_mcp.smoke_test --url "$MCP_URL" --token-file "$MCP_TOKEN_FILE"
 uv run --locked --extra mcp python tools/smoke.py --url "$WEBUI_URL" --password-file "$WEBUI_PASSWORD_FILE"
 ```
 
 `tools/smoke.py` verifies CSRF meta injection, 401 rejection before login, login, and `/api/{schema,prefs,state}`. It assumes `password_on is True` and `output_default == "/workspace/output_loras"` in `/api/prefs`.
 
-See [../architecture/overview.md](../architecture/overview.md) and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for authentication and process-isolation details.
+See [../architecture/overview.md](../architecture/overview.md) and [../../backend/AGENTS.md](../../backend/AGENTS.md) for authentication and process-isolation details.

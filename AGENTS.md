@@ -5,7 +5,7 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 ## Scoped guides (single source of truth)
 
 - **WebUI (`frontend/`):** Read [frontend/AGENTS.md](frontend/AGENTS.md) for all layout, Tailwind CSS v4, DaisyUI 5 theme, accessibility, reactive state, and frontend verification rules. Do not duplicate UI styling rules here.
-- **Python & MCP (`mcp/`):** Read [mcp/AGENTS.md](mcp/AGENTS.md) for the HTTP gateway, 28-tool MCP companion, process supervisor, caption jobs, offline catalog, and Python verification rules.
+- **Python & MCP (`backend/`):** Read [backend/AGENTS.md](backend/AGENTS.md) for the HTTP gateway, 28-tool MCP companion, process supervisor, caption jobs, offline catalog, and Python verification rules.
 - **Migration plan:** Track phased work, dependencies, compatibility constraints, and handoff evidence in [plan.md](plan.md).
 
 ## Cross-workspace ownership
@@ -21,7 +21,7 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`, `just test-browser`, `just build`, `just coverage`, `just smoke <mcp|webui> <url> <secret-file>`) or native workspace commands from each workspace root:
 
 - **Frontend (`frontend/`):** `bun install --frozen-lockfile`, `bun run check`, `bun run typecheck`, `bun test`, `bun run test`, `bun run build`, `bun run test:browser`.
-- **Backend (`mcp/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.
+- **Backend (`backend/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.
 
 ## Deployment and compatibility invariants
 

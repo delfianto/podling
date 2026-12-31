@@ -24,7 +24,7 @@ Read [../AGENTS.md](../AGENTS.md) for cross-workspace rules and [../plan.md](../
 ## 2. Directory Structure
 
 ```text
-mcp/
+backend/
 ├── pyproject.toml                  # Build config (setuptools), Ruff, Basedpyright, dev group
 ├── uv.lock                         # Locked dependency tree
 ├── README.md                       # Human-readable backend overview
@@ -63,7 +63,7 @@ mcp/
   2. `python -m fizgig_mcp.server` — StreamableHTTP MCP server (default `0.0.0.0:8083`).
   It does **not** supervise Fizgig itself; Fizgig is an external service reached via `FIZGIG_UPSTREAM_URL` (default `http://127.0.0.1:18081`). If either child exits, the supervisor sends `SIGTERM` (escalating to `SIGKILL` after 25s) to both process groups and returns non-zero.
 - **HTTP Gateway (`fizgig_mcp.webui`)**:
-  - Serves compiled Vue assets from `FIZGIG_WEBUI_DIST` (`/opt/fizgig-webui` in Docker), injects `<meta name="fizgig-token" content="...">` on HTML responses, and sets immutable caching on `assets/`.
+  - Serves compiled Vue assets from `FIZGIG_WEBUI_DIST` (`/opt/podling-webui` in Docker; code fallback `/opt/fizgig-webui`), injects `<meta name="fizgig-token" content="...">` on HTML responses, and sets immutable caching on `assets/`.
   - Proxies `/api/*` statelessly per request (clears shared `httpx.AsyncClient` cookies before and after each call so browser sessions never leak between users), preserves multiple `Set-Cookie` headers and binary bytes, and streams `/api/log` and `text/event-stream` responses without buffering.
   - Enriches `/api/stats` via `TelemetryCollector` (`nvidia-smi`, `/proc/stat`, `/sys/class/hwmon`) with single-flight locking, timeout fallback, and last-good retention. Updates `active_cuda_device` only after an accepted `/api/prefs` response (never on error or `ok: false`).
   - Serves `/ui-api/local/bundles` only after verifying the browser session against upstream `/api/state`.
@@ -122,7 +122,7 @@ Verified against `create_server(...).list_tools()` in `src/fizgig_mcp/adapter.py
 ## 6. Development & Quality Gates
 
 ```sh
-cd mcp
+cd backend
 
 # 1. Install locked environment (required extra supplies gateway + MCP runtime)
 uv sync --locked --extra mcp

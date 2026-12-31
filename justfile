@@ -2,7 +2,7 @@
 #
 # Prerequisites:
 #   - Bun >= 1.4.5 and Node.js >= 26.15 (native frontend: cd frontend && bun ...)
-#   - Python >= 3.12 and uv (native backend: cd mcp && uv run --locked --extra mcp ...)
+#   - Python >= 3.12 and uv (native backend: cd backend && uv run --locked --extra mcp ...)
 #   - Playwright Chromium for `test-browser` (bunx playwright install --only-shell chromium)
 #   - Docker / Compose v2+ for container builds
 #
@@ -16,7 +16,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 frontend_dir := "frontend"
-backend_dir := "mcp"
+backend_dir := "backend"
 
 default:
     @just --list
@@ -49,7 +49,7 @@ dev:
 dev-frontend:
     cd {{frontend_dir}} && bun run dev --host "${WEBUI_DEV_HOST:-127.0.0.1}" --port "${WEBUI_DEV_PORT:-5173}" --strictPort
 
-# Run Python HTTP gateway (native: cd mcp && uv run --locked --extra mcp python -m fizgig_mcp.webui)
+# Run Python HTTP gateway (native: cd backend && uv run --locked --extra mcp python -m fizgig_mcp.webui)
 dev-backend:
     cd {{backend_dir}} && FIZGIG_WEBUI_HOST="${FIZGIG_WEBUI_HOST:-127.0.0.1}" FIZGIG_WEBUI_PORT="${FIZGIG_WEBUI_PORT:-8081}" uv run --locked --extra mcp python -m fizgig_mcp.webui
 

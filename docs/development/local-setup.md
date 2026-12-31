@@ -15,17 +15,17 @@ This guide covers installing dependencies, running the WebUI and Python HTTP gat
 just setup
 # Native equivalents:
 (cd frontend && bun install --frozen-lockfile)
-(cd mcp && uv sync --locked --extra mcp)
+(cd backend && uv sync --locked --extra mcp)
 ```
 
-`--extra mcp` is required for the Python gateway, MCP server, and tests because `[project] dependencies` in `mcp/pyproject.toml` is currently empty and `--extra mcp` provides `starlette`, `uvicorn`, `httpx2`, `pydantic`, `mcp`, `pillow`, and `pyyaml`.
+`--extra mcp` is required for the Python gateway, MCP server, and tests because `[project] dependencies` in `backend/pyproject.toml` is currently empty and `--extra mcp` provides `starlette`, `uvicorn`, `httpx2`, `pydantic`, `mcp`, `pillow`, and `pyyaml`.
 
 ## Running locally without disrupting training
 
 Start the Python HTTP gateway pointed at an authorized Fizgig upstream (`FIZGIG_UPSTREAM_URL`):
 
 ```sh
-cd mcp
+cd backend
 FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
 FIZGIG_WEBUI_DIST=../frontend/dist \
 FIZGIG_WEBUI_HOST=127.0.0.1 \
@@ -65,10 +65,10 @@ bun run test:browser
 - `bun test` and `bun run test` run the same specs under Bun and Vitest respectively. Run both for code changes.
 - Rebuild (`bun run build`) before `bun run test:browser`; Playwright loads `dist/` with intercepted synthetic services and requires no GPU, backend, or credentials.
 
-### Python gate (`mcp/`)
+### Python gate (`backend/`)
 
 ```sh
-cd mcp
+cd backend
 uv run --locked --extra mcp ruff format --check src tests tools
 uv run --locked --extra mcp ruff check src tests tools
 uv run --locked --extra mcp basedpyright
@@ -86,4 +86,4 @@ git checkout-index --all --prefix="$check_dir/"
 
 Run checks inside `$check_dir`, verify results, and remove `$check_dir` when finished.
 
-See [../architecture/overview.md](../architecture/overview.md), [../../frontend/AGENTS.md](../../frontend/AGENTS.md), and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for component-level contracts.
+See [../architecture/overview.md](../architecture/overview.md), [../../frontend/AGENTS.md](../../frontend/AGENTS.md), and [../../backend/AGENTS.md](../../backend/AGENTS.md) for component-level contracts.

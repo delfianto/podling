@@ -33,7 +33,7 @@ The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mc
 | Workspace | Stack | Owns |
 | --- | --- | --- |
 | [`frontend/`](frontend/README.md) | Vue 3.5, VoidZero Vite+ (`vp`), TypeScript, Tailwind CSS v4, DaisyUI 5, Pinia 4, Playwright | Five-workspace UI (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), local dev BFF proxy, unit/integration specs, and synthetic Chromium workflows. |
-| [`mcp/`](mcp/README.md) | Python 3.12+, `uv`, Starlette, Uvicorn, FastMCP (`mcp==2.3.0`), Pydantic, Pillow, PyYAML | `fizgig_mcp` (HTTP gateway, 28-tool MCP server, supervisor, caption job engine, read-only smoke probe) and `fizgig_local` (manifest catalog validator/applier and `FIZGIG_OFFLINE=1` network policy hook). |
+| [`backend/`](backend/README.md) | Python 3.12+, `uv`, Starlette, Uvicorn, FastMCP (`mcp==2.3.0`), Pydantic, Pillow, PyYAML | `fizgig_mcp` (HTTP gateway, 28-tool MCP server, supervisor, caption job engine, read-only smoke probe) and `fizgig_local` (manifest catalog validator/applier and `FIZGIG_OFFLINE=1` network policy hook). |
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mc
 just setup
 # Native equivalents:
 (cd frontend && bun install --frozen-lockfile)
-(cd mcp && uv sync --locked --extra mcp)
+(cd backend && uv sync --locked --extra mcp)
 ```
 
 ### Run locally
@@ -59,7 +59,7 @@ just setup
 Start the Python HTTP gateway pointing at an authorized Fizgig upstream (no active job is started by booting the gateway):
 
 ```sh
-cd mcp
+cd backend
 FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
 FIZGIG_WEBUI_DIST=../frontend/dist \
 FIZGIG_WEBUI_HOST=127.0.0.1 \
@@ -134,7 +134,7 @@ With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `j
 
 ```sh
 (
-  cd mcp
+  cd backend
   uv run --locked --extra mcp ruff format --check src tests tools
   uv run --locked --extra mcp ruff check src tests tools
   uv run --locked --extra mcp basedpyright
@@ -147,6 +147,6 @@ With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `j
 - [Migration plan and compatibility register](plan.md)
 - [Repository engineering guide](AGENTS.md)
 - [WebUI engineering guide](frontend/AGENTS.md) and [WebUI README](frontend/README.md)
-- [Python & MCP engineering guide](mcp/AGENTS.md) and [Python README](mcp/README.md)
+- [Python & MCP engineering guide](backend/AGENTS.md) and [Python README](backend/README.md)
 - [Documentation index](docs/README.md)
 - [Dataset captioning and catalog configuration](config/README.md)

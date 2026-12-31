@@ -66,7 +66,7 @@ At laptop size the preview takes **87% of the editor's previous height**. The se
 
 ### The backend matters to the design
 
-[Caption jobs](../../mcp/src/fizgig_mcp/caption_jobs.py#L236) only consider eligible files with unique stems and no existing caption sidecar. A blank caption in the editor does not guarantee eligibility. The status response returns **at most 12 previews**. [Apply](../../mcp/src/fizgig_mcp/caption_jobs.py#L530) considers the entire successful job, adds the trigger when necessary and skips conflicts or changed sources.
+[Caption jobs](../../backend/src/fizgig_mcp/caption_jobs.py#L236) only consider eligible files with unique stems and no existing caption sidecar. A blank caption in the editor does not guarantee eligibility. The status response returns **at most 12 previews**. [Apply](../../backend/src/fizgig_mcp/caption_jobs.py#L530) considers the entire successful job, adds the trigger when necessary and skips conflicts or changed sources.
 
 For a 300-result job, label the sample **“Previewing 12 of 300”** and the action **“Apply up to 300 captions”**. Report actual written and skipped counts afterward. Complete per-image review, accepting a subset, and retrying selected failures need API support. The prototype's suggestions are local fixtures. It makes no claim that these operations exist today.
 

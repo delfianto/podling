@@ -7,7 +7,7 @@ See [AGENTS.md](AGENTS.md) for the complete architecture, safety contracts, and 
 ## Directory Structure
 
 ```text
-mcp/
+backend/
 ├── pyproject.toml              # Package metadata (setuptools), Ruff, Basedpyright
 ├── uv.lock                     # Locked dependencies (Python >=3.12, --extra mcp)
 ├── src/
@@ -40,7 +40,7 @@ mcp/
 `--extra mcp` (`mcp==2.3.0`, `pillow>=11`, `pyyaml>=6.0.3`) provides the MCP SDK and transitive runtime dependencies (`starlette`, `uvicorn`, `httpx2`, `pydantic`) required by both the gateway and MCP server.
 
 ```sh
-cd mcp
+cd backend
 uv sync --locked --extra mcp
 uv run --locked --extra mcp ruff format --check src tests tools
 uv run --locked --extra mcp ruff check src tests tools

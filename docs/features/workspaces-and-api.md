@@ -41,4 +41,4 @@ Batch captioning (`CaptionJobs`) enforces three separate phases: **generate**, *
 - Generating or failing a job never writes `.txt` sidecars.
 - Explicit apply rechecks source identity stamps, unique stems, and sidecar absence, then creates files via exclusive sibling temporary writes (no-clobber). Manual MCP `set_caption` is separate and intentionally replaces one approved sidecar atomically within the 65,536-byte UTF-8 limit.
 
-See [../../config/captioning/README.md](../../config/captioning/README.md) for captioning preset YAML configuration and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for MCP contracts.
+See [../../config/captioning/README.md](../../config/captioning/README.md) for captioning preset YAML configuration and [../../backend/AGENTS.md](../../backend/AGENTS.md) for MCP contracts.

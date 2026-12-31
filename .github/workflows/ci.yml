@@ -42,13 +42,13 @@ jobs:
     runs-on: ubuntu-26.04
     defaults:
       run:
-        working-directory: mcp
+        working-directory: backend
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-          working-directory: mcp
+          working-directory: backend
       - run: uv sync --locked --extra mcp
       - run: uv run --locked --extra mcp ruff check src tests
       - run: uv run --locked --extra mcp basedpyright

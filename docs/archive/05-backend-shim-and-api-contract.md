@@ -30,7 +30,7 @@ Inside the `fizgig` container, upstream Fizgig runs its built-in HTTP server on 
 ```
 
 ### Why a Lightweight Python BFF Layer (`ui_routes.py`) in `fizgig_mcp` Is Ideal
-1. **Zero Token-Scraping in the Browser:** Upstream Fizgig generates a random in-memory token on startup, embeds `<meta name="fizgig-token" content="...">` in `GET /`, and requires `X-Fizgig-Token` on every `/api/*` call after `POST /api/login`. [`FizgigAPI`](../../mcp/src/fizgig_mcp/adapter.py) **already solves this** with `asyncio.Lock()`, automatic token extraction, login, and 401/403 re-login retry.
+1. **Zero Token-Scraping in the Browser:** Upstream Fizgig generates a random in-memory token on startup, embeds `<meta name="fizgig-token" content="...">` in `GET /`, and requires `X-Fizgig-Token` on every `/api/*` call after `POST /api/login`. [`FizgigAPI`](../../backend/src/fizgig_mcp/adapter.py) **already solves this** with `asyncio.Lock()`, automatic token extraction, login, and 401/403 re-login retry.
 2. **Streaming Binary Media & Thumbnails:** In addition to JSON routes, the UI needs image thumbnails (`/api/thumb`), sample previews (`/api/media`), checkpoint downloads (`/api/download`), and dataset uploads (`/api/upload`). Adding a streaming proxy helper to `FizgigAPI` lets the Vue SPA request `/api/thumb?...` and `/api/media?...` seamlessly.
 3. **Native `fizgig_local` Manifest Bundle Endpoints:** Upstream Fizgig knows nothing about `/etc/fizgig/models.json` or ComfyUI's `/catalog` manifest. Our Python BFF exposes `/ui-api/local/bundles` and `/ui-api/local/bundles/validate` directly from `fizgig_local.catalog.Catalog` so the **System** workspace can display and preflight manifest bundles natively.
 
