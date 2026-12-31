@@ -56,6 +56,9 @@ class CaptionModelTests(unittest.TestCase):
         for factory in invalid_calls:
             with self.assertRaises(ValidationError):
                 factory()
+        self.assertIsNone(StartJob(folder="a", preset="p").trigger)
+        self.assertEqual(StartJob(folder="a", preset="p", trigger="").trigger, "")
+        self.assertEqual(StartJob(folder="a", preset="p", trigger="tok").trigger, "tok")
 
     def test_load_caption_settings_and_variant_formatting(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

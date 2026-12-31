@@ -22,6 +22,12 @@ export type CaptionJob = CaptionJobStatusResponse;
 
 const CAPTIONER_ROUTE = "/api/v1/captioning";
 
+function datasetBasename(folderPath: string): string {
+  const cleaned = folderPath.replace(/\/+$/, "");
+  const parts = cleaned.split("/");
+  return parts[parts.length - 1] ?? "";
+}
+
 export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   const presets = ref<CaptionPreset[]>([]);
   const preset = ref("");
@@ -102,6 +108,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
       lookup?.abort();
       job.value = null;
       error.value = "";
+      trigger.value = datasetBasename(nextFolder);
       if (!nextFolder) return;
       const controller = new AbortController();
       lookup = controller;

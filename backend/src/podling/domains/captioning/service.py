@@ -181,11 +181,12 @@ class CaptionJobs:
             else None
         )
         job = uuid4().hex
+        trigger = folder.name if data.trigger is None else data.trigger.strip()
         self.repo.create_job(
             job,
             str(folder.relative_to(self.root)),
             data.preset,
-            data.trigger.strip(),
+            trigger,
             [(path.name, self.stamp(path)) for path in eligible],
         )
         self.active_job = job

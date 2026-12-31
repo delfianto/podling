@@ -70,7 +70,7 @@ const emit = defineEmits<{
             :model-value="trigger"
             size="compact"
             mono
-            placeholder="Optional (e.g. ohwx)"
+            placeholder="Defaults to dataset name"
             @update:model-value="emit('update:trigger', String($event))"
           />
         </div>

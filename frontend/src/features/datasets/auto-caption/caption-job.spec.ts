@@ -60,6 +60,7 @@ describe("useCaptionJob", () => {
     await flush();
 
     expect(state.preset.value).toBe("detailed");
+    expect(state.trigger.value).toBe("new");
     expect(state.job.value?.id).toBe("job-1");
     expect(state.progressPct.value).toBe(100);
     expect(state.statusBadgeVariant.value).toBe("success");

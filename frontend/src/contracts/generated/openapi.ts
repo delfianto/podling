@@ -80,7 +80,7 @@ export interface StartJob {
   folder: string;
   preset: string;
   limit?: number;
-  trigger?: string;
+  trigger?: string | null;
 }
 
 export interface TrainingPlanRequestModel {

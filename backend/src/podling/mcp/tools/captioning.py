@@ -110,13 +110,13 @@ def register_captioning_tools(
     async def start_caption_job(
         dataset: str,
         preset: str = "character_lora_dual",
-        trigger: str = "",
+        trigger: str | None = None,
         limit: int = 0,
         wait: bool = True,
         auto_apply_variant: Literal["none", "long", "short", "taggy"] = "none",
         ctx: Context | None = None,
     ) -> Json:
-        """Start a batch caption job. When wait=True, streams Gateway SSE progress with zero polling until finished."""
+        """Start a batch caption job. Trigger defaults to the dataset name (pass '' to disable). Streams Gateway SSE progress when wait=True."""
         if not 0 <= limit <= 10000:
             raise ToolError("limit must be 0..10000")
         try:
@@ -129,7 +129,7 @@ def register_captioning_tools(
             {
                 "folder": rel_folder,
                 "preset": preset,
-                "trigger": trigger.strip(),
+                "trigger": None if trigger is None else trigger.strip(),
                 "limit": limit,
             },
         )

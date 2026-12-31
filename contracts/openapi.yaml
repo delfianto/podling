@@ -843,10 +843,12 @@ components:
           title: Limit
           type: integer
         trigger:
-          default: ''
-          maxLength: 128
+          anyOf:
+          - maxLength: 128
+            type: string
+          - type: 'null'
+          default: null
           title: Trigger
-          type: string
       required:
       - folder
       - preset

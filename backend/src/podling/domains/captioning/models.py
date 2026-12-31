@@ -78,7 +78,7 @@ class StartJob(StrictModel):
     folder: str
     preset: str
     limit: int = Field(default=12, ge=0, le=10000)
-    trigger: str = Field(default="", max_length=128)
+    trigger: str | None = Field(default=None, max_length=128)
 
 
 class ApplyJob(StrictModel):
