@@ -30,7 +30,7 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
-include = ["src", "tests"]
+include = ["src", "tests", "tools"]
 extraPaths = ["src"]
 
 [dependency-groups]

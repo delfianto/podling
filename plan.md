@@ -240,7 +240,7 @@ MCP client → bearer auth → MCP tools ─┘
 - [x] **P4.7** Extract the Fizgig integration. Keep user-session forwarding separate from service login. Preserve response size limits, transport timeouts, explicit auth refresh, binary responses and SSE streaming. Tests must prove that ambiguous mutating failures are never replayed.
 - [x] **P4.8** Move catalog and offline runtime. Keep manifest paths confined to configured roots, detect duplicate selections, validate file sizes and header lengths, preflight all choices before replacing preferences and preserve unrelated preferences and existing web state. Test CLI and hook behavior with temporary files and mocked hooks.
 - [x] **P4.9** Move supervisor and update Docker CMD plus child module paths together. Preserve child startup failure handling, process groups, signal propagation, bounded shutdown, forced termination and reaping. Verify no imported module launches a worker, installs global hooks or probes hardware on import.
-- [ ] **P4.10** Group Python tests by unit, integration and contract scope. Add package markers needed by `unittest discover` on Python 3.12. Ensure nested suites and sibling imports work on a fresh checkout. Update `backend/AGENTS.md` and `backend/README.md` with any changes to tools, adapter endpoints or catalog schema.
+- [x] **P4.10** Group Python tests by unit, integration and contract scope. Add package markers needed by `unittest discover` on Python 3.12. Ensure nested suites and sibling imports work on a fresh checkout. Update `backend/AGENTS.md` and `backend/README.md` with any changes to tools, adapter endpoints or catalog schema.
 - [ ] **P4.exit** Pass Python, image and compatibility gates. Compare actual discovery with the baseline. Exercise supervisor failure and health behavior in isolation. Verify compatibility imports, module execution, CLI, static assets, proxying and both authenticated interfaces.
 
 **Rollback** — restore the previous package entry points and Docker CMD as a unit. Retain compatibility imports until external references are accounted for. Avoid touching datasets, model weights or the caption database in this phase.
@@ -379,13 +379,14 @@ Use `bunx playwright install --with-deps --only-shell chromium` in a clean CI en
   set -e
   cd backend
   uv sync --locked --extra mcp
-  uv run --locked --extra mcp ruff check
+  uv run --locked --extra mcp ruff format --check src tests tools
+  uv run --locked --extra mcp ruff check src tests tools
   uv run --locked --extra mcp basedpyright
   uv run --locked --extra mcp python -m unittest discover -s tests -v
 )
 ```
 
-Use `uv run --locked --extra mcp python -m unittest discover -s tests -p 'test_caption*.py' -v` for focused caption checks. The equivalent patterns `test_mcp.py`, `test_gateway_contracts.py`, `test_webui.py`, `test_catalog.py` and `test_runtime.py` cover other areas. Repeat with Python 3.12 in a temporary environment for packaging changes. To compare the baseline coverage methodology, run from the Python workspace with a disposable coverage file.
+Use `uv run --locked --extra mcp python -m unittest discover -s tests -p 'test_caption*.py' -v` for focused caption checks (nested discovery scans `tests/unit/`, `tests/integration/`, and `tests/contracts/`). The equivalent patterns `test_mcp.py`, `test_gateway_contracts.py`, `test_webui.py`, `test_catalog.py` and `test_runtime.py` cover other areas. Repeat with Python 3.12 in a temporary environment for packaging changes. To compare the baseline coverage methodology, run from the Python workspace with a disposable coverage file.
 
 ```sh
 (
@@ -480,6 +481,7 @@ A running deployment may still contain the previous build. Record the tested ima
 | P4.7 | Extracted Fizgig integration (`podling/integrations/fizgig/{schemas,authentication,client}.py`), separating stateless browser session forwarding from loopback `FizgigServiceAuth`; added `podling/mcp/api_bridge.py` (`FizgigClientError` -> `ToolError`); removed `podling/mcp/_client.py`; wired `podling/api/` and `podling/mcp/`; added `backend/tests/test_fizgig_client.py` (8 MiB limit, single 401 refresh, zero replay on `ReadTimeout`/`ConnectError`/`RemoteProtocolError`) (after `d3eedf2`). | Ruff format/check, Basedpyright, and `unittest discover` (**61 Python tests**) passed. | Proceed to P4.8. |
 | P4.8 | Moved `catalog.py` to `podling/domains/catalog/catalog.py` (reusing `podling.core.paths.resolve_inside_root`), `offline.py` to `podling/runtime/offline.py`, and `__main__.py` to `podling/runtime/cli.py`; updated `podling/mcp/tools/catalog.py`; replaced `fizgig_local/{catalog,offline,__main__}.py` with thin compatibility shims (after `36b6738`). | Ruff format/check, Basedpyright, `unittest discover` (**61 Python tests**), and `python -m fizgig_local --help` / `python -m podling.runtime.cli --help` parity vs `p4-baseline/cli-help.json` passed. | Proceed to P4.9. |
 | P4.9 | Moved supervisor to `podling/runtime/supervisor.py` (spawning `podling.api.app` and `podling.mcp.server`), converted `fizgig_mcp/supervise.py` to a compatibility shim, updated `Dockerfile` `CMD`, `justfile`, `AGENTS.md`, `README.md`, `docs/architecture/overview.md`, and `docs/deployment/container.md` together, and added import-purity test in `backend/tests/test_runtime.py` (after `ef06284`). | Ruff format/check, Basedpyright, and `unittest discover` (**62 Python tests**, confirming zero `Popen`/hardware/audit-hook side effects on importing every module under `podling`, `fizgig_mcp`, and `fizgig_local`) passed. | Proceed to P4.10. |
+| P4.10 | Organized `backend/tests/` into `unit/`, `integration/`, and `contracts/` with `__init__.py` markers; extracted read-only smoke logic into `podling/runtime/smoke.py` (lazy `mcp` imports) behind `fizgig_mcp/smoke_test.py`, `tools/smoke.py`, and `scripts/smoke/{mcp_smoke,webui_smoke}.py`; added `tests/contracts/test_compatibility_surfaces.py` (28-tool SHA-256, route tables, shim identity, CLI help); updated `pyproject.toml`, `.github/workflows/ci.yml`, `backend/{AGENTS,README}.md`, and `plan.md` Section C (after `51749ab`). | Ruff format/check, Basedpyright (`0 errors`), Python 3.15 & 3.12 nested `unittest discover` (**66 Python tests** across 11 files), and `LINK_CHECK_OK` passed. | Proceed to P4.exit. |
 
 Copy this block for each implementation handoff.
 
