@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -52,7 +52,7 @@ async def open_llama_session(
     log_path: Path | None = None,
     startup_timeout: float | None = None,
     shutdown_timeout: float | None = None,
-) -> AsyncIterator[httpx.AsyncClient]:
+) -> AsyncGenerator[httpx.AsyncClient]:
     """Open an HTTP client to a remote caption server or an owned local llama daemon."""
     async with httpx.AsyncClient(
         base_url=url,

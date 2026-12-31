@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx2 as httpx
@@ -40,7 +40,7 @@ def create_app(api: FizgigAPI, token: str, allowed_hosts: list[str]) -> ASGIApp:
     original_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
-    async def lifespan(application: Starlette) -> AsyncIterator[None]:
+    async def lifespan(application: Starlette) -> AsyncGenerator[None]:
         async with api.http, original_lifespan(application):
             yield
 

@@ -30,6 +30,7 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
+reportDeprecated = "error"
 include = ["src", "tests", "tools"]
 extraPaths = ["src"]
 

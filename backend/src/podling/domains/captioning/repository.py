@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -31,7 +31,7 @@ class CaptionRepository:
         self.state_dir = state_dir
 
     @contextlib.contextmanager
-    def connect(self) -> Iterator[sqlite3.Connection]:
+    def connect(self) -> Generator[sqlite3.Connection]:
         self.state_dir.mkdir(parents=True, exist_ok=True)
         with (
             closing(sqlite3.connect(self.state_dir / "jobs.sqlite3")) as database,

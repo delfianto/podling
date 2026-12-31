@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import sqlite3
+from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -67,7 +68,7 @@ class CaptionJobs:
         self.active_job: str | None = None
 
     @contextlib.contextmanager
-    def database(self):
+    def database(self) -> Generator[sqlite3.Connection]:
         with self.repo.connect() as database:
             yield database
 
@@ -137,7 +138,9 @@ class CaptionJobs:
         self.repo.finish_job(job, status, error)
 
     @asynccontextmanager
-    async def daemon(self, job: str, registry: Path | None, url: str):
+    async def daemon(
+        self, job: str, registry: Path | None, url: str
+    ) -> AsyncGenerator[httpx.AsyncClient]:
         async with open_llama_session(
             url=url,
             registry=registry,
