@@ -345,3 +345,82 @@ test("a failed prep job leaves the UI ready for a new review", async ({ page, wo
   await expect(run).toBeEnabled();
   expect(workerApi.writes).toHaveLength(1);
 });
+
+test("auto-caption drawer polls to completion and blocks apply while drafts are dirty", async ({
+  page,
+  workerApi,
+}) => {
+  let polled = 0;
+  await page.route("**/api/dataset-captioner/options*", (route) =>
+    route.fulfill({
+      json: { presets: [{ id: "detailed", label: "Detailed", variants: ["long", "short"] }] },
+    }),
+  );
+  await page.route("**/api/dataset-captioner/start", (route) => {
+    workerApi.writes.push({
+      path: "/api/dataset-captioner/start",
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({
+      status: 202,
+      json: {
+        id: "cap-1",
+        preset: "detailed",
+        status: "running",
+        stage: "witness",
+        failure: null,
+        total: 1,
+        generated: 0,
+        failed: 0,
+        preview: [],
+      },
+    });
+  });
+  await page.route("**/api/dataset-captioner/cap-1/status*", (route) => {
+    polled++;
+    return route.fulfill({
+      json: {
+        id: "cap-1",
+        preset: "detailed",
+        status: "complete",
+        stage: "done",
+        failure: null,
+        total: 1,
+        generated: 1,
+        failed: 0,
+        preview: [{ name: entries[0].name, error: null, long: "golden hills", short: "hills" }],
+      },
+    });
+  });
+  await page.route("**/api/dataset-captioner/cap-1/apply", (route) => {
+    workerApi.writes.push({
+      path: "/api/dataset-captioner/cap-1/apply",
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({ json: { written: 1, skipped: 0 } });
+  });
+
+  await page.goto("/datasets?tab=captions");
+  await page.getByRole("button", { name: "Auto-Caption" }).click();
+  await page.getByRole("button", { name: "Generate" }).click();
+  const apply = page.getByRole("button", { name: "Apply to Dataset" });
+  await expect(apply).toBeVisible();
+  expect(polled).toBeGreaterThanOrEqual(1);
+  await expect(page.getByText("golden hills")).toBeVisible();
+
+  const first = page.locator(".virtual-grid textarea").first();
+  await first.fill("manual edit");
+  await expect(apply).toBeDisabled();
+  await expect(
+    page.getByText("Save your manual caption edits before applying generated captions."),
+  ).toBeVisible();
+
+  await first.press("Control+s");
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect.poll(() => workerApi.writes.length).toBe(3);
+  expect(workerApi.writes[2]).toEqual({
+    path: "/api/dataset-captioner/cap-1/apply",
+    body: { variant: "long" },
+  });
+});

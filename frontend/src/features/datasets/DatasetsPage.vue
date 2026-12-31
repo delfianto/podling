@@ -10,7 +10,7 @@ import { useDatasetCaptions } from "./shared/use-dataset-captions";
 import { BaseButton, BaseSelect, BasePillGroup } from "@/shared/ui";
 import { useSchemaStore } from "@/stores/schema";
 import { useComposerStore } from "@/stores/composer";
-import DatasetCaptionStudio from "@/components/datasets/DatasetCaptionStudio.vue";
+import DatasetCaptionStudio from "./caption-editor/DatasetCaptionStudio.vue";
 import DatasetImagePrep from "./image-prep/DatasetImagePrep.vue";
 import DatasetReview from "./review/DatasetReview.vue";
 
