@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { toRef } from "vue";
+import { useImagePrep } from "@/composables/use-image-prep";
 import { AlertTriangle, CheckCircle2, Loader2, Play, RefreshCw, Scissors } from "@lucide/vue";
-import { toast } from "vue-sonner";
-import { apiGet, apiPost } from "@/api/client";
+
 import {
   BaseBadge,
   BaseButton,
@@ -20,189 +20,37 @@ const emit = defineEmits<{
   (e: "refresh-datasets"): void;
 }>();
 
-interface PrepOptionsResponse {
-  modes: string[];
-  megapixels: Array<string | number>;
-  faces: string[];
-  face_tools: boolean;
-}
-
-interface PrepSummaryResponse {
-  count?: number;
-  clips?: number;
-  lines?: string[];
-  warn?: string;
-}
-
-interface PrepStatusResponse {
-  running?: boolean;
-  done?: number;
-  total?: number;
-  note?: string;
-  error?: string;
-}
-
-const prepInputFolder = ref(props.selectedFolder);
-const modes = ref<string[]>([
-  "Auto Prep (Face Crops)",
-  "Resize Only",
-  "Face Crop Only",
-  "Detail Crops (Style)",
-]);
-const megapixelsList = ref<string[]>(["0.25", "0.5", "0.75", "1.0", "1.5", "2.0"]);
-const faceTargets = ref<string[]>(["Largest Face", "Largest Male Face", "Largest Female Face"]);
-const faceToolsAvailable = ref<boolean>(false);
-
-const selectedMode = ref<string>("Auto Prep (Face Crops)");
-const selectedMp = ref<string>("1.0");
-const selectedFace = ref<string>("Largest Face");
-const facePadding = ref<number>(20);
-const replaceInPlace = ref<boolean>(false);
-const cropsOnly = ref<boolean>(false);
-
-const prepSummary = ref<PrepSummaryResponse | null>(null);
-const loadingSummary = ref<boolean>(false);
-const prepStatus = ref<PrepStatusResponse | null>(null);
-const confirmRun = ref<boolean>(false);
-const startingPrep = ref<boolean>(false);
-
-let statusPollTimer: ReturnType<typeof setInterval> | null = null;
-
-async function fetchPrepOptions(): Promise<void> {
-  try {
-    const res = await apiGet<PrepOptionsResponse>("/api/prep/options");
-    if (Array.isArray(res.modes) && res.modes.length > 0) {
-      modes.value = res.modes;
-      if (!modes.value.includes(selectedMode.value)) {
-        selectedMode.value = modes.value[0]!;
-      }
-    }
-    if (Array.isArray(res.megapixels) && res.megapixels.length > 0) {
-      megapixelsList.value = res.megapixels.map(String);
-    }
-    if (Array.isArray(res.faces) && res.faces.length > 0) {
-      faceTargets.value = res.faces;
-    }
-    faceToolsAvailable.value = Boolean(res.face_tools);
-  } catch {
-    // Keep sensible defaults if options call fails
-  }
-}
-
-async function fetchPrepSummary(): Promise<void> {
-  const folder = prepInputFolder.value.trim() || props.selectedFolder;
-  if (!folder) return;
-  loadingSummary.value = true;
-  try {
-    prepSummary.value = await apiGet<PrepSummaryResponse>("/api/prep/summary", {
-      folder,
-      mode: selectedMode.value,
-      mp: selectedMp.value,
-      replace: replaceInPlace.value ? 1 : 0,
-      crops_only: cropsOnly.value ? 1 : 0,
-    });
-  } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to inspect dataset summary");
-  } finally {
-    loadingSummary.value = false;
-  }
-}
-
-async function pollPrepStatus(): Promise<void> {
-  try {
-    const st = await apiGet<PrepStatusResponse>("/api/prep/status", { since: 0 });
-    const wasRunning = Boolean(prepStatus.value?.running);
-    prepStatus.value = st;
-    if (wasRunning && !st.running) {
-      if (st.error) {
-        toast.error(st.error);
-      } else {
-        toast.success("Dataset image preparation completed");
-        emit("refresh-datasets");
-        void fetchPrepSummary();
-      }
-      stopStatusPolling();
-    }
-  } catch {
-    // Ignore transient status hiccups
-  }
-}
-
-function startStatusPolling(): void {
-  if (statusPollTimer) return;
-  statusPollTimer = setInterval(() => {
-    void pollPrepStatus();
-  }, 1500);
-}
-
-function stopStatusPolling(): void {
-  if (statusPollTimer) {
-    clearInterval(statusPollTimer);
-    statusPollTimer = null;
-  }
-}
-
-async function runImagePrep(): Promise<void> {
-  const folder = prepInputFolder.value.trim() || props.selectedFolder;
-  if (!folder) return;
-  startingPrep.value = true;
-  confirmRun.value = false;
-  try {
-    await apiPost("/api/prep/run", {
-      folder,
-      mode: selectedMode.value,
-      mp: Number(selectedMp.value) || 1.0,
-      face: selectedFace.value,
-      padding: facePadding.value,
-      replace: replaceInPlace.value,
-      crops_only: cropsOnly.value,
-    });
-    toast.success("Started dataset image preparation");
-    await pollPrepStatus();
-    startStatusPolling();
-  } catch (err) {
-    toast.error(err instanceof Error ? err.message : "Failed to start image preparation");
-  } finally {
-    startingPrep.value = false;
-  }
-}
-
-watch(
-  () => props.selectedFolder,
-  (folder) => {
-    if (folder) {
-      prepInputFolder.value = folder;
-      void fetchPrepSummary();
-    }
-  },
-);
-
-watch([selectedMode, selectedMp, replaceInPlace, cropsOnly], () => {
-  void fetchPrepSummary();
-});
-
-onMounted(async () => {
-  await fetchPrepOptions();
-  await Promise.all([fetchPrepSummary(), pollPrepStatus()]);
-  if (prepStatus.value?.running) {
-    startStatusPolling();
-  }
-});
-
-onUnmounted(() => {
-  stopStatusPolling();
-});
+const {
+  modes,
+  megapixelsList,
+  faceTargets,
+  faceToolsAvailable,
+  prepInputFolder,
+  selectedMode,
+  selectedMp,
+  selectedFace,
+  facePadding,
+  replaceInPlace,
+  cropsOnly,
+  prepSummary,
+  loadingSummary,
+  prepStatus,
+  confirmRun,
+  startingPrep,
+  fetchPrepSummary,
+  runImagePrep,
+} = useImagePrep(toRef(props, "selectedFolder"), () => emit("refresh-datasets"));
 </script>
 
 <template>
-  <div class="flex-1 overflow-y-auto p-6">
-    <div class="mx-auto max-w-4xl space-y-4">
+  <div class="flex-1 overflow-y-auto">
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <BaseCard
-        title="Dataset Aspect-Ratio &amp; Image Prep Studio"
-        subtitle="Preview aspect-ratio resizing, face close-up generation, and safe archival of originals before modifying files."
+        title="Image prep"
+        subtitle="Review the resize, crop and backup settings before running."
       >
         <template #icon>
-          <Scissors class="h-4 w-4 text-primary" />
+          <Scissors class="h-4 w-4 shrink-0 text-primary" />
         </template>
         <template #actions>
           <BaseBadge :variant="faceToolsAvailable ? 'success' : 'neutral'" mono>
@@ -268,7 +116,7 @@ onUnmounted(() => {
           <div
             class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-base-300/50 px-3.5 py-2.5"
           >
-            <div class="flex flex-wrap items-center gap-5">
+            <div class="flex min-w-0 flex-wrap items-center gap-4">
               <BaseToggle
                 v-model="cropsOnly"
                 size="compact"
@@ -296,7 +144,7 @@ onUnmounted(() => {
       </BaseCard>
 
       <!-- Structured Plan Preview Card ("What Will Happen") -->
-      <BaseCard v-if="prepSummary" title="Execution Plan Preview" elevated>
+      <BaseCard v-if="prepSummary" title="Plan preview">
         <template #actions>
           <div class="flex items-center gap-1.5">
             <BaseBadge variant="primary" size="sm" mono>
@@ -308,7 +156,7 @@ onUnmounted(() => {
           </div>
         </template>
 
-        <div class="space-y-3 text-xs">
+        <div class="space-y-3 text-xs wrap-anywhere">
           <div
             v-if="prepSummary.warn"
             class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-warning"
@@ -355,7 +203,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Two-Step Safe Execution Controls -->
-          <div class="flex items-center justify-end gap-2 border-t border-hairline pt-3">
+          <div class="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
             <template v-if="!confirmRun">
               <BaseButton
                 variant="primary"

@@ -93,8 +93,8 @@ function save() {
     </p>
   </div>
   <div v-else class="review-layout">
-    <section aria-label="Contact sheet" class="flex min-w-0 min-h-0 flex-col px-3 lg:px-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 py-3">
+    <section aria-label="Contact sheet" class="flex min-w-0 min-h-0 flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
         <BasePillGroup
           v-model="filter"
           :options="[
@@ -166,10 +166,7 @@ function save() {
         </p>
       </div>
     </section>
-    <aside
-      v-if="current"
-      class="flex flex-col min-w-0 border-l border-hairline bg-base-200 overflow-y-auto"
-    >
+    <aside v-if="current" class="flex flex-col min-w-0 panel overflow-y-auto">
       <div class="flex items-center gap-2 px-4 py-3">
         <h2 class="truncate text-xs font-semibold" :title="current.name">{{ current.name }}</h2>
         <span class="ml-auto shrink-0 text-muted text-caption font-mono"
@@ -240,6 +237,7 @@ function save() {
 .review-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(350px, 32vw, 630px);
+  gap: calc(var(--spacing) * 4);
   flex: 1;
   min-height: 0;
 }
@@ -249,7 +247,8 @@ function save() {
   gap: 16px 12px;
   align-content: start;
   overflow: auto;
-  padding: 4px 4px 20px;
+  margin-inline: -4px;
+  padding: 4px;
   scroll-padding: 5px;
 }
 .sheet .tile {
@@ -299,6 +298,7 @@ function save() {
   .sheet {
     display: flex;
     gap: 10px;
+    margin-inline: 0;
     padding-bottom: 12px;
   }
   .sheet .tile {

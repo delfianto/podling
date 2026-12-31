@@ -106,7 +106,7 @@ const activeTrackBgClass = computed(() => {
 
 <template>
   <div
-    class="inline-flex items-center gap-2.5"
+    class="inline-flex min-w-0 items-center gap-2.5"
     :class="[
       disabled ? 'opacity-50 cursor-not-allowed' : '',
       labelPosition === 'left' ? 'flex-row-reverse justify-between w-full' : '',
@@ -149,7 +149,7 @@ const activeTrackBgClass = computed(() => {
       :class="disabled ? 'cursor-not-allowed' : 'cursor-pointer'"
       @click="toggle"
     >
-      <span class="text-xs font-medium text-base-content leading-snug truncate">
+      <span class="text-xs font-medium text-base-content leading-snug wrap-anywhere">
         <slot>{{ label }}</slot>
       </span>
       <span
