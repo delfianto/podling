@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import json
 import os
 import sqlite3
 import tempfile
@@ -31,6 +30,11 @@ from podling.domains.captioning.models import (
     Variant,
     format_preset_options,
     load_caption_settings,
+)
+from podling.domains.captioning.pipeline import (
+    StageKind,
+    execute_caption_pipeline,
+    process_image_stage,
 )
 from podling.domains.captioning.repository import CaptionRepository
 from podling.integrations.llama.client import generate_completion
@@ -168,25 +172,18 @@ class CaptionJobs:
     async def run(
         self, job: str, folder: Path, preset: Preset, registry: Path | None, url: str
     ):
-        stages = [
-            *(
-                (f"Witness {number}", "witness", stage)
-                for number, stage in enumerate(preset.witnesses, 1)
-            ),
-            ("Combine observations", "distill", preset.distill),
-            ("Check against the image", "validate", preset.validate_image),
-            ("Format captions", "format", preset.format_caption),
-        ]
         try:
             async with self.daemon(job, registry, url) as client:
-                for label, kind, stage in stages:
-                    if stage is None:
-                        continue
-                    rows = self.repo.set_stage_and_list_pending(job, label)
-                    for image in rows:
-                        await self.process_image(
-                            client, job, folder, preset, kind, stage, image
-                        )
+                await execute_caption_pipeline(
+                    client=client,
+                    repo=self.repo,
+                    job_id=job,
+                    folder=folder,
+                    preset=preset,
+                    generate_fn=self.generate,
+                    encode_image_fn=self.image_url,
+                    stamp_fn=self.stamp,
+                )
             if self.status(job)["generated"]:
                 self.finish(job, "complete")
             else:
@@ -207,56 +204,23 @@ class CaptionJobs:
         job: str,
         folder: Path,
         preset: Preset,
-        kind: str,
+        kind: StageKind,
         stage: Stage,
         row: sqlite3.Row,
     ):
-        name = row["name"]
-        try:
-            path = folder / name
-            if path.is_symlink() or self.stamp(path) != row["stamp"]:
-                raise ValueError("Source image changed during captioning")
-            evidence = json.loads(row["evidence"])
-            image = None
-            context = ""
-            if kind in {"witness", "validate"}:
-                image = await asyncio.to_thread(
-                    self.image_url, path, preset.max_image_side
-                )
-            if kind != "witness":
-                details = {"observations": evidence}
-                if kind == "validate" and row["draft"]:
-                    details["draft"] = row["draft"]
-                if kind == "format":
-                    details = {"caption": row["long"]}
-                context = "\n\n" + json.dumps(details, ensure_ascii=False)
-            result = await self.generate(client, stage, context, image)
-            if kind == "witness":
-                evidence.append(result)
-                self.repo.record_witness(job, name, evidence)
-            elif kind == "distill":
-                self.repo.record_distill(job, name, result)
-            elif kind == "validate":
-                self.repo.record_validated(job, name, result)
-            else:
-                variants = json.loads(result)
-                short, taggy = variants["short"], variants["taggy"]
-                if not all(
-                    isinstance(value, str) and value.strip() for value in (short, taggy)
-                ):
-                    raise ValueError(
-                        "Formatter must return nonempty short and taggy strings"
-                    )
-                self.repo.record_formatted(job, name, short.strip(), taggy.strip())
-        except (
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            IndexError,
-            httpx.HTTPError,
-        ) as exc:
-            self.repo.record_image_error(job, name, str(exc))
+        await process_image_stage(
+            client=client,
+            repo=self.repo,
+            job_id=job,
+            folder=folder,
+            preset=preset,
+            kind=kind,
+            stage=stage,
+            row=row,
+            generate_fn=self.generate,
+            encode_image_fn=self.image_url,
+            stamp_fn=self.stamp,
+        )
 
     def apply(self, job: str, variant: Variant):
         status = self.status(job)
