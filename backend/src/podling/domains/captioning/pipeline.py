@@ -81,10 +81,13 @@ async def execute_onnx_tagger_stage(
     preset: Preset,
     tag_image_fn: TagImageFn,
     stamp_fn: Callable[[Path], str] = source_stamp,
+    on_progress: Callable[[], None] | None = None,
 ) -> None:
     """Run ONNX Danbooru tagging across pending images with per-image error isolation."""
     label = "Tag images (ONNX)" if not preset.witnesses else "Extract booru tags (ONNX)"
     rows = repo.set_stage_and_list_pending(job_id, label)
+    if on_progress:
+        on_progress()
     pure_tagger = not preset.witnesses
     for row in rows:
         name = row["name"]
@@ -101,6 +104,8 @@ async def execute_onnx_tagger_stage(
             )
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             repo.record_image_error(job_id, name, str(exc))
+        if on_progress:
+            on_progress()
 
 
 async def process_image_stage(
@@ -116,6 +121,7 @@ async def process_image_stage(
     generate_fn: GenerateFn,
     encode_image_fn: Callable[[Path, int], str] = encode_image_data_url,
     stamp_fn: Callable[[Path], str] = source_stamp,
+    on_progress: Callable[[], None] | None = None,
 ) -> None:
     """Execute one pipeline stage for one image, recording failures without halting the job."""
     name = row["name"]
@@ -172,6 +178,8 @@ async def process_image_stage(
         httpx.HTTPError,
     ) as exc:
         repo.record_image_error(job_id, name, str(exc))
+    if on_progress:
+        on_progress()
 
 
 async def _execute_parallel_witnesses(
@@ -186,6 +194,7 @@ async def _execute_parallel_witnesses(
     generate_fn: GenerateFn,
     encode_image_fn: Callable[[Path, int], str],
     stamp_fn: Callable[[Path], str],
+    on_progress: Callable[[], None] | None = None,
 ) -> None:
     witness_count = len(preset.witnesses)
     distinct_models = list(dict.fromkeys(stage.model for stage in preset.witnesses))
@@ -235,6 +244,8 @@ async def _execute_parallel_witnesses(
                     if name not in failed_images:
                         failed_images.add(name)
                         repo.record_image_error(job_id, name, str(exc))
+                        if on_progress:
+                            on_progress()
                     continue
 
                 if name in failed_images:
@@ -245,6 +256,8 @@ async def _execute_parallel_witnesses(
                     repo.record_witness(
                         job_id, name, [item for item in slots if item is not None]
                     )
+                    if on_progress:
+                        on_progress()
 
     await asyncio.gather(
         *(run_witness_worker(idx, stage) for idx, stage in enumerate(preset.witnesses))
@@ -263,6 +276,7 @@ async def execute_caption_pipeline(
     stamp_fn: Callable[[Path], str] = source_stamp,
     max_concurrent_models: int = 1,
     tag_image_fn: TagImageFn | None = None,
+    on_progress: Callable[[], None] | None = None,
 ) -> None:
     """Run all configured stages in order, supporting ONNX taggers and parallel witnesses."""
     if preset.onnx_tagger is not None and tag_image_fn is not None:
@@ -273,6 +287,7 @@ async def execute_caption_pipeline(
             preset=preset,
             tag_image_fn=tag_image_fn,
             stamp_fn=stamp_fn,
+            on_progress=on_progress,
         )
 
     distinct_witness_models = {stage.model for stage in preset.witnesses}
@@ -285,6 +300,8 @@ async def execute_caption_pipeline(
     if run_parallel_witnesses:
         label = f"Witnesses 1–{len(preset.witnesses)}"
         rows = repo.set_stage_and_list_pending(job_id, label)
+        if on_progress:
+            on_progress()
         await _execute_parallel_witnesses(
             client=client,
             repo=repo,
@@ -296,12 +313,15 @@ async def execute_caption_pipeline(
             generate_fn=generate_fn,
             encode_image_fn=encode_image_fn,
             stamp_fn=stamp_fn,
+            on_progress=on_progress,
         )
 
     for label, kind, stage in build_stage_plan(preset):
         if stage is None or (run_parallel_witnesses and kind == "witness"):
             continue
         rows = repo.set_stage_and_list_pending(job_id, label)
+        if on_progress:
+            on_progress()
         for image in rows:
             await process_image_stage(
                 client=client,
@@ -315,4 +335,5 @@ async def execute_caption_pipeline(
                 generate_fn=generate_fn,
                 encode_image_fn=encode_image_fn,
                 stamp_fn=stamp_fn,
+                on_progress=on_progress,
             )

@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import httpx2 as httpx
@@ -92,6 +93,45 @@ class CaptionJobs:
         self.tagger_cache = tagger_cache or OnnxTaggerCache()
         self.task: asyncio.Task[None] | None = None
         self.active_job: str | None = None
+        self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
+
+    def _notify(self, job: str) -> None:
+        subs = self._subscribers.get(job)
+        if not subs:
+            return
+        with contextlib.suppress(CaptionJobError):
+            snap = self.status(job)
+            for queue in list(subs):
+                while queue.full():
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                with contextlib.suppress(asyncio.QueueFull):
+                    queue.put_nowait(snap)
+
+    async def subscribe(self, job: str) -> AsyncGenerator[dict[str, Any]]:
+        terminal = frozenset({"complete", "failed", "cancelled"})
+        initial = self.status(job)
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        subs = self._subscribers.setdefault(job, set())
+        subs.add(queue)
+        try:
+            yield initial
+            if initial["status"] in terminal:
+                return
+            latest = self.status(job)
+            if latest != initial:
+                yield latest
+            if latest["status"] in terminal:
+                return
+            while True:
+                snap = await queue.get()
+                yield snap
+                if snap["status"] in terminal:
+                    return
+        finally:
+            subs.discard(queue)
+            if not subs:
+                self._subscribers.pop(job, None)
 
     @contextlib.contextmanager
     def database(self) -> Generator[sqlite3.Connection]:
@@ -152,6 +192,7 @@ class CaptionJobs:
         self.task = asyncio.create_task(
             self.run(job, folder, preset, registry, url, tagger_spec=tagger_spec)
         )
+        self._notify(job)
         return self.status(job)
 
     def status(self, job: str):
@@ -169,6 +210,7 @@ class CaptionJobs:
 
     def finish(self, job: str, status: str, error: str | None = None) -> None:
         self.repo.finish_job(job, status, error)
+        self._notify(job)
 
     @asynccontextmanager
     async def daemon(
@@ -226,6 +268,7 @@ class CaptionJobs:
                     preset=preset,
                     tag_image_fn=tag_fn,
                     stamp_fn=self.stamp,
+                    on_progress=lambda: self._notify(job),
                 )
             else:
                 async with self.daemon(job, registry, url) as client:
@@ -246,6 +289,7 @@ class CaptionJobs:
                             stamp_fn=self.stamp,
                             max_concurrent_models=max_concurrent,
                             tag_image_fn=tag_fn,
+                            on_progress=lambda: self._notify(job),
                         )
                     finally:
                         if registry is None and self.unload_on_finish:

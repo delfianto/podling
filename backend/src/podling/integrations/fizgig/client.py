@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,7 @@ from podling.domains.training.models import (
     TrainingPlanRequest,
 )
 from podling.domains.training.service import TrainingDomainService
+from podling.integrations.llama.client import yield_daemon_vram
 
 from .authentication import FizgigServiceAuth
 from .schemas import MAX_BYTES, Json
@@ -42,9 +45,12 @@ class _FizgigTrainingPort:
         return await self._api.request("plan", payload)
 
     async def dispatch_start(self, payload: dict[str, Any]) -> dict[str, Any]:
+        await self._api.try_yield_caption_vram()
         return await self._api.request("start", payload)
 
     async def dispatch_queue_add(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._api.yield_on_next_queue_add:
+            await self._api.try_yield_caption_vram()
         return await self._api.request("queue/add", payload)
 
 
@@ -56,6 +62,7 @@ class FizgigAPI:
         self.password = password
         self.auth = FizgigServiceAuth(http, password)
         self.mutation_lock = asyncio.Lock()
+        self.yield_on_next_queue_add = False
         self.training = TrainingDomainService(_FizgigTrainingPort(self))
 
     @property
@@ -96,7 +103,7 @@ class FizgigAPI:
                     if response.status_code in (401, 403) and attempt == 0:
                         await self.login()
                         continue
-                    if response.status_code != 200:
+                    if not (200 <= response.status_code < 300):
                         if (
                             body is not None
                             and route in MUTATING_TRAINING_ROUTES
@@ -138,6 +145,92 @@ class FizgigAPI:
             return data
         raise FizgigClientError("Fizgig authentication failed")
 
+    async def stream_sse(
+        self, route: str, **params: Any
+    ) -> AsyncGenerator[dict[str, Any]]:
+        """Stream JSON SSE ``data:`` payloads from an authenticated gateway route."""
+        if not self.token:
+            await self.login()
+        for attempt in range(2):
+            try:
+                async with self.http.stream(
+                    "GET",
+                    "/api/" + route,
+                    params=params,
+                    headers={
+                        "X-Fizgig-Token": self.token,
+                        "Accept": "text/event-stream",
+                    },
+                    timeout=httpx.Timeout(None, connect=10.0),
+                ) as response:
+                    if response.status_code in (401, 403) and attempt == 0:
+                        await self.login()
+                        continue
+                    if not (200 <= response.status_code < 300):
+                        raise FizgigClientError(
+                            f"Fizgig API {route} returned HTTP {response.status_code}"
+                        )
+                    data_lines: list[str] = []
+                    frame_bytes = 0
+                    async for line in response.aiter_lines():
+                        if not line:
+                            if data_lines:
+                                raw = "\n".join(data_lines)
+                                data_lines = []
+                                frame_bytes = 0
+                                with contextlib.suppress(ValueError):
+                                    parsed = json.loads(raw)
+                                    cleaned = redact(parsed, self.password)
+                                    if isinstance(cleaned, dict):
+                                        yield cleaned
+                            continue
+                        if line.startswith(":"):
+                            continue
+                        if line.startswith("data:"):
+                            chunk = line[5:].lstrip()
+                            frame_bytes += len(chunk.encode("utf-8"))
+                            if frame_bytes > MAX_BYTES:
+                                raise FizgigClientError(
+                                    "Fizgig SSE event exceeds 8 MiB"
+                                )
+                            data_lines.append(chunk)
+                    if data_lines:
+                        with contextlib.suppress(ValueError):
+                            parsed = json.loads("\n".join(data_lines))
+                            cleaned = redact(parsed, self.password)
+                            if isinstance(cleaned, dict):
+                                yield cleaned
+                    return
+            except httpx.HTTPError:
+                raise FizgigClientError(
+                    "Fizgig SSE stream failed or disconnected"
+                ) from None
+        raise FizgigClientError("Fizgig authentication failed")
+
+    async def try_yield_caption_vram(self) -> None:
+        """Best-effort cooperative unload of llama.rs workers on the training GPU."""
+        caption_url = os.environ.get("FIZGIG_CAPTION_URL", "").strip()
+        if not caption_url:
+            return
+        device: str | None = None
+        with contextlib.suppress(FizgigClientError, ValueError, TypeError, KeyError):
+            prefs = await self.request("prefs")
+            raw_dev = prefs.get("cuda_device") if isinstance(prefs, dict) else None
+            if raw_dev is not None and str(raw_dev).strip().isdigit():
+                device = f"CUDA{int(str(raw_dev).strip())}"
+        with contextlib.suppress(httpx.HTTPError, RuntimeError, ValueError, TypeError):
+            async with httpx.AsyncClient(
+                base_url=caption_url.rstrip("/"),
+                timeout=httpx.Timeout(20.0, connect=3.0),
+                trust_env=False,
+            ) as daemon_client:
+                await yield_daemon_vram(
+                    daemon_client,
+                    device=device,
+                    all_profiles=device is None,
+                    wait_ms=15000,
+                )
+
     async def plan(self, family: str, values: Json, image_folder: str) -> Any:
         datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
         output_root = Path(
@@ -164,7 +257,13 @@ class FizgigAPI:
             raise FizgigClientError(str(exc)) from None
 
     async def start_training(
-        self, family: str, values: Json, image_folder: str
+        self,
+        family: str,
+        values: Json,
+        image_folder: str,
+        *,
+        confirm_warnings: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
         datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
         output_root = Path(
@@ -180,7 +279,8 @@ class FizgigAPI:
                     datasets_root=datasets,
                     output_root=output_root,
                     secret=self.password,
-                    allow_warning_override=False,
+                    allow_warning_override=confirm_warnings,
+                    confirm_warnings_fn=confirm_warnings_fn,
                 )
             except TrainingDomainError as exc:
                 raise FizgigClientError(str(exc)) from None
@@ -191,6 +291,9 @@ class FizgigAPI:
         values: Json,
         image_folder: str,
         allow_dispatch: bool = False,
+        *,
+        confirm_warnings: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
         datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
         output_root = Path(
@@ -200,6 +303,7 @@ class FizgigAPI:
             family=family, values=values, image_folder=image_folder
         )
         async with self.mutation_lock:
+            self.yield_on_next_queue_add = allow_dispatch
             try:
                 return await self.training.queue_training(
                     req,
@@ -207,7 +311,10 @@ class FizgigAPI:
                     output_root=output_root,
                     secret=self.password,
                     allow_dispatch=allow_dispatch,
-                    allow_warning_override=False,
+                    allow_warning_override=confirm_warnings,
+                    confirm_warnings_fn=confirm_warnings_fn,
                 )
             except TrainingDomainError as exc:
                 raise FizgigClientError(str(exc)) from None
+            finally:
+                self.yield_on_next_queue_add = False

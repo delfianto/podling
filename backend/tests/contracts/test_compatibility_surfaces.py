@@ -42,9 +42,9 @@ import podling.runtime.supervisor as podling_supervisor
 from podling.mcp.auth import BearerAuth
 
 EXPECTED_TOOLS_SHA256 = (
-    "9a2f16b235d1eefececf077a731064a47d36087f96298ac5ff45241012b37ea0"
+    "2b0d1f29256abdf69cc9080044175b035084b32597c49622cf3748e1b4ad5c6c"
 )
-EXPECTED_READ_TOOLS = frozenset(
+LEGACY_READ_TOOLS = frozenset(
     {
         "get_status",
         "get_gpu_stats",
@@ -68,7 +68,7 @@ EXPECTED_READ_TOOLS = frozenset(
         "validate_model_bundle",
     }
 )
-EXPECTED_WRITE_TOOLS = frozenset(
+LEGACY_WRITE_TOOLS = frozenset(
     {
         "start_queue",
         "hold_queue",
@@ -78,6 +78,43 @@ EXPECTED_WRITE_TOOLS = frozenset(
         "resume_training",
         "stop_training",
         "set_caption",
+    }
+)
+EXPECTED_READ_TOOLS = LEGACY_READ_TOOLS | frozenset(
+    {
+        "audit_dataset_shot_balance",
+        "build_training_config",
+        "check_trigger_tokens",
+        "get_caption_daemon_status",
+        "get_caption_job",
+        "get_latest_caption_job",
+        "get_lora_block_layout",
+        "get_prep_options",
+        "get_prep_status",
+        "inspect_checkpoint_metadata",
+        "list_caption_presets",
+        "list_captions",
+        "list_training_presets",
+        "preview_dataset_prep",
+        "test_face_detection",
+    }
+)
+EXPECTED_WRITE_TOOLS = LEGACY_WRITE_TOOLS | frozenset(
+    {
+        "apply_caption_job",
+        "bulk_affix_captions",
+        "bulk_replace_captions",
+        "cancel_caption_job",
+        "configure_face_detector",
+        "move_queue_item",
+        "remove_queue_item",
+        "save_block_weighted_lora",
+        "set_active_gpu",
+        "set_sample_override",
+        "start_caption_job",
+        "start_dataset_prep",
+        "trigger_run_action",
+        "yield_caption_daemon_vram",
     }
 )
 
@@ -93,12 +130,14 @@ def _route_summary(routes: list[BaseRoute]) -> list[tuple[str, list[str]]]:
 
 
 class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
-    async def test_mcp_28_tools_annotations_and_canonical_digest(self) -> None:
+    async def test_mcp_57_tools_preserve_legacy_28_annotations_and_canonical_digest(
+        self,
+    ) -> None:
         async with httpx.AsyncClient(base_url="http://127.0.0.1:8081") as client:
             server = mcp_server.create_server(podling_client.FizgigAPI(client, "pw"))
             tools = await server.list_tools()
 
-        self.assertEqual(len(tools), 28)
+        self.assertEqual(len(tools), 57)
         read_names = frozenset(
             t.name
             for t in tools
@@ -109,6 +148,8 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
             for t in tools
             if t.annotations and t.annotations.read_only_hint is False
         )
+        self.assertTrue(LEGACY_READ_TOOLS <= read_names)
+        self.assertTrue(LEGACY_WRITE_TOOLS <= write_names)
         self.assertEqual(read_names, EXPECTED_READ_TOOLS)
         self.assertEqual(write_names, EXPECTED_WRITE_TOOLS)
 
@@ -155,6 +196,7 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                         ("/api/v1/captioning/jobs/latest", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs", ["POST"]),
                         ("/api/v1/captioning/jobs/{job}", ["GET", "HEAD"]),
+                        ("/api/v1/captioning/jobs/{job}/events", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/{job}/cancel", ["POST"]),
                         ("/api/v1/captioning/jobs/{job}/apply", ["POST"]),
                         ("/ui-api/local/bundles", ["GET", "HEAD"]),

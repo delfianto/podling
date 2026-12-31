@@ -40,6 +40,9 @@ class OperationSpec:
     parameters: tuple[dict[str, Any], ...] = ()
     request_model: type[BaseModel] | None = None
     max_body_bytes: int | None = None
+    success_content_type: Literal["application/json", "text/event-stream"] = (
+        "application/json"
+    )
 
 
 _ERROR_RESPONSES: dict[str, str] = {
@@ -132,6 +135,32 @@ OWNED_OPERATIONS: tuple[OperationSpec, ...] = (
         tags=("captioning",),
         require_csrf=False,
         success_status="200",
+        response_model=CaptionJobStatusResponse,
+        parameters=(
+            {
+                "name": "job",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ),
+        error_statuses=(
+            ("401", _ERROR_RESPONSES["401"]),
+            ("404", _ERROR_RESPONSES["404"]),
+            ("502", _ERROR_RESPONSES["502"]),
+            ("503", _ERROR_RESPONSES["503"]),
+        ),
+    ),
+    OperationSpec(
+        operation_id="streamCaptioningJobEvents",
+        method="get",
+        path="/api/v1/captioning/jobs/{job}/events",
+        legacy_path="/api/dataset-captioner/{job}/events",
+        summary="Stream Server-Sent Events with live caption job status snapshots",
+        tags=("captioning",),
+        require_csrf=False,
+        success_status="200",
+        success_content_type="text/event-stream",
         response_model=CaptionJobStatusResponse,
         parameters=(
             {
@@ -308,7 +337,7 @@ def build_openapi_spec() -> dict[str, Any]:
             op.success_status: {
                 "description": "Success",
                 "content": {
-                    "application/json": {
+                    op.success_content_type: {
                         "schema": {
                             "$ref": f"#/components/schemas/{op.response_model.__name__}"
                         }

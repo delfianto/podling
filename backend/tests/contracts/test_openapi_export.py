@@ -33,6 +33,7 @@ class OpenApiExportTests(unittest.TestCase):
                 "getLatestCaptioningJob",
                 "startCaptioningJob",
                 "getCaptioningJobStatus",
+                "streamCaptioningJobEvents",
                 "cancelCaptioningJob",
                 "applyCaptioningJob",
                 "getSystemLocalBundles",

@@ -1,9 +1,10 @@
-"""Dataset inspection and atomic manual caption editing MCP tools (4)."""
+"""Dataset inspection, shot-balance audit, bulk captioning, and manual caption MCP tools (9)."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -16,6 +17,11 @@ from podling.domains.datasets.captions import (
     write_paired_caption,
 )
 from podling.domains.datasets.models import DatasetDomainError
+from podling.domains.datasets.paths import container_dataset_path
+from podling.domains.datasets.shot_balance import (
+    audit_dataset_captions,
+    list_dataset_captions,
+)
 from podling.integrations.fizgig.schemas import Json
 
 from ..api_bridge import McpApiBridge
@@ -60,3 +66,108 @@ def register_dataset_tools(
         except DatasetDomainError as exc:
             raise ToolError(str(exc)) from None
         return {"ok": True, "dataset": dataset, "image": image}
+
+    @server.tool(annotations=read)
+    async def list_captions(
+        dataset: str,
+        filter_mode: Literal["all", "captioned", "uncaptioned", "face_crops"] = "all",
+        query: str = "",
+        bucket: str = "",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Json:
+        """List bounded paginated caption previews with framing/angle tags (keeps small LLM context compact)."""
+        try:
+            return list_dataset_captions(
+                datasets_root(),
+                dataset,
+                filter_mode=filter_mode,
+                query=query,
+                bucket=bucket,
+                limit=limit,
+                offset=offset,
+            )
+        except DatasetDomainError as exc:
+            raise ToolError(str(exc)) from None
+
+    @server.tool(annotations=read)
+    async def audit_dataset_shot_balance(
+        dataset: str,
+        include_matching_bucket: str = "",
+    ) -> Json:
+        """Audit Character-LoRA shot framing, angle diversity, face-crop count, and empty/missing captions."""
+        try:
+            return audit_dataset_captions(
+                datasets_root(),
+                dataset,
+                include_bucket=include_matching_bucket,
+            )
+        except DatasetDomainError as exc:
+            raise ToolError(str(exc)) from None
+
+    @server.tool(annotations=read)
+    async def check_trigger_tokens(
+        dataset: str,
+        trigger_word: str,
+        family: str = "krea2",
+    ) -> Json:
+        """Check how a trigger token tokenizes and whether dataset captions already contain it."""
+        word = trigger_word.strip()
+        if not word:
+            raise ToolError("trigger_word must not be empty")
+        try:
+            folder = container_dataset_path(datasets_root(), dataset)
+        except DatasetDomainError as exc:
+            raise ToolError(str(exc)) from None
+        return await api.request(
+            "captions/trigger_check",
+            {"word": word, "trigger": word, "family": family, "folder": folder},
+        )
+
+    @server.tool(annotations=write)
+    async def bulk_affix_captions(
+        dataset: str,
+        prefix: str = "",
+        suffix: str = "",
+        dry_run: bool = True,
+    ) -> Json:
+        """Prepend/append text across dataset captions. Defaults to dry_run=True to preview before applying."""
+        if not prefix.strip() and not suffix.strip():
+            raise ToolError("Provide prefix and/or suffix text")
+        try:
+            folder = container_dataset_path(datasets_root(), dataset)
+        except DatasetDomainError as exc:
+            raise ToolError(str(exc)) from None
+        return await api.request(
+            "captions/add",
+            {
+                "folder": folder,
+                "start": prefix,
+                "end": suffix,
+                "apply": not dry_run,
+            },
+        )
+
+    @server.tool(annotations=write)
+    async def bulk_replace_captions(
+        dataset: str,
+        find: str,
+        replace: str,
+        dry_run: bool = True,
+    ) -> Json:
+        """Find/replace text across dataset captions. Defaults to dry_run=True to preview before applying."""
+        if not find:
+            raise ToolError("find must not be empty")
+        try:
+            folder = container_dataset_path(datasets_root(), dataset)
+        except DatasetDomainError as exc:
+            raise ToolError(str(exc)) from None
+        return await api.request(
+            "captions/replace",
+            {
+                "folder": folder,
+                "find": find,
+                "replace": replace,
+                "dry_run": dry_run,
+            },
+        )

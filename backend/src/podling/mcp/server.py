@@ -20,20 +20,32 @@ from podling.integrations.fizgig.client import FizgigAPI, FizgigClientError
 
 from .api_bridge import McpApiBridge
 from .auth import BearerAuth, build_transport_security
+from .prompts import register_all_prompts
 from .tools import register_all_tools
+
+SERVER_INSTRUCTIONS = (
+    "Podling + Fizgig LoRA training and dataset automation server. "
+    "Standard pipeline: (1) preview_dataset_prep -> test_face_detection -> start_dataset_prep(wait=True); "
+    "(2) list_caption_presets -> start_caption_job(wait=True, auto_apply_variant='long') — streams Gateway SSE progress with zero polling; "
+    "(3) audit_dataset_shot_balance (and list_captions / bulk_* dry_run=True if tuning); "
+    "(4) list_training_presets -> build_training_config -> prepare_training; "
+    "(5) start_training / queue_training (only with explicit user authorization; pass confirm_warnings=True after reviewing warnings). "
+    "Before training dispatch, Podling cooperatively yields llama.rs VRAM on the training GPU when FIZGIG_CAPTION_URL is configured."
+)
 
 
 def create_server(api: FizgigAPI) -> MCPServer:
-    server = MCPServer("Fizgig")
+    server = MCPServer("Fizgig", instructions=SERVER_INSTRUCTIONS)
     register_all_tools(server, McpApiBridge(api))
+    register_all_prompts(server)
     return server
 
 
 def create_app(api: FizgigAPI, token: str, allowed_hosts: list[str]) -> ASGIApp:
     server = create_server(api)
     app = server.streamable_http_app(
-        stateless_http=True,
-        json_response=True,
+        stateless_http=False,
+        json_response=False,
         host="0.0.0.0",
         transport_security=build_transport_security(allowed_hosts),
     )

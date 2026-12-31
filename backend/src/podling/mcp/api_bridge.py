@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,15 @@ class McpApiBridge:
         except FizgigClientError as exc:
             raise ToolError(str(exc)) from None
 
+    async def stream_sse(
+        self, route: str, **params: Any
+    ) -> AsyncGenerator[dict[str, Any]]:
+        try:
+            async for event in self._api.stream_sse(route, **params):
+                yield event
+        except FizgigClientError as exc:
+            raise ToolError(str(exc)) from None
+
     async def plan(self, family: str, values: Json, image_folder: str) -> Any:
         try:
             return await self._api.plan(family, values, image_folder)
@@ -51,9 +61,23 @@ class McpApiBridge:
         except FizgigClientError as exc:
             raise ToolError(str(exc)) from None
 
-    async def start_training(self, family: str, values: Json, image_folder: str) -> Any:
+    async def start_training(
+        self,
+        family: str,
+        values: Json,
+        image_folder: str,
+        *,
+        confirm_warnings: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
+    ) -> Any:
         try:
-            return await self._api.start_training(family, values, image_folder)
+            return await self._api.start_training(
+                family,
+                values,
+                image_folder,
+                confirm_warnings=confirm_warnings,
+                confirm_warnings_fn=confirm_warnings_fn,
+            )
         except FizgigClientError as exc:
             raise ToolError(str(exc)) from None
 
@@ -63,10 +87,18 @@ class McpApiBridge:
         values: Json,
         image_folder: str,
         allow_dispatch: bool = False,
+        *,
+        confirm_warnings: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> Any:
         try:
             return await self._api.queue_training(
-                family, values, image_folder, allow_dispatch=allow_dispatch
+                family,
+                values,
+                image_folder,
+                allow_dispatch=allow_dispatch,
+                confirm_warnings=confirm_warnings,
+                confirm_warnings_fn=confirm_warnings_fn,
             )
         except FizgigClientError as exc:
             raise ToolError(str(exc)) from None

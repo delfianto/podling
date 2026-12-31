@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -68,6 +69,7 @@ class TrainingDomainService:
         output_root: Path,
         secret: str = "",
         allow_warning_override: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
         plan, folder = await self.prepare_plan(
             request,
@@ -75,7 +77,16 @@ class TrainingDomainService:
             output_root=output_root,
             secret=secret,
         )
-        if plan.has_problems or (plan.has_warnings and not allow_warning_override):
+        override = allow_warning_override
+        if (
+            not plan.has_problems
+            and plan.has_warnings
+            and not override
+            and confirm_warnings_fn is not None
+            and await confirm_warnings_fn(plan.warnings)
+        ):
+            override = True
+        if plan.has_problems or (plan.has_warnings and not override):
             return plan.to_mcp_dict(
                 request, resolved_folder=str(folder), submitted=False
             )
@@ -97,6 +108,7 @@ class TrainingDomainService:
         secret: str = "",
         allow_dispatch: bool = False,
         allow_warning_override: bool = False,
+        confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
         """Queue a validated run, rechecking queue hold when ``allow_dispatch`` is False.
 
@@ -116,7 +128,16 @@ class TrainingDomainService:
             output_root=output_root,
             secret=secret,
         )
-        if plan.has_problems or (plan.has_warnings and not allow_warning_override):
+        override = allow_warning_override
+        if (
+            not plan.has_problems
+            and plan.has_warnings
+            and not override
+            and confirm_warnings_fn is not None
+            and await confirm_warnings_fn(plan.warnings)
+        ):
+            override = True
+        if plan.has_problems or (plan.has_warnings and not override):
             return plan.to_mcp_dict(
                 request, resolved_folder=str(folder), submitted=False
             )

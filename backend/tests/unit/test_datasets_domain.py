@@ -13,6 +13,11 @@ from podling.domains.datasets.captions import (
     write_paired_caption,
 )
 from podling.domains.datasets.models import DatasetDomainError
+from podling.domains.datasets.paths import normalize_dataset_input
+from podling.domains.datasets.shot_balance import (
+    audit_dataset_captions,
+    list_dataset_captions,
+)
 
 
 class DatasetsDomainTests(unittest.TestCase):
@@ -88,3 +93,44 @@ class DatasetsDomainTests(unittest.TestCase):
                 self.assertRaisesRegex(DatasetDomainError, "10000"),
             ):
                 inspect_dataset_folder(root, "batch")
+
+    def test_dataset_normalization_shot_balance_and_pagination(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ds = root / "alice"
+            ds.mkdir()
+            (ds / "originals").mkdir()
+            (ds / "01.png").write_bytes(b"img")
+            (ds / "01.txt").write_text(
+                "close-up, front view, smiling", encoding="utf-8"
+            )
+            (ds / "02_face.png").write_bytes(b"img")
+            (ds / "02_face.txt").write_text("close-up, front view", encoding="utf-8")
+            (ds / "03.png").write_bytes(b"img")
+            (ds / "03.txt").write_text("   ", encoding="utf-8")
+
+            self.assertEqual(normalize_dataset_input(root, "alice"), "alice")
+            self.assertEqual(normalize_dataset_input(root, "/datasets/alice"), "alice")
+            self.assertEqual(normalize_dataset_input(root, str(ds)), "alice")
+            for bad in ("", "/datasets", "../outside", "/datasets/../outside", "/etc"):
+                with self.subTest(bad=bad), self.assertRaises(DatasetDomainError):
+                    normalize_dataset_input(root, bad)
+
+            audit = audit_dataset_captions(
+                root, "/datasets/alice", include_bucket="close-up"
+            )
+            self.assertEqual(audit["total_images"], 3)
+            self.assertEqual(audit["captioned_images"], 2)
+            self.assertEqual(audit["empty_caption_files"], 1)
+            self.assertEqual(audit["face_crop_images"], 1)
+            self.assertTrue(audit["has_originals_backup"])
+            self.assertEqual(audit["matching_images"], ["01.png", "02_face.png"])
+            self.assertTrue(
+                any(r["level"] == "warning" for r in audit["recommendations"])
+            )
+
+            page1 = list_dataset_captions(root, "alice", limit=1, offset=0)
+            self.assertEqual(page1["matched_count"], 3)
+            self.assertEqual(page1["items"][0]["image"], "01.png")
+            only_empty = list_dataset_captions(root, "alice", filter_mode="uncaptioned")
+            self.assertEqual([i["image"] for i in only_empty["items"]], ["03.png"])

@@ -119,6 +119,11 @@ export interface PodlingOwnedOperations {
     path: "/api/v1/captioning/jobs/{job}";
     response: CaptionJobStatusResponse;
   };
+  streamCaptioningJobEvents: {
+    method: "GET";
+    path: "/api/v1/captioning/jobs/{job}/events";
+    response: CaptionJobStatusResponse;
+  };
   cancelCaptioningJob: {
     method: "POST";
     path: "/api/v1/captioning/jobs/{job}/cancel";

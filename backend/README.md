@@ -13,7 +13,7 @@ backend/
 ├── src/
 │   ├── podling/
 │   │   ├── api/                     # HTTP gateway: app, dependencies, __main__, middleware/session, routes/{catalog,captioning,proxy,spa}
-│   │   ├── mcp/                     # StreamableHTTP MCP server: server, auth, api_bridge, __main__, tools/{monitoring,training,datasets,catalog}
+│   │   ├── mcp/                     # Stateful StreamableHTTP SSE MCP server: server, auth, api_bridge, elicitation, prompts, __main__, tools/{monitoring,training,datasets,catalog,prep,captioning,workbench}
 │   │   ├── core/                    # Typed config (from_env), paths, redaction, errors
 │   │   ├── domains/
 │   │   │   ├── captioning/          # Strict models, SQLite repo, images, pipeline, no-clobber publishing, CaptionJobs service
@@ -57,13 +57,7 @@ uv run --locked --extra mcp python -m unittest discover -s tests -v
 ## Components
 
 1. **HTTP Gateway (`podling.api.app`; `fizgig_mcp.webui` shim)** — Serves the compiled Vue bundle (`FIZGIG_WEBUI_DIST`), injects `<meta name="fizgig-token">`, proxies `/api/*` statelessly per browser session, enriches `/api/stats` with cached GPU/CPU telemetry, exposes `/api/v1/{captioning,datasets,training,system}/*` alongside legacy `/ui-api/local/bundles` and `/api/dataset-captioner/*` aliases (contracts exported to `../contracts/openapi.yaml` via `just contracts`), and owns `CaptionJobs` (single writer for `jobs.sqlite3`). Upstream Fizgig is reached via `FIZGIG_UPSTREAM_URL` (default `http://127.0.0.1:18081`).
-2. **MCP Companion (`podling.mcp.server` + `podling.mcp.tools`; `fizgig_mcp.{server,adapter}` shims)** — Exposes 28 named tools over StreamableHTTP at `/mcp` (plus unauthenticated `/health`), authenticated by `Authorization: Bearer <FIZGIG_PASSWORD>` and guarded by `FIZGIG_MCP_ALLOWED_HOSTS`. Calls the HTTP gateway over loopback (`FIZGIG_API_URL`, default `http://127.0.0.1:8081`). Tool groups:
-   - Status, telemetry, paths, logs: `get_status`, `get_gpu_stats`, `get_paths`, `get_logs`
-   - Run history & outputs: `list_runs`, `get_run`, `get_run_loss`, `get_run_files`, `get_run_samples`, `list_outputs`
-   - Queue: `list_queue`, `get_queue_item`, `start_queue`, `hold_queue`
-   - Families, preflight & training control: `list_families`, `get_family`, `prepare_training`, `start_training`, `queue_training`, `pause_training`, `resume_training`, `stop_training`
-   - Datasets & manual caption editing: `list_datasets`, `get_dataset_info`, `get_caption`, `set_caption`
-   - Local catalog (read-only): `list_model_bundles`, `validate_model_bundle`
+2. **MCP Companion (`podling.mcp.server` + `podling.mcp.tools`; `fizgig_mcp.{server,adapter}` shims)** — Exposes 57 named tools (35 read, 22 write, preserving all 28 original tool names and read/write classifications) and 3 workflow prompts over stateful StreamableHTTP SSE at `/mcp` (plus unauthenticated `/health`), authenticated by `Authorization: Bearer <FIZGIG_PASSWORD>` and guarded by `FIZGIG_MCP_ALLOWED_HOSTS`. Calls the HTTP gateway over loopback (`FIZGIG_API_URL`, default `http://127.0.0.1:8081`). Supports MCP `report_progress` notifications (backed by Gateway `/api/v1/captioning/jobs/{job}/events` SSE for zero-polling batch captioning), two-way `ctx.elicit` confirmation on advisory warnings, and cooperative `llama.rs` VRAM yielding before training dispatch. See [AGENTS.md](AGENTS.md#4-actual-mcp-tool-surface-57-named-tools--3-workflow-prompts) for the full tool listing.
 3. **Offline Catalog & Policy (`podling.domains.catalog.catalog`, `podling.runtime.{cli,offline}`; `fizgig_local` shims)** — Validates `models.json` (`version: 1`) against manifest inventories, file sizes, and safetensors header metadata (no tensor mapping, no SHA256 verification, no symlinking), and applies validated selections atomically to `prefs.json` via CLI (`python -m podling.runtime.cli apply` or `python -m fizgig_local apply`). `podling.runtime.offline` blocks non-loopback sockets inside Python workers when `FIZGIG_OFFLINE=1`.
 4. **Supervisor (`podling.runtime.supervisor`; `fizgig_mcp.supervise` shim)** — Starts and reaps only `podling.api.app` and `podling.mcp.server`; Fizgig runs externally.
 

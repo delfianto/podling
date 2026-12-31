@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterable
+import json
+from collections.abc import AsyncGenerator, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 import httpx2 as httpx
 
@@ -117,15 +119,139 @@ async def fetch_daemon_runtime(
     )
 
 
+def _device_matches(worker_device: str, target: str) -> bool:
+    worker = worker_device.strip().lower()
+    needle = target.strip().lower()
+    if worker == needle:
+        return True
+    if needle.startswith("gpu") and needle[3:].isdigit():
+        return worker == f"cuda{int(needle[3:])}"
+    if needle.isdigit():
+        return worker == f"cuda{int(needle)}"
+    return False
+
+
 async def unload_daemon_profiles(
-    client: httpx.AsyncClient, profiles: Iterable[str]
-) -> None:
-    """Best-effort unload of captioner workers on a persistent ``llama.rs`` daemon."""
+    client: httpx.AsyncClient,
+    profiles: Iterable[str],
+    *,
+    wait_ms: int = 5000,
+) -> list[str]:
+    """Best-effort drain-and-unload of captioner workers on a persistent ``llama.rs`` daemon."""
+    unloaded: list[str] = []
     for name in sorted(set(profiles)):
         with contextlib.suppress(httpx.HTTPError):
-            response = await client.post("/api/unload", json={"profile": name})
-            if response.status_code in {200, 404, 409}:
+            response = await client.post(
+                "/api/unload", json={"profile": name, "wait_ms": max(0, wait_ms)}
+            )
+            if response.status_code in {400, 422}:
+                response = await client.post("/api/unload", json={"profile": name})
+            if response.status_code == 200:
+                payload = response.json()
+                if isinstance(payload, dict) and isinstance(
+                    payload.get("unloaded"), list
+                ):
+                    unloaded.extend(
+                        item for item in payload["unloaded"] if isinstance(item, str)
+                    )
+                else:
+                    unloaded.append(name)
+            elif response.status_code in {404, 409}:
                 continue
+    return sorted(set(unloaded))
+
+
+async def yield_daemon_vram(
+    client: httpx.AsyncClient,
+    *,
+    device: str | None = None,
+    all_profiles: bool = False,
+    wait_ms: int = 15000,
+) -> dict[str, Any]:
+    """Cooperatively drain and unload matching ``llama.rs`` workers to yield VRAM."""
+    bounded_wait = max(0, min(wait_ms, 300_000))
+    payload: dict[str, Any] = {"wait_ms": bounded_wait}
+    if all_profiles or not device:
+        payload["all"] = True
+    else:
+        payload["device"] = device
+    response = await client.post("/api/unload", json=payload)
+    if response.status_code in {400, 422}:
+        # Backwards compatibility for llama.rs <= 0.4.1 without all/device/wait_ms.
+        rt_resp = await client.get("/api/runtime")
+        rt_resp.raise_for_status()
+        rt_data = rt_resp.json()
+        raw_workers = rt_data.get("workers") if isinstance(rt_data, dict) else None
+        targets: list[str] = []
+        if isinstance(raw_workers, list):
+            for worker in raw_workers:
+                if not isinstance(worker, dict):
+                    continue
+                profile = worker.get("profile")
+                w_dev = worker.get("device")
+                if not isinstance(profile, str):
+                    continue
+                if (
+                    all_profiles
+                    or not device
+                    or (isinstance(w_dev, str) and _device_matches(w_dev, device))
+                ):
+                    targets.append(profile)
+        unloaded = await unload_daemon_profiles(client, targets, wait_ms=0)
+        return {
+            "state": "idle" if not (set(targets) - set(unloaded)) else "ready",
+            "unloaded": unloaded,
+            "fallback": True,
+        }
+    if response.status_code == 409:
+        raise RuntimeError(
+            "Caption daemon worker is busy and did not drain before timeout"
+        )
+    if not response.is_success:
+        raise RuntimeError(
+            f"Caption daemon VRAM yield failed (HTTP {response.status_code})"
+        )
+    parsed = response.json()
+    if isinstance(parsed, dict):
+        return parsed
+    return {"state": "unknown", "unloaded": []}
+
+
+async def stream_daemon_events(
+    client: httpx.AsyncClient,
+) -> AsyncGenerator[tuple[str, dict[str, Any]]]:
+    """Stream real-time ``runtime`` and ``worker`` SSE events from ``/api/events``."""
+    async with client.stream(
+        "GET", "/api/events", headers={"Accept": "text/event-stream"}
+    ) as response:
+        if not response.is_success:
+            raise RuntimeError(
+                f"Caption daemon event stream unavailable (HTTP {response.status_code})"
+            )
+        event_name = "message"
+        data_lines: list[str] = []
+        async for line in response.aiter_lines():
+            if not line:
+                if data_lines:
+                    raw = "\n".join(data_lines)
+                    data_lines = []
+                    with contextlib.suppress(ValueError):
+                        parsed = json.loads(raw)
+                        if isinstance(parsed, dict):
+                            yield event_name, parsed
+                event_name = "message"
+                continue
+            if line.startswith(":"):
+                continue
+            if line.startswith("event:"):
+                event_name = line[6:].strip() or "message"
+            elif line.startswith("data:"):
+                data_lines.append(line[5:].lstrip())
+        if data_lines:
+            with contextlib.suppress(ValueError):
+                parsed = json.loads("\n".join(data_lines))
+                if isinstance(parsed, dict):
+                    yield event_name, parsed
 
 
 async def generate_completion(

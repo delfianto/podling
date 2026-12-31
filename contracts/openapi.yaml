@@ -210,6 +210,52 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/captioning/jobs/{job}/events:
+    get:
+      operationId: streamCaptioningJobEvents
+      summary: Stream Server-Sent Events with live caption job status snapshots
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/CaptionJobStatusResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Requested resource or operation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/{job}/events
+      parameters:
+      - name: job
+        in: path
+        required: true
+        schema:
+          type: string
   /api/v1/captioning/jobs/{job}/cancel:
     post:
       operationId: cancelCaptioningJob

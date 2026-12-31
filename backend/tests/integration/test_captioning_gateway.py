@@ -217,3 +217,28 @@ class CaptioningGatewayIntegrationTests(unittest.TestCase):
             json={"variant": "taggy"},
         )
         self.assertEqual(repeated.json(), {"written": 0, "skipped": 1})
+
+    def test_caption_events_sse_streams_status_without_polling(self) -> None:
+        self.assertEqual(
+            self.client.get("/api/v1/captioning/jobs/missing/events").status_code, 404
+        )
+        start = self.client.post(
+            "/api/v1/captioning/jobs",
+            headers=self.headers,
+            json={"folder": "shots", "preset": "full"},
+        )
+        self.assertEqual(start.status_code, 202)
+        job_id = start.json()["id"]
+        with self.client.stream(
+            "GET", f"/api/v1/captioning/jobs/{job_id}/events"
+        ) as resp:
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+            frames = [
+                json.loads(line[5:].strip())
+                for line in resp.iter_lines()
+                if line.startswith("data:")
+            ]
+        self.assertGreaterEqual(len(frames), 1)
+        self.assertEqual(frames[-1]["status"], "complete")
+        self.assertEqual(frames[-1]["generated"], 1)

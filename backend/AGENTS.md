@@ -14,7 +14,7 @@ Read [../AGENTS.md](../AGENTS.md) for cross-workspace rules and [../plan.md](../
 | **Package Manager** | `uv` | Locked via `uv.lock`; use `uv sync --locked --extra mcp` for the full backend and test suite. |
 | **Core Dependencies (`[project] dependencies`)** | `httpx2>=2.18.1`, `pillow>=11`, `pydantic>=2.14.4`, `pyyaml>=6.0.3`, `starlette>=1.10.0`, `uvicorn>=0.57.0` | Directly declared so a **gateway-only wheel** (`podling-*.whl`) can import `podling.api.app`, `podling.caption_jobs`, `podling.domains.catalog.catalog`, `podling.runtime.{cli,offline,smoke,supervisor}`, `fizgig_mcp.{webui,caption_jobs}`, and `fizgig_local.catalog` without `mcp` installed. |
 | **Optional Extra (`--extra mcp`)** | `mcp==2.3.0`, `pillow>=11`, `pyyaml>=6.0.3` | Required for the StreamableHTTP MCP server (`podling.mcp.*` / `fizgig_mcp.{server,adapter}`), MCP smoke probes, and the full test suite. |
-| **MCP Transport** | StreamableHTTP (`stateless_http=True`, `json_response=True`) | `podling.mcp.server` (`fizgig_mcp.server` shim) serves `/mcp` (Bearer-authenticated) and `/health` (unauthenticated). It does **not** expose a `stdio` transport. |
+| **MCP Transport** | Stateful StreamableHTTP SSE (`stateless_http=False`, `json_response=False`) | `podling.mcp.server` (`fizgig_mcp.server` shim) serves `/mcp` (Bearer-authenticated, supporting `report_progress` SSE notifications, `ctx.elicit` two-way confirmation, and workflow prompts) and `/health` (unauthenticated). It does **not** expose a `stdio` transport. |
 | **Linter & Formatter** | Ruff | Configured in `pyproject.toml` (`[tool.ruff] target-version = "py312"`). |
 | **Type Checker** | Basedpyright | Configured in `pyproject.toml` (`typeCheckingMode = "standard"`, `include = ["src", "tests", "tools"]`). |
 | **Tests** | Python `unittest` | Nested discovery across `tests/{unit,integration,contracts}/` via `python -m unittest discover -s tests -v`. |
@@ -33,14 +33,14 @@ backend/
 ├── src/
 │   ├── podling/
 │   │   ├── api/                         # Starlette HTTP gateway: app, dependencies, __main__, middleware/session, routes/{catalog,captioning,proxy,spa}
-│   │   ├── mcp/                         # StreamableHTTP MCP server: server, auth, api_bridge, __main__, tools/{monitoring,training,datasets,catalog}
+│   │   ├── mcp/                         # Stateful StreamableHTTP SSE MCP server: server, auth, api_bridge, elicitation, prompts, __main__, tools/{monitoring,training,datasets,catalog,prep,captioning,workbench}
 │   │   ├── core/                        # Typed config (from_env), paths, redaction, domain errors
 │   │   ├── domains/
 │   │   │   ├── captioning/              # Strict models, SQLite repository, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/                 # Manifest-backed models.json v1 validator & atomic prefs.json applier
-│   │   │   ├── datasets/                # Shared dataset path confinement, inspection, and atomic UTF-8 caption I/O
+│   │   │   ├── datasets/                # Shared dataset path confinement/normalization, inspection, shot-balance audit, pagination, and atomic UTF-8 caption I/O
 │   │   │   ├── telemetry/               # Single-flight telemetry cache & physical GPU index selection
-│   │   │   └── training/                # Shared plan normalization, draft/schema validation, mutation outcome classification & TrainingDomainService
+│   │   │   └── training/                # Shared plan normalization, preset/default hydration, draft/schema validation, mutation outcomes & TrainingDomainService
 │   │   ├── integrations/
 │   │   │   ├── fizgig/                  # Stateless browser forwarding vs loopback FizgigServiceAuth, HTTP client, schemas
 │   │   │   ├── hardware/                # nvidia-smi & Linux CPU/hwmon probes
@@ -74,7 +74,7 @@ Explicit top-level smoke wrappers live in [`../scripts/smoke/mcp_smoke.py`](../s
   - Proxies `/api/*` statelessly per request via `podling.api.middleware.session` and `podling.integrations.fizgig.authentication` (clears shared `httpx.AsyncClient` cookies before and after each call so browser sessions never leak between users), preserves multiple `Set-Cookie` headers and binary bytes, and streams `/api/log` and `text/event-stream` responses without buffering.
   - Enriches `/api/stats` via `TelemetryCollector` (`podling.domains.telemetry.collector` + `podling.integrations.hardware.{nvidia_smi,linux_cpu}`) with single-flight locking, timeout fallback, and last-good retention. Updates `active_cuda_device` only after an accepted `/api/prefs` response (never on error or `ok: false`).
   - Serves `/ui-api/local/bundles` only after verifying the browser session against upstream `/api/state`.
-  - Owns `/api/dataset-captioner/*` via `CaptionJobs` (the sole writer to `jobs.sqlite3`), enforcing upstream session check, CSRF token check, `application/json`, and an 8,192-byte request body cap on `POST` actions.
+  - Owns `/api/dataset-captioner/*` and `/api/v1/captioning/*` (including `/api/v1/captioning/jobs/{job}/events` SSE stream) via `CaptionJobs` (the sole writer to `jobs.sqlite3`), enforcing upstream session check, CSRF token check, `application/json`, and an 8,192-byte request body cap on `POST` actions.
   - Ordered route table keeps `/api/v1/{system,datasets,training,captioning}/*`, `/ui-api/local/bundles`, and `/api/dataset-captioner/*` ahead of generic `/api/{rest:path}`, with the SPA fallback `/{rest:path}` last. Owned API contracts are defined in `podling/api/contracts/{schemas,openapi,ts_codegen,export}.py` and exported to `../contracts/openapi.yaml` and `../frontend/src/contracts/generated/openapi.ts` (`just contracts` / `just check-contracts`).
 - **MCP Companion (`podling.mcp.server` + `podling.mcp.tools`; `fizgig_mcp.{server,adapter}` shims)**:
   - Enforces constant-time `BearerAuth` (`Authorization: Bearer <token>`, sourced from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE`, default `/run/secrets/FIZGIG_PASSWORD`) on all requests except `/health`.
@@ -84,22 +84,30 @@ Explicit top-level smoke wrappers live in [`../scripts/smoke/mcp_smoke.py`](../s
 
 ---
 
-## 4. Actual MCP Tool Surface (28 Named Tools)
+## 4. Actual MCP Tool Surface (57 Named Tools + 3 Workflow Prompts)
 
-Verified against `create_server(...).list_tools()` and locked by SHA-256 digest in `tests/contracts/test_compatibility_surfaces.py`. There is no raw/arbitrary HTTP request tool.
+Verified against `create_server(...).list_tools()` and locked by SHA-256 digest in `tests/contracts/test_compatibility_surfaces.py` (preserving all 28 original tool names and read/write classifications). There is no raw/arbitrary HTTP request tool.
 
 - **Status, Telemetry, Paths & Logs (`tools/monitoring.py`, 4 read):**
   `get_status`, `get_gpu_stats`, `get_paths`, `get_logs`
 - **Run History & Outputs (`tools/monitoring.py`, 6 read):**
   `list_runs`, `get_run`, `get_run_loss`, `get_run_files`, `get_run_samples`, `list_outputs`
-- **Shared Queue (`tools/training.py`, 2 read, 2 write):**
-  `list_queue`, `get_queue_item`, `start_queue`, `hold_queue`
-- **Families, Preflight & Training Control (`tools/training.py`, 3 read, 5 write):**
-  `list_families`, `get_family`, `prepare_training`, `start_training`, `queue_training`, `pause_training`, `resume_training`, `stop_training`
-- **Datasets & Manual Caption Editing (`tools/datasets.py`, 3 read, 1 write):**
-  `list_datasets`, `get_dataset_info`, `get_caption`, `set_caption`
+- **Shared Queue & Live Control (`tools/training.py`, 2 read, 7 write):**
+  `list_queue`, `get_queue_item`, `start_queue`, `hold_queue`, `remove_queue_item`, `move_queue_item`, `trigger_run_action`, `set_sample_override`, `set_active_gpu`
+- **Families, Preset Hydration, Preflight & Training Control (`tools/training.py`, 5 read, 5 write):**
+  `list_families`, `get_family`, `list_training_presets`, `build_training_config`, `prepare_training`, `start_training` (optional `confirm_warnings` + two-way `ctx.elicit`), `queue_training` (optional `confirm_warnings` + two-way `ctx.elicit`), `pause_training`, `resume_training`, `stop_training`
+- **Dataset Image Prep (`tools/prep.py`, 4 read, 2 write):**
+  `get_prep_options`, `preview_dataset_prep`, `configure_face_detector`, `test_face_detection` (base64 stripped), `start_dataset_prep` (streaming progress when `wait=True`, keeps `originals/` by default), `get_prep_status`
+- **Batch Captioning & Cooperative `llama.rs` (`tools/captioning.py`, 4 read, 4 write):**
+  `list_caption_presets`, `start_caption_job` (subscribes to Gateway SSE `/events` when `wait=True`), `get_caption_job`, `get_latest_caption_job`, `cancel_caption_job`, `apply_caption_job`, `get_caption_daemon_status`, `yield_caption_daemon_vram`
+- **Datasets, Shot-Balance Audit & Captions (`tools/datasets.py`, 6 read, 3 write):**
+  `list_datasets`, `get_dataset_info`, `get_caption`, `set_caption`, `list_captions`, `audit_dataset_shot_balance`, `check_trigger_tokens`, `bulk_affix_captions` (`dry_run=True` default), `bulk_replace_captions` (`dry_run=True` default)
+- **Workbench Metadata & Block Studio (`tools/workbench.py`, 2 read, 1 write):**
+  `inspect_checkpoint_metadata`, `get_lora_block_layout`, `save_block_weighted_lora`
 - **Local Model Catalog (`tools/catalog.py`, 2 read):**
   `list_model_bundles`, `validate_model_bundle`
+- **Workflow Prompts (`prompts.py`, 3 prompts):**
+  `character_lora_end_to_end`, `caption_and_audit_dataset`, `inspect_and_tune_lora_blocks`
 
 *Note:* Applying catalog bundles to `prefs.json` is CLI-only (`python -m podling.runtime.cli apply` or `python -m fizgig_local apply`) and is intentionally **not** exposed as an MCP write tool.
 

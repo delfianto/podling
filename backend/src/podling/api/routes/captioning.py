@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import hmac
-from collections.abc import Awaitable, Callable
+import json
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 import httpx2 as httpx
 from pydantic import ValidationError
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from podling.domains.captioning.models import ApplyJob, CaptionJobError, StartJob
 
@@ -47,6 +48,23 @@ def build_caption_api_handler(
                     )
                 if action == "status":
                     return JSONResponse(deps.caption_jobs.status(job))
+                if action == "events":
+                    # Validate existence and return JSON 404 before opening the SSE stream.
+                    deps.caption_jobs.status(job)
+                    jobs = deps.caption_jobs
+
+                    async def _event_stream() -> AsyncGenerator[str]:
+                        async for snapshot in jobs.subscribe(job):
+                            yield f"event: status\ndata: {json.dumps(snapshot)}\n\n"
+
+                    return StreamingResponse(
+                        _event_stream(),
+                        media_type="text/event-stream",
+                        headers={
+                            "Cache-Control": "no-cache, no-transform",
+                            "X-Accel-Buffering": "no",
+                        },
+                    )
             if request.method == "POST":
                 if (
                     request.headers.get("content-type", "").split(";")[0]

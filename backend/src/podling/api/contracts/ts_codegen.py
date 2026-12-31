@@ -101,9 +101,11 @@ def render_typescript_contracts(openapi_spec: Mapping[str, Any]) -> str:
                 .get("schema")
             )
             success_code = "202" if "202" in op["responses"] else "200"
-            res_schema = op["responses"][success_code]["content"]["application/json"][
-                "schema"
-            ]
+            content_map = op["responses"][success_code]["content"]
+            media = content_map.get("application/json") or content_map.get(
+                "text/event-stream"
+            )
+            res_schema = media["schema"]
             chunks.append(f"  {op_id}: {{")
             chunks.append(f'    method: "{method.upper()}";')
             chunks.append(f'    path: "{path}";')

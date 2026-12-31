@@ -19,7 +19,9 @@ from podling.integrations.llama.client import (
     fetch_daemon_profiles,
     fetch_daemon_runtime,
     generate_completion,
+    stream_daemon_events,
     unload_daemon_profiles,
+    yield_daemon_vram,
 )
 from podling.integrations.llama.daemon import (
     _load_registry_timeouts,
@@ -397,3 +399,68 @@ class LlamaDaemonTests(unittest.IsolatedAsyncioTestCase):
                 encoding="utf-8",
             )
             self.assertEqual(_load_registry_timeouts(reg), (180.0, 10.0))
+
+    async def test_cooperative_unload_fallback_yield_and_sse_events(self) -> None:
+        seen_posts: list[dict[str, Any]] = []
+        legacy = False
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/events":
+                body = (
+                    b'event: runtime\ndata: {"state":"idle","workers":[]}\n\n'
+                    b'event: worker\ndata: {"profile":"a","worker":{"state":"ready"}}\n\n'
+                )
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "text/event-stream"},
+                    stream=httpx.ByteStream(body),
+                )
+            if request.url.path == "/api/runtime":
+                return httpx.Response(
+                    200,
+                    json={
+                        "state": "ready",
+                        "workers": [
+                            {"profile": "gpu0_worker", "device": "CUDA0"},
+                            {"profile": "cpu_worker", "device": "CPU"},
+                        ],
+                    },
+                )
+            if request.url.path == "/api/unload":
+                payload = json.loads(request.content)
+                seen_posts.append(payload)
+                if legacy and (
+                    "wait_ms" in payload or "device" in payload or "all" in payload
+                ):
+                    return httpx.Response(422, json={"error": "unknown field"})
+                return httpx.Response(
+                    200,
+                    json={
+                        "state": "idle",
+                        "unloaded": [payload.get("profile", "gpu0_worker")],
+                    },
+                )
+            return httpx.Response(404)
+
+        async with httpx.AsyncClient(
+            base_url="http://llama.invalid",
+            transport=httpx.MockTransport(handler),
+        ) as client:
+            events = [ev async for ev in stream_daemon_events(client)]
+            self.assertEqual(
+                events,
+                [
+                    ("runtime", {"state": "idle", "workers": []}),
+                    ("worker", {"profile": "a", "worker": {"state": "ready"}}),
+                ],
+            )
+            res = await yield_daemon_vram(client, device="CUDA0", wait_ms=5000)
+            self.assertEqual(res["unloaded"], ["gpu0_worker"])
+            self.assertEqual(seen_posts[-1], {"device": "CUDA0", "wait_ms": 5000})
+
+            legacy = True
+            seen_posts.clear()
+            fallback = await yield_daemon_vram(client, device="gpu0", wait_ms=5000)
+            self.assertTrue(fallback["fallback"])
+            self.assertEqual(fallback["unloaded"], ["gpu0_worker"])
+            self.assertIn({"profile": "gpu0_worker"}, seen_posts)
