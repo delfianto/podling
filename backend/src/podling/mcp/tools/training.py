@@ -297,7 +297,9 @@ def register_training_tools(
                 preset_res.get("values"), dict
             ):
                 for key, val in preset_res["values"].items():
-                    if not str(key).startswith("__"):
+                    if not str(key).startswith("__") and (
+                        not allowed or key in allowed
+                    ):
                         merged[key] = val
                 preset_applied = chosen_preset
 
