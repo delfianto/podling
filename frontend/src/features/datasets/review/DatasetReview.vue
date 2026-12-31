@@ -137,7 +137,7 @@ function save() {
           >
             <span class="tile-image"
               ><img
-                :src="thumbUrl(item.path, 384)"
+                :src="thumbUrl(item.path, 256)"
                 alt=""
                 decoding="async"
                 loading="lazy"

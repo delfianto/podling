@@ -24,8 +24,8 @@ export function gridRange(
   const totalRows = Math.ceil(count / columns);
   const total = totalRows * stride;
   const scroll = Math.max(0, Math.min(offset, total - extent));
-  const first = Math.max(0, Math.floor(scroll / stride) - 2);
-  const last = Math.min(totalRows, Math.ceil((scroll + extent) / stride) + 2);
+  const first = Math.max(0, Math.floor(scroll / stride) - 1);
+  const last = Math.min(totalRows, Math.ceil((scroll + extent) / stride) + 1);
   return {
     start: first * columns,
     end: Math.min(count, last * columns),

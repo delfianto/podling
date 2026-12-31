@@ -52,13 +52,21 @@ export const useSchemaStore = defineStore("schema", () => {
     }
   }
 
+  let datasetsInFlight: Promise<void> | null = null;
+
   async function fetchDatasets(): Promise<void> {
-    try {
-      const res = await apiGet<unknown>("/api/datasets");
-      datasets.value = parseDatasetsResponse(res);
-    } catch {
-      // Keep previous list on transient error
-    }
+    if (datasetsInFlight) return datasetsInFlight;
+    datasetsInFlight = (async () => {
+      try {
+        const res = await apiGet<unknown>("/api/datasets");
+        datasets.value = parseDatasetsResponse(res);
+      } catch {
+        // Keep previous list on transient error
+      } finally {
+        datasetsInFlight = null;
+      }
+    })();
+    return datasetsInFlight;
   }
 
   function getFamily(key: string): FamilyDescription | undefined {

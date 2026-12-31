@@ -87,6 +87,11 @@ def build_proxy_api_handler(
                     status_code=502,
                 )
 
+        if target_path == "/api/thumb" and upstream_res.status_code == 200:
+            # Fizgig sends `no-store, private, max-age=3600`, where `no-store`
+            # defeats browser caching on scroll/tab switches.
+            res_headers["cache-control"] = "private, max-age=3600"
+
         if target_path == "/api/prefs" and upstream_res.status_code == 200:
             saved_cuda = extract_accepted_cuda_device(content_bytes, body, method)
             if saved_cuda is not None:
