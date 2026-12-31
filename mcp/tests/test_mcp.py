@@ -30,6 +30,8 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.calls = []
         self.held = False
         self.warnings = []
+        self.plan_response = None
+        self.release_on_plan = False
         self.http = httpx.AsyncClient(
             base_url="http://127.0.0.1:8081",
             transport=httpx.MockTransport(self.handler),
@@ -73,6 +75,10 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
                 },
             )
         if path == "/api/plan":
+            if self.release_on_plan:
+                self.held = False
+            if self.plan_response is not None:
+                return httpx.Response(200, json=self.plan_response)
             return httpx.Response(200, json={"problems": [], "warnings": self.warnings})
         if path == "/api/prefs":
             return httpx.Response(
@@ -89,6 +95,96 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         if path == "/api/queue/add":
             return httpx.Response(200, json={"ok": True, "id": "queued-1"})
         return httpx.Response(404)
+
+    async def test_both_dispatch_paths_require_a_recognizable_successful_plan(self):
+        self.held = True
+        args = {
+            "family": "krea2",
+            "values": {"LORA_NAME": "x"},
+            "image_folder": str(self.dataset),
+        }
+        async with Client(create_server(self.api)) as client:
+            for payload in (
+                {},
+                {"ok": False, "problems": [], "warnings": []},
+                {"problems": [], "warnings": False},
+                {"problems": ["missing model"], "warnings": []},
+                {"problems": [], "warnings": ["confirm"]},
+            ):
+                for tool in ("start_training", "queue_training"):
+                    with self.subTest(plan=payload, tool=tool):
+                        self.calls.clear()
+                        self.plan_response = payload
+                        result = await client.call_tool(tool, args)
+                        self.assertTrue(
+                            result.is_error
+                            or result.structured_content.get("submitted") is False
+                        )
+                        self.assertNotIn(("POST", "/api/start"), self.calls)
+                        self.assertNotIn(("POST", "/api/queue/add"), self.calls)
+
+    async def test_queue_released_during_validation_requires_fresh_consent(self):
+        self.held = True
+        self.release_on_plan = True
+        args = {
+            "family": "krea2",
+            "values": {"LORA_NAME": "x"},
+            "image_folder": str(self.dataset),
+        }
+        async with Client(create_server(self.api)) as client:
+            denied = await client.call_tool("queue_training", args)
+            self.assertTrue(denied.is_error)
+            self.assertNotIn(("POST", "/api/queue/add"), self.calls)
+            allowed = await client.call_tool(
+                "queue_training", dict(args, allow_dispatch=True)
+            )
+            self.assertFalse(allowed.is_error)
+            self.assertEqual(self.calls.count(("POST", "/api/queue/add")), 1)
+
+    async def test_caption_limit_counts_utf8_bytes_and_failed_replace_preserves_original(
+        self,
+    ):
+        (self.dataset / "a.png").touch()
+        target = self.dataset / "a.txt"
+        args = {"dataset": "subject", "image": "a.png"}
+        limit = "é" * 32768
+        async with Client(create_server(self.api)) as client:
+            ok = await client.call_tool("set_caption", dict(args, caption=limit))
+            self.assertFalse(ok.is_error)
+            too_long = await client.call_tool(
+                "set_caption", dict(args, caption=limit + "!")
+            )
+            self.assertTrue(too_long.is_error)
+            with patch(
+                "fizgig_mcp.adapter.os.replace", side_effect=OSError("disk full")
+            ):
+                failed = await client.call_tool(
+                    "set_caption", dict(args, caption="new")
+                )
+            self.assertTrue(failed.is_error)
+            self.assertEqual(target.read_text(), limit)
+            self.assertFalse(list(self.dataset.glob(".caption-*")))
+
+    async def test_invalid_inputs_never_reach_the_planner(self):
+        args = {"family": "krea2", "image_folder": str(self.dataset)}
+        async with Client(create_server(self.api)) as client:
+            for change in (
+                {"LORA_NAME": ""},
+                {"LORA_NAME": "bad name"},
+                {"LORA_NAME": "a" * 129},
+                {"LORA_OUTPUT_DIR": str(self.root)},
+                {"unknown": True},
+                {"LORA_NAME": "test-password"},
+            ):
+                with self.subTest(change=change):
+                    result = await client.call_tool(
+                        "start_training",
+                        dict(args, values={"LORA_NAME": "x", **change}),
+                    )
+                    self.assertTrue(result.is_error)
+                    self.assertNotIn("test-password", str(result))
+        self.assertNotIn(("POST", "/api/plan"), self.calls)
+        self.assertNotIn(("POST", "/api/start"), self.calls)
 
     async def test_discovery_reads_and_redaction(self):
         async with Client(create_server(self.api)) as client:

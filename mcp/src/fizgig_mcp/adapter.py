@@ -161,6 +161,14 @@ class FizgigAPI:
         result = await self.request(
             "plan", {"family": family, "values": values, "image_folder": str(folder)}
         )
+        if not isinstance(result, dict) or any(
+            not isinstance(result.get(field), list)
+            or not all(isinstance(issue, str) for issue in result[field])
+            for field in ("problems", "warnings")
+        ):
+            raise ToolError("Invalid training plan response")
+        if result.get("ok", True) is not True and not result["problems"]:
+            raise ToolError("Training plan validation failed")
         return {
             **result,
             "family": family,
@@ -444,13 +452,18 @@ def create_server(api: FizgigAPI) -> MCPServer:
         """Add a checked run to the shared queue. If unheld, it MAY START immediately; allow_dispatch must explicitly authorize that. An empty queue cannot be held upstream. Never retries uncertain submissions."""
         async with api.mutation_lock:
             queue = await list_queue()
-            if not queue.get("held") and not allow_dispatch:
+            if queue.get("held") is not True and not allow_dispatch:
                 raise ToolError(
                     "Queue dispatch is enabled; adding could start training. Explicit allow_dispatch is required."
                 )
             plan = await api.plan(family, values, image_folder)
             if plan.get("problems") or plan.get("warnings"):
                 return plan
+            # The shared queue can be released by another client during preflight.
+            if not allow_dispatch and (await list_queue()).get("held") is not True:
+                raise ToolError(
+                    "Queue was released during validation. Explicit allow_dispatch is required."
+                )
             return await api.request(
                 "queue/add",
                 {"family": family, "values": values, "image_folder": image_folder},
@@ -459,7 +472,8 @@ def create_server(api: FizgigAPI) -> MCPServer:
     @server.tool(annotations=write)
     async def start_queue() -> Json:
         """Release the shared queue: ALL pending jobs may train. Requires explicit execution authorization."""
-        return await api.request("queue/start", {})
+        async with api.mutation_lock:
+            return await api.request("queue/start", {})
 
     @server.tool(annotations=write)
     async def hold_queue() -> Json:

@@ -218,6 +218,10 @@ def create_webui_app(
                 {"error": "Authentication required"}, status_code=auth_check.status_code
             )
 
+        if not auth_check.is_success:
+            return JSONResponse(
+                {"error": "Fizgig authentication unavailable"}, status_code=502
+            )
         if not catalog_path.is_file():
             return JSONResponse(
                 {
@@ -329,13 +333,6 @@ def create_webui_app(
         method = request.method
         body = await request.body() if method not in {"GET", "HEAD"} else b""
 
-        if target_path == "/api/prefs" and method == "POST" and body:
-            with contextlib.suppress(ValueError, TypeError, KeyError):
-                payload = json.loads(body)
-                next_cuda = int(payload["changes"]["cuda_device"])
-                if next_cuda >= 0:
-                    collector.active_cuda_device = next_cuda
-
         is_sse_request = (
             target_path == "/api/log"
             or "text/event-stream" in request.headers.get("accept", "")
@@ -411,6 +408,14 @@ def create_webui_app(
         if target_path == "/api/prefs" and upstream_res.status_code == 200:
             with contextlib.suppress(ValueError, TypeError, KeyError):
                 prefs_data = json.loads(content_bytes)
+                if (
+                    not isinstance(prefs_data, dict)
+                    or prefs_data.get("error")
+                    or prefs_data.get("ok") is False
+                ):
+                    prefs_data = {}
+                elif method == "POST" and body and "cuda_device" not in prefs_data:
+                    prefs_data = json.loads(body)["changes"]
                 saved_cuda = int(prefs_data["cuda_device"])
                 if saved_cuda >= 0:
                     collector.active_cuda_device = saved_cuda

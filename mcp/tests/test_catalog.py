@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import struct
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from fizgig_local.__main__ import main
 from fizgig_local.catalog import Catalog, CatalogError, inside
 from fizgig_local.offline import audit, local_host
 
@@ -68,6 +71,49 @@ class CatalogTests(unittest.TestCase):
     def catalog(self):
         save(self.config_path, self.config)
         return Catalog(self.config_path)
+
+    def test_cli_validates_before_replacing_preferences_or_initializing_state(self):
+        self.catalog()
+        prefs = self.root / "prefs.json"
+        state = self.root / "web_state.json"
+        save(prefs, {"unrelated": 7})
+
+        def run(*args):
+            with (
+                patch(
+                    "sys.argv", ["catalog", "--catalog", str(self.config_path), *args]
+                ),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                return main()
+
+        self.assertEqual(run("list"), 0)
+        self.assertEqual(run("validate"), 0)
+        self.assertEqual(
+            run(
+                "apply",
+                "sdxl-base",
+                "unknown",
+                "--prefs",
+                str(prefs),
+                "--initialize-state",
+            ),
+            1,
+        )
+        self.assertEqual(json.loads(prefs.read_text()), {"unrelated": 7})
+        self.assertFalse(state.exists())
+        self.assertEqual(run("apply", "--prefs", str(prefs), "--initialize-state"), 0)
+        self.assertEqual(json.loads(state.read_text()), {"family": "sdxl"})
+        self.assertEqual(json.loads(prefs.read_text())["unrelated"], 7)
+
+    def test_truncated_weight_headers_fail_even_when_remaining_json_parses(self):
+        path = self.models / "checkpoints/unique-name.safetensors"
+        data = path.read_bytes()[8:]
+        for raw in (b"short", bytes(8), struct.pack("<Q", len(data) + 8) + data):
+            with self.subTest(length=len(raw)), self.assertRaises(CatalogError):
+                path.write_bytes(raw)
+                self.catalog().resolve_bundle("sdxl-base")
 
     def test_manifest_ids_keep_custom_filenames(self):
         paths = self.catalog().resolve_bundle("sdxl-base")

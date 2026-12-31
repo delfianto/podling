@@ -113,3 +113,8 @@ uv run python -m fizgig_mcp.smoke_test
 
 - **Strictly Local Commits**: All commits must be made locally on the active branch (`main`). Never push to `origin/main` unless explicitly commanded by the user.
 - **Documentation Parity**: Whenever modifying MCP tool definitions, adapter endpoints, or catalog schemas, update `README.md` and this `AGENTS.md` in the same commit.
+
+
+## Training dispatch checks
+
+Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings`. Missing or malformed results, a failed validation, and outstanding issues prevent submission. For a held queue, the adapter checks the hold again after planning unless the caller supplied `allow_dispatch=true`. Other clients can still change the shared queue between the final check and the upstream add operation.

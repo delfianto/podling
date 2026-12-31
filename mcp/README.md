@@ -60,3 +60,8 @@ All mutations enforce strict validation (no path traversal, confirmation before 
 
 ### 2. `fizgig_local` (Offline Model Manifest Hydrator)
 Enforces completely offline operation (`FIZGIG_OFFLINE=1`) and hydrates declarative model bundles from `/etc/fizgig/models.json` into `/workspace/models` without downloading external weights at runtime.
+
+
+## Training dispatch checks
+
+Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings`. Missing or malformed results, a failed validation, and outstanding issues prevent submission. For a held queue, the adapter checks the hold again after planning unless the caller supplied `allow_dispatch=true`. Other clients can still change the shared queue between the final check and the upstream add operation.

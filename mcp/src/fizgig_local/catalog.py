@@ -38,7 +38,10 @@ def header(path: Path) -> dict:
         length = struct.unpack("<Q", size_bytes)[0]
         if not 0 < length <= 64 * 1024 * 1024:
             raise CatalogError(f"Invalid safetensors header length: {path}")
-        data = json.loads(stream.read(length))
+        raw = stream.read(length)
+        if len(raw) != length:
+            raise CatalogError(f"Truncated safetensors header: {path}")
+        data = json.loads(raw)
     if not isinstance(data, dict):
         raise CatalogError(f"Invalid safetensors header: {path}")
     return {key: value for key, value in data.items() if key != "__metadata__"}

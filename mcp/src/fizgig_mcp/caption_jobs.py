@@ -113,7 +113,8 @@ class CaptionJobs:
 
     async def close(self):
         if self.task and not self.task.done():
-            self.task.cancel()
+            # Cancellation before the first coroutine step would skip run's cleanup.
+            asyncio.get_running_loop().call_soon(self.task.cancel)
             with contextlib.suppress(asyncio.CancelledError):
                 await self.task
 
@@ -398,7 +399,11 @@ class CaptionJobs:
             },
         )
         response.raise_for_status()
-        choice = response.json()["choices"][0]
+        data = response.json()
+        choices = data.get("choices") if isinstance(data, dict) else None
+        choice = choices[0] if isinstance(choices, list) and choices else None
+        if not isinstance(choice, dict) or not isinstance(choice.get("message"), dict):
+            raise TypeError("Model returned an invalid completion")
         text = choice["message"].get("content")
         if (
             choice.get("finish_reason") != "stop"
