@@ -24,8 +24,13 @@ async function submitLogin(): Promise<void> {
     password.value = "";
     emit("authenticated");
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+    if (err instanceof ApiError && err.status === 401) {
       errorMessage.value = "Invalid password. Check your Fizgig access credential.";
+    } else if (err instanceof ApiError && err.status === 403) {
+      errorMessage.value =
+        err.message && err.message !== "HTTP 403"
+          ? `${err.message} Reload the page and try again.`
+          : "Session expired or invalid token. Reload the page and try again.";
     } else {
       errorMessage.value = err instanceof Error ? err.message : "Authentication failed";
     }
