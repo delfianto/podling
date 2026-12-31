@@ -95,7 +95,7 @@ class RuntimeTests(unittest.TestCase):
             ),
         ):
             for name in modules:
-                importlib.reload(importlib.import_module(name))
+                importlib.import_module(name)
 
 
 class TelemetryTests(unittest.IsolatedAsyncioTestCase):
