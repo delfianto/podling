@@ -1,120 +1,153 @@
-# MCP & Python Runtime Workspace Guide
+# Python Runtime, Gateway & MCP Workspace Guide
 
-This directory houses the Python backend runtime for Fizgig, including the Model Context Protocol (MCP) server, internal container adapters, offline model catalog management, and upstream verification tooling.
+This workspace houses Podling's Python 3.12+ backend: the Starlette HTTP WebUI gateway, the StreamableHTTP Model Context Protocol (MCP) companion, the process supervisor, the SQLite-backed dataset caption job engine, the offline model catalog resolver (`fizgig_local`), and read-only smoke probes.
+
+Read [../AGENTS.md](../AGENTS.md) for cross-workspace rules and [../plan.md](../plan.md) for the migration tracker.
 
 ---
 
-## 1. Technology Stack & Environment
+## 1. Technology Stack & Dependencies
 
 | Layer | Technology | Details |
 | :--- | :--- | :--- |
-| **Python Runtime** | Python 3.12+ | Target version `py312`, strictly pinned in `pyproject.toml` |
-| **Package Management** | uv | `uv.lock` dependency lockfile, `uv sync --extra mcp` |
-| **MCP Framework** | FastMCP | `mcp==2.3.0` supporting both `StreamableHTTP` and `stdio` transports |
-| **Linter & Formatter** | Ruff | Configured in `pyproject.toml` (`[tool.ruff] target-version = "py312"`) |
-| **Type Checker** | Basedpyright | Configured in `pyproject.toml` (`[tool.basedpyright] typeCheckingMode = "standard"`) |
-| **Testing Framework** | Python unittest / pytest | Standard discovery via `python -m unittest discover -s tests -v` |
-| **Security & Sandbox** | Loopback / Socket Filtering | Enforced by `fizgig_local.offline` under `FIZGIG_OFFLINE=1` |
+| **Python Runtime** | Python 3.12+ | Target version `py312` in `pyproject.toml`. |
+| **Package Manager** | `uv` | Locked via `uv.lock`; use `uv sync --locked --extra mcp`. |
+| **Dependencies (`--extra mcp`)** | `mcp==2.3.0`, `pillow>=11`, `pyyaml>=6.0.3` | `[project] dependencies` is currently empty. `--extra mcp` supplies both the MCP SDK and transitive runtime packages (`starlette`, `uvicorn`, `httpx2`, `pydantic`), so `--extra mcp` is required for the gateway, MCP server, and tests. |
+| **MCP Transport** | StreamableHTTP (`stateless_http=True`, `json_response=True`) | `fizgig_mcp.server` serves `/mcp` (Bearer-authenticated) and `/health` (unauthenticated). It does **not** expose a `stdio` transport. |
+| **Linter & Formatter** | Ruff | Configured in `pyproject.toml` (`[tool.ruff] target-version = "py312"`). |
+| **Type Checker** | Basedpyright | Configured in `pyproject.toml` (`typeCheckingMode = "standard"`, `include = ["src", "tests"]`). |
+| **Tests** | Python `unittest` | Standard discovery via `python -m unittest discover -s tests -v`. |
+| **Network Policy** | `fizgig_local.offline` | Python `sys.addaudithook` loopback policy when `FIZGIG_OFFLINE=1` (default). Runtime policy only, not an OS/container sandbox. |
 
 ---
 
 ## 2. Directory Structure
 
-```
+```text
 mcp/
-├── pyproject.toml              # Build backend (setuptools), Ruff, and Basedpyright configuration
-├── uv.lock                     # Locked dependencies (Python >=3.12, mcp==2.3.0)
-├── README.md                   # Human-readable project overview
-├── AGENTS.md                   # Machine-readable architectural guide and development contract
+├── pyproject.toml                  # Build config (setuptools), Ruff, Basedpyright, dev group
+├── uv.lock                         # Locked dependency tree
+├── README.md                       # Human-readable backend overview
+├── AGENTS.md                       # Backend architecture, tool surface & safety contracts
 ├── src/
-│   ├── fizgig_mcp/             # Model Context Protocol (MCP) server & adapters
-│   │   ├── server.py           # FastMCP server definition, tool exposure, Bearer token auth
-│   │   ├── webui.py            # ASGI WebUI SPA gateway, CSRF injection & async GPU/CPU telemetry
-│   │   ├── adapter.py          # HTTP client adapter connecting to internal Fizgig endpoints
-│   │   ├── supervise.py        # Background process supervisor (upstream worker, WebUI, MCP)
-│   │   └── smoke_test.py       # Integration smoke test against a live Fizgig container
-│   └── fizgig_local/           # Offline manifest catalog and security runtime
-│       ├── catalog.py          # Declarative models.json parser & manifest hydrator
-│       ├── offline.py          # Network sandbox enforcer & loopback gatekeeper
-│       └── __main__.py         # CLI entry point (`python -m fizgig_local`)
+│   ├── fizgig_mcp/
+│   │   ├── webui.py                # Starlette HTTP gateway: SPA, CSRF meta, stateless /api/* proxy, /api/stats enrichment, /ui-api/local/bundles, /api/dataset-captioner/*
+│   │   ├── server.py               # StreamableHTTP MCP entrypoint (/mcp + /health), BearerAuth, DNS rebinding checks
+│   │   ├── adapter.py              # FizgigAPI loopback client & registration of all 28 named MCP tools
+│   │   ├── caption_jobs.py         # SQLite-backed batch captioning engine (witness/distill/validate/format, llama daemon or remote URL, no-clobber apply)
+│   │   ├── supervise.py            # Process supervisor launching ONLY fizgig_mcp.webui and fizgig_mcp.server
+│   │   └── smoke_test.py           # Read-only MCP protocol smoke test against an authorized target
+│   └── fizgig_local/
+│       ├── catalog.py              # Manifest-backed models.json v1 validator & atomic prefs.json applier
+│       ├── offline.py              # FIZGIG_OFFLINE=1 audit hook & HF offline environment flags
+│       └── __main__.py             # CLI entrypoint (`python -m fizgig_local list|validate|apply`)
 ├── tests/
-│   ├── test_catalog.py         # Unit tests for manifest parsing, path sandboxing & duplicate rejection
-│   ├── test_mcp.py             # Integration tests for MCP tools, bearer auth, and queue safety
-│   ├── test_webui.py           # Gateway tests for SPA CSRF injection, session auth & telemetry
-│   └── test_upstream.py        # Tests for upstream release fingerprint and Docker digest validation
+│   ├── test_caption_jobs.py        # Remote URL config and validated job sidecar preservation tests
+│   ├── test_caption_lifecycle.py   # Stage ordering, cancellation, restart recovery, partial failure & apply rechecks
+│   ├── test_catalog.py             # Manifest validation, safetensors header checks, CLI apply & offline policy tests
+│   ├── test_gateway_contracts.py   # Proxy headers/cookies, SSE cursors, caption CSRF/limits, telemetry device & no-replay tests
+│   ├── test_mcp.py                 # BearerAuth, 28-tool adapter behavior, planning, queue hold & atomic set_caption tests
+│   ├── test_runtime.py             # Supervisor process-group reaping, offline flags & concurrent telemetry coalescing
+│   └── test_webui.py               # SPA CSRF injection, auth rejection, local bundles & telemetry enrichment tests
 └── tools/
-    ├── smoke.py                # Container runtime health and smoke checks
-    └── upstream/check.py       # Upstream release and digest synchronization tool
+    ├── __init__.py
+    └── smoke.py                    # Read-only WebUI HTTP/auth smoke test (`--url`, `--password-file`)
 ```
 
 ---
 
-## 3. Architecture & Security Invariants
+## 3. Process Boundaries: Gateway vs. MCP Companion
 
-### 3.1. Model Context Protocol Server (`fizgig_mcp`)
-Exposes a safe, structured tool interface for AI agents and automation clients to manage Fizgig training runs:
-- **Discovery Tools**:
-  - `get_status`: Reads current training state, elapsed time, step progress, speed, and VRAM utilization.
-  - `list_jobs`: Lists active, queued, and historical training jobs with status filters.
-  - `get_job`: Retrieves full training metadata, hyperparameters, and directory paths for a specific job.
-  - `get_logs`: Streams or fetches live execution stdout/stderr logs.
-  - `get_loss`: Retrieves epoch/step loss series, EMA trends, and gradient norms.
-- **Training Orchestration Tools**:
-  - `prepare_training`: Validates hyperparameters and generates a declarative training plan without executing.
-  - `queue_training`: Adds a validated plan to the background execution queue. Requires explicit confirmation if queue dispatch is enabled to prevent unexpected launches.
-  - `start_training`: Dispatches a training run directly to the GPU worker.
-  - `stop_training`: Sends an interrupt/cancellation signal to an active worker.
-- **Dataset & Caption Operations**:
-  - `get_caption`: Reads raw text caption for an image.
-  - `set_caption`: Performs atomic, path-sandboxed text updates.
-- **Catalog Management**:
-  - `list_catalog`: Inspects declared model bundles in `/etc/fizgig/models.json`.
-  - `apply_catalog`: Hydrates and switches active model weights in `/workspace/models`.
-
-### 3.2. Strict Sandboxing & Safety Contracts
-- **Path Confinement**: All dataset and file paths must strictly resolve beneath their designated root (e.g. `/datasets`). Any path traversal attempts (`..`, absolute root escapes, or malicious symlinks) are caught and rejected with an explicit error.
-- **Atomic File Writes**: `set_caption` writes to a sibling temporary file (`.tmp.caption`) and uses `os.replace` to guarantee atomic file replacement, preventing race conditions or corruptions during live training reads.
-- **Uncertain Mutation State Handling**: When a state-mutating request (`start_training`, `stop_training`, `queue_training`) encounters a timeout or network failure, the operation outcome is marked **uncertain**. Agents must read status (`get_status` / `get_job`) before attempting any retries.
-- **Bearer Authentication**: When exposed over `StreamableHTTP`, all MCP endpoints require a valid Bearer token (`Authorization: Bearer <FIZGIG_MCP_TOKEN>`).
-
-### 3.3. Offline Catalog Hydration (`fizgig_local`)
-- Designed to run inside container environments where `FIZGIG_OFFLINE=1` is enforced.
-- Parses `/etc/fizgig/models.json` and ensures required diffusion, encoder, VAE, and LoRA weights are present in external mounted storage before symlinking or hydrating into `/workspace/models`.
-- Validates recorded file sizes and SHA256 checksums to reject corrupt or tampered model weights.
+- **Supervisor (`fizgig_mcp.supervise`)** starts and reaps **two** child process groups:
+  1. `python -m fizgig_mcp.webui` — HTTP gateway (default `0.0.0.0:8081`).
+  2. `python -m fizgig_mcp.server` — StreamableHTTP MCP server (default `0.0.0.0:8083`).
+  It does **not** supervise Fizgig itself; Fizgig is an external service reached via `FIZGIG_UPSTREAM_URL` (default `http://127.0.0.1:18081`). If either child exits, the supervisor sends `SIGTERM` (escalating to `SIGKILL` after 25s) to both process groups and returns non-zero.
+- **HTTP Gateway (`fizgig_mcp.webui`)**:
+  - Serves compiled Vue assets from `FIZGIG_WEBUI_DIST` (`/opt/fizgig-webui` in Docker), injects `<meta name="fizgig-token" content="...">` on HTML responses, and sets immutable caching on `assets/`.
+  - Proxies `/api/*` statelessly per request (clears shared `httpx.AsyncClient` cookies before and after each call so browser sessions never leak between users), preserves multiple `Set-Cookie` headers and binary bytes, and streams `/api/log` and `text/event-stream` responses without buffering.
+  - Enriches `/api/stats` via `TelemetryCollector` (`nvidia-smi`, `/proc/stat`, `/sys/class/hwmon`) with single-flight locking, timeout fallback, and last-good retention. Updates `active_cuda_device` only after an accepted `/api/prefs` response (never on error or `ok: false`).
+  - Serves `/ui-api/local/bundles` only after verifying the browser session against upstream `/api/state`.
+  - Owns `/api/dataset-captioner/*` via `CaptionJobs` (the sole writer to `jobs.sqlite3`), enforcing upstream session check, CSRF token check, `application/json`, and an 8,192-byte request body cap on `POST` actions.
+- **MCP Companion (`fizgig_mcp.server` + `fizgig_mcp.adapter`)**:
+  - Enforces constant-time `BearerAuth` (`Authorization: Bearer <token>`, sourced from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE`, default `/run/secrets/FIZGIG_PASSWORD`) on all requests except `/health`.
+  - Enables DNS rebinding protection using `FIZGIG_MCP_ALLOWED_HOSTS` (default `localhost:*,127.0.0.1:*,fizgig:*`).
+  - Connects to the HTTP gateway via `FIZGIG_API_URL` (default `http://127.0.0.1:8081`); non-loopback hosts are rejected (`127.0.0.1`, `localhost`, `::1` only). Uses `trust_env=False`, an 8 MiB response cap, and secret redaction.
+  - Because the gateway and MCP server run in separate OS processes, Python locks (`auth_lock`, `mutation_lock`, `gpu_lock`) only serialize calls within their own process.
 
 ---
 
-## 4. Development & Quality Gates
+## 4. Actual MCP Tool Surface (28 Named Tools)
 
-Before committing any changes to the Python workspace, all gates must pass cleanly:
+Verified against `create_server(...).list_tools()` in `src/fizgig_mcp/adapter.py`. There is no raw/arbitrary HTTP request tool.
 
-```bash
+- **Status, Telemetry, Paths & Logs (4 read):**
+  `get_status`, `get_gpu_stats`, `get_paths`, `get_logs`
+- **Run History & Outputs (6 read):**
+  `list_runs`, `get_run`, `get_run_loss`, `get_run_files`, `get_run_samples`, `list_outputs`
+- **Shared Queue (2 read, 2 write):**
+  `list_queue`, `get_queue_item`, `start_queue`, `hold_queue`
+- **Families, Preflight & Training Control (3 read, 5 write):**
+  `list_families`, `get_family`, `prepare_training`, `start_training`, `queue_training`, `pause_training`, `resume_training`, `stop_training`
+- **Datasets & Manual Caption Editing (3 read, 1 write):**
+  `list_datasets`, `get_dataset_info`, `get_caption`, `set_caption`
+- **Local Model Catalog (2 read):**
+  `list_model_bundles`, `validate_model_bundle`
+
+*Note:* Applying catalog bundles to `prefs.json` is CLI-only (`python -m fizgig_local apply`) and is intentionally **not** exposed as an MCP write tool.
+
+---
+
+## 5. Safety & Storage Contracts
+
+### 5.1 Training Dispatch & Queue Safety
+- Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings`. Missing or malformed results, `ok != true` without problems, or any outstanding problem/warning prevent submission.
+- `queue_training` rejects adding to an unheld queue unless `allow_dispatch=true`, and rechecks the queue hold after planning when `allow_dispatch=false`. Other clients can still modify the shared queue between the final read and upstream `queue/add`.
+- On timeout, disconnect, or transport failure during `FizgigAPI.request()`, the call fails immediately with an uncertain-outcome message instructing the caller to read status before retrying; mutating requests are never automatically replayed.
+
+### 5.2 Dataset Captioning vs. Manual Caption Editing
+- **Batch caption jobs (`fizgig_mcp.caption_jobs`)** read `FIZGIG_DATASET_ROOT` (default `/datasets`), `FIZGIG_CAPTION_CONFIG`, `FIZGIG_CAPTION_STATE` (default `/workspace/user_data/caption-jobs/jobs.sqlite3`), `FIZGIG_CAPTION_RUNNER` (default `llama`), and optional `FIZGIG_CAPTION_URL`. Generation, preview (capped at 12 rows in status), and explicit apply are separate steps. Apply rechecks source identity stamps, unique case-folded stems, and sidecar absence, then writes sibling temporary files with exclusive creation (no-clobber — never overwrites existing sidecars).
+- **Manual MCP `set_caption`** reads `FIZGIG_DATASETS_ROOT` (default `/datasets`), enforces path confinement and the 65,536-byte UTF-8 limit, refuses symlink targets, and intentionally replaces one approved `.txt` sidecar atomically via a `.caption-*` sibling temporary file and `os.replace`.
+
+### 5.3 Offline Catalog Hydration (`fizgig_local`)
+- Reads `FIZGIG_MODEL_CATALOG` (default `/etc/fizgig/models.json`, `version: 1`) against `FIZGIG_MANIFEST_ROOT` (`/catalog`), `FIZGIG_MODELS_ROOT` (`/models`), and configured `external_roots`.
+- Enforces relative path confinement (`inside()`), checks exact file `size_bytes` when recorded in the manifest, and reads only the safetensors 8-byte little-endian header length (`<= 64 MiB`) and JSON tensor metadata without mapping tensor payloads.
+- Rejects Krea 2 text encoders with `I8` dtype, Anima assets with `I8`/`U8` dtypes, and SDXL checkpoints missing `conditioner.embedders.*` tensors. It does **not** verify SHA256 checksums or symlink weights into `/workspace/models`.
+- `Catalog.apply()` preflights all requested bundles (at most one per family), clears stale optional keys for newly selected families, preserves unrelated preferences, and writes `prefs.json` atomically (plus optional `--initialize-state` for `web_state.json`).
+
+### 5.4 Offline Runtime Policy (`fizgig_local.offline`)
+- When `FIZGIG_OFFLINE` defaults to `"1"`, `install()` sets `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATASETS_OFFLINE=1`, and `HF_HUB_DISABLE_TELEMETRY=1`, and adds a `sys.addaudithook` rejecting non-loopback `socket.getaddrinfo` and `socket.connect` calls. Setting `FIZGIG_OFFLINE=0` disables it. It is an in-process Python runtime policy, not an OS or container sandbox.
+
+---
+
+## 6. Development & Quality Gates
+
+```sh
 cd mcp
 
-# 1. Synchronize virtual environment
-uv sync --extra mcp
+# 1. Install locked environment (required extra supplies gateway + MCP runtime)
+uv sync --locked --extra mcp
 
-# 2. Code style & linting (Ruff)
-uv run ruff check
+# 2. Formatting, lint & static typecheck
+uv run --locked --extra mcp ruff format --check src tests tools
+uv run --locked --extra mcp ruff check src tests tools
+uv run --locked --extra mcp basedpyright
 
-# 3. Static type checking (Basedpyright)
-uv run basedpyright
+# 3. Full unit & integration test suite (hermetic, no GPU/live services)
+uv run --locked --extra mcp python -m unittest discover -s tests -v
+```
 
-# 4. Run full test suite (Unittest / Pytest)
-uv run python -m unittest discover -s tests -v
+### Read-only live smoke checks (authorized targets only)
 
-# 5. Container integration smoke test (when container is running)
-uv run python -m fizgig_mcp.smoke_test
+Verify deployment assumptions before running `tools/smoke.py`: it asserts `password_on is True` and `output_default == "/workspace/output_loras"` on `/api/prefs`. Never print secret contents.
+
+```sh
+uv run --locked --extra mcp python -m fizgig_mcp.smoke_test --url "$MCP_URL" --token-file "$MCP_TOKEN_FILE"
+uv run --locked --extra mcp python tools/smoke.py --url "$WEBUI_URL" --password-file "$WEBUI_PASSWORD_FILE"
 ```
 
 ---
 
-## 5. Git & Workflow Rules
+## 7. Git & Documentation Rules
 
-- **Strictly Local Commits**: All commits must be made locally on the active branch (`main`). Never push to `origin/main` unless explicitly commanded by the user.
-- **Documentation Parity**: Whenever modifying MCP tool definitions, adapter endpoints, or catalog schemas, update `README.md` and this `AGENTS.md` in the same commit.
-
-
-## Training dispatch checks
-
-Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings`. Missing or malformed results, a failed validation, and outstanding issues prevent submission. For a held queue, the adapter checks the hold again after planning unless the caller supplied `allow_dispatch=true`. Other clients can still change the shared queue between the final check and the upstream add operation.
+- Make strictly local Conventional Commits on `main`. Never push without explicit user instruction.
+- Update this guide, `README.md`, and the applicable root docs in the same commit whenever MCP tools, routes, CLI flags, environment variables, or catalog rules change.
