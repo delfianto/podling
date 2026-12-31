@@ -2,9 +2,7 @@
 
 import asyncio
 import contextlib
-import os
 import sqlite3
-import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -13,7 +11,6 @@ import httpx2 as httpx
 
 from podling.domains.captioning.images import (
     IMAGE_SUFFIXES,
-    count_unique_image_stems,
     encode_image_data_url,
     resolve_dataset_folder,
     select_eligible_images,
@@ -36,6 +33,7 @@ from podling.domains.captioning.pipeline import (
     execute_caption_pipeline,
     process_image_stage,
 )
+from podling.domains.captioning.publishing import publish_job_captions
 from podling.domains.captioning.repository import CaptionRepository
 from podling.integrations.llama.client import generate_completion
 from podling.integrations.llama.daemon import open_llama_session
@@ -223,40 +221,10 @@ class CaptionJobs:
         )
 
     def apply(self, job: str, variant: Variant):
-        status = self.status(job)
-        if status["status"] != "complete":
-            raise CaptionJobError("Wait for caption generation to complete", 409)
-        folder = self.folder(status["folder"])
-        stems = count_unique_image_stems(folder)
-        rows = self.repo.list_succeeded_images(job)
-        written, skipped = 0, 0
-        for row in rows:
-            path = folder / row["name"]
-            caption = row[variant]
-            try:
-                if (
-                    not caption
-                    or stems[path.stem.casefold()] != 1
-                    or path.is_symlink()
-                    or self.stamp(path) != row["stamp"]
-                ):
-                    skipped += 1
-                    continue
-                trigger = status["trigger"]
-                if (
-                    trigger
-                    and caption != trigger
-                    and not caption.startswith(f"{trigger},")
-                ):
-                    caption = f"{trigger}, {caption}"
-                with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", dir=folder
-                ) as output:
-                    output.write(caption + "\n")
-                    output.flush()
-                    # A hard link publishes a complete file and never replaces existing edits.
-                    os.link(output.name, path.with_suffix(".txt"))
-                written += 1
-            except (FileExistsError, FileNotFoundError):
-                skipped += 1
-        return {"written": written, "skipped": skipped}
+        return publish_job_captions(
+            repo=self.repo,
+            dataset_root=self.root,
+            job_id=job,
+            variant=variant,
+            stamp_fn=self.stamp,
+        )
