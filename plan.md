@@ -140,12 +140,22 @@ MCP client → bearer auth → MCP tools ─┘
 
 ## P2 Rename workspaces without changing package behavior
 
-- [ ] **P2.1** Capture the current CI job commands, import paths, test discovery, Docker build inputs, watch paths, ignored output and user-facing commands. Search tracked references with `git grep -nE 'webui/|mcp/|working-directory:|fizgig_mcp|fizgig_local'`. Classify directory references separately from URLs, module names and environment variables.
+- [x] **P2.1** Capture the current CI job commands, import paths, test discovery, Docker build inputs, watch paths, ignored output and user-facing commands. Search tracked references with `git grep -nE 'webui/|mcp/|working-directory:|fizgig_mcp|fizgig_local'`. Classify directory references separately from URLs, module names and environment variables.
 - [ ] **P2.2** Move `webui/` to `frontend/` with its guide, package metadata, lockfile and browser tests. Update Docker asset copy sources, CI working directories, wrapper tasks, documentation, plan links and path-based tooling. Keep the existing Vite aliases and runtime dist location stable.
 - [ ] **P2.3** Move `mcp/` to `backend/` with its guide, tests, smoke tools, pyproject and lockfile. Update Docker COPY sources, uv cache/CI paths, wrappers and docs. Retain `fizgig_mcp`, `fizgig_local` and `--extra mcp` through this phase. The public `/mcp` route must remain intact.
 - [ ] **P2.4** Recreate ignored dependencies and generated output from lockfiles in an isolated clean checkout. Verify no hidden dependency on a prior `.venv`, `node_modules`, local dist, host model catalog or credentials. Check build context exclusions for local state, secrets and caches.
 - [ ] **P2.5** Repeat the reference search. Document intentional remaining names such as container paths, historical docs or compatibility flags. Inspect `git diff --cached --summary` to check rename detection and confirm unrelated files have not moved.
 - [ ] **P2.exit** Run both language gates, build the image, inspect its entry point and assets, verify workflow paths and smoke the isolated package. Update the command section to the new real paths. No route, UI, tool schema or persistence changes are expected.
+
+### P2.1 Reference classification
+
+| Category | References | P2 action |
+| --- | --- | --- |
+| Workspace directories & build inputs | `webui/` and `mcp/` in `Dockerfile` (`AS webui-build`, `WORKDIR /build/webui`, `COPY webui/...`, `COPY mcp/...`), `.github/workflows/ci.yml` (`working-directory`), `justfile` (`frontend_dir`, `backend_dir`), `README.md`, `AGENTS.md`, `webui/{AGENTS,README}.md`, `mcp/{AGENTS,README}.md`, `docs/{README,architecture/*,development/*,deployment/*,features/*}`, active relative source links in `docs/archive/{README,01..07}*.md`, and active top link in `plan.md`. | Rename to `frontend/` in **P2.2** and `backend/` in **P2.3**. |
+| Python packages & entry points | `fizgig_mcp`, `fizgig_local`, `CMD ["python", "-m", "fizgig_mcp.supervise"]`, `python -m fizgig_mcp.{webui,server,smoke_test}`, `python -m fizgig_local`, test imports under `mcp/tests/`, and `--extra mcp`. | **Preserve unchanged in P2** (renamed/layered in P4). |
+| Public routes & container paths | HTTP routes `/mcp` and `/health`, container paths `/opt/podling` and `FIZGIG_WEBUI_DIST=/opt/podling-webui` (plus code fallback `/opt/fizgig-webui`). | **Preserve unchanged.** |
+| Tooling aliases & env vars | Vite aliases `@` -> `./src` and `@shared` -> `./shared`, all `FIZGIG_*` environment variables, and browser `fizgig.ui.*` keys. | **Preserve unchanged.** |
+| Historical records | P0/P1 inventory tables and handoff rows in `plan.md`, plus narrative prose inside `docs/archive/`. | **Preserve as historical baseline** (repair relative Markdown links only). |
 
 **Rollback** — revert each workspace move with its CI, Docker and docs path updates as a unit. Leave external mounts and stored data untouched.
 
@@ -418,6 +428,7 @@ A running deployment may still contain the previous build. Record the tested ima
 | P1.7 | Added `compose.yaml` (`name: podling-local`, loopback bindings, runtime secret, required mounts, optional `captioning` profile) and documented it in `docs/deployment/container.md` and `README.md` (after `ba5e122`). | `docker compose --env-file /dev/null -p podling-cfg-test -f compose.yaml config --quiet` passed both default and `--profile captioning` with synthetic temp secret/dirs (Docker Compose 5.8.1 requires `--env-file /dev/null` when `.env` is absent); link check and `git diff --cached --check` passed. | Proceed to P1.8. |
 | P1.8 | Relocated `examples/*` to `config/captioning/`, added `config/examples/models.json` and `config/README.md` with migration notes, updated `compose.yaml` and active links, and added `test_shipped_config_fixtures_parse_without_daemon_launch` in `mcp/tests/test_caption_jobs.py` (after `811b547`). | Python suite passed **48 tests** (up from 47; 153 total distinct tests), Ruff/Basedpyright clean, Compose `--env-file /dev/null` config valid (default + `captioning`), link checker reported `LINK_CHECK_OK`. | Proceed to P1.exit. |
 | P1.exit | Verified clean index export (`git checkout-index --all`) after `0e36e91` (`Bun 1.5.0`, `uv 0.14.0`, `just 1.60.0`, `Docker 29.10.2`, `Docker Compose 5.8.1`). | Clean export passed `just --list`, `just setup`, `just check`, `just test` (**96 TS [Bun + Vitest]**, **48 Python**), `just test-browser` (**9 Chromium**; **153 distinct tests** total), `docker compose --env-file /dev/null -p podling-p1-exit -f compose.yaml config --quiet` (default + `--profile captioning`), and `LINK_CHECK_OK (201 tracked files)`. Live `podling` and `fizgig` containers untouched; no real work started. | Begin P2.1. |
+| P2.1 | Audited all references matching `webui/|mcp/|working-directory:|fizgig_mcp|fizgig_local` and added the classification table to `plan.md` (after `1de7087`). | `git grep` inventory complete; link checker and `git diff --cached --check` passed. | Proceed to P2.2. |
 
 Copy this block for each implementation handoff.
 
