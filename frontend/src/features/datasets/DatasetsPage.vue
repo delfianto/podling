@@ -35,6 +35,10 @@ const {
 const selectedDataset = computed<DatasetSummary | undefined>(() =>
   schemaStore.datasets.find((d) => d.path === selectedFolder.value),
 );
+const isFullyCaptioned = computed(() => {
+  const ds = selectedDataset.value;
+  return !!ds && ds.count > 0 && (ds.captioned ?? 0) >= ds.count;
+});
 
 function selectFolder(path: string) {
   selectedFolder.value = path;
@@ -88,6 +92,12 @@ onMounted(async () => {
           v-if="selectedDataset"
           class="shrink-0"
           variant="outline"
+          :disabled="!isFullyCaptioned"
+          :title="
+            isFullyCaptioned
+              ? 'Send dataset to Run Composer'
+              : 'Finish captioning all images before using in a run'
+          "
           @click="sendToComposer(selectedFolder)"
           >Use in run <ArrowRight class="size-4"
         /></BaseButton>
