@@ -88,7 +88,7 @@ function spansRow(row: SchemaRow) {
             rows.length > 2 || rows.some(spansRow)
               ? 'basis-full'
               : rows.length === 2
-                ? 'basis-144'
+                ? 'basis-xl'
                 : 'basis-72'
           "
         >

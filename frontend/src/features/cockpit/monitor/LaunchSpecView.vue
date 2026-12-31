@@ -383,7 +383,7 @@ async function copyRawJson(): Promise<void> {
               {{ formatScalar(entry.value) }}
             </dd>
 
-            <dd v-else class="text-base-content break-words">
+            <dd v-else class="text-base-content wrap-break-word">
               {{ formatScalar(entry.value) }}
             </dd>
           </div>

@@ -18,7 +18,7 @@ const composerStore = useComposerStore();
 
     <!-- Compact Parameter Badges in 1 row -->
     <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-      <div class="min-w-0 break-words">
+      <div class="min-w-0 wrap-break-word">
         <span class="text-caption text-muted block">Rank / alpha</span>
         <span class="font-mono text-xs font-bold text-base-content">
           {{ composerStore.draftValues.NETWORK_DIM ?? 16 }} /
@@ -26,14 +26,14 @@ const composerStore = useComposerStore();
         </span>
       </div>
 
-      <div class="min-w-0 break-words">
+      <div class="min-w-0 wrap-break-word">
         <span class="text-caption text-muted block">Optimizer</span>
         <span class="font-mono text-xs font-bold text-base-content">
           {{ composerStore.draftValues.OPTIMIZER_TYPE || "Muon" }}
         </span>
       </div>
 
-      <div class="min-w-0 break-words">
+      <div class="min-w-0 wrap-break-word">
         <span class="text-caption text-muted block">Learning rate</span>
         <span class="font-mono text-xs font-bold text-base-content">
           {{
@@ -44,7 +44,7 @@ const composerStore = useComposerStore();
         </span>
       </div>
 
-      <div class="min-w-0 break-words">
+      <div class="min-w-0 wrap-break-word">
         <span class="text-caption text-muted block">Resolution</span>
         <span class="font-mono text-xs font-bold text-base-content">
           {{ composerStore.draftValues.DATASET_MEGAPIXELS || "1.0" }} MP
