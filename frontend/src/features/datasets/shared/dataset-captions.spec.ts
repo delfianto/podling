@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { effectScope, nextTick, ref, type EffectScope } from "vue";
 import { deferredResponse, intercept } from "@/shared/testing/http";
-import { useDatasetCaptions } from "./use-dataset-captions";
+import { CAPTION_SAVE_BATCH_SIZE, useDatasetCaptions } from "./use-dataset-captions";
 
 let scope: EffectScope;
 beforeEach(() => {
@@ -142,5 +142,17 @@ describe("dataset editing", () => {
     await save;
     expect(session.dirtyPaths.value.size).toBe(0);
     expect(session.editedCaptions.value).toEqual({});
+  });
+
+  it("preserves draft on missing-file 404 save failure and exports bounded batch size", async () => {
+    expect(CAPTION_SAVE_BATCH_SIZE).toBe(8);
+    const { session } = setup();
+    await flush();
+    const item = session.entries.value[0];
+    session.onCaptionChange({ path: item.path, value: "draft", original: item.caption });
+    intercept(() => Response.json({ error: "missing file" }, { status: 404 }));
+    expect(await session.saveCaption(item, true)).toBe(false);
+    expect(session.editedCaptions.value[item.path]).toBe("draft");
+    expect(session.dirtyPaths.value.has(item.path)).toBe(true);
   });
 });

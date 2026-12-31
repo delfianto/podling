@@ -23,4 +23,14 @@ describe("dataset API Zod normalization schemas", () => {
     });
     expect(entries.map((entry) => entry.caption)).toEqual(["", "a landscape", ""]);
   });
+
+  it("round-trips UTF-8 captions and falls back safely on corrupt envelopes", () => {
+    const utf8 = parseCaptionEntriesResponse({
+      items: [{ name: "海.png", path: "/datasets/s/海.png", caption: "海 café ✨" }],
+    });
+    expect(utf8).toEqual([{ name: "海.png", path: "/datasets/s/海.png", caption: "海 café ✨" }]);
+    expect(parseCaptionEntriesResponse(null)).toEqual([]);
+    expect(parseCaptionEntriesResponse({ items: "bad" })).toEqual([]);
+    expect(parseDatasetsResponse({ datasets: 123 })).toEqual([]);
+  });
 });

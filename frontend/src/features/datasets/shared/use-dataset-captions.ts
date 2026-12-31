@@ -5,6 +5,8 @@ import { apiGet, apiPost } from "@/shared/api/client";
 import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
 import { useSchemaStore } from "@/features/composer";
 
+export const CAPTION_SAVE_BATCH_SIZE = 8;
+
 export function useDatasetCaptions(selectedFolder: Ref<string>) {
   const schemaStore = useSchemaStore();
   const loadingCaptions = ref(false);
@@ -87,11 +89,10 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
     const itemsToSave = loaded.filter((item) => dirtyPaths.value.has(item.path));
 
     let saved = 0;
-    const batchSize = 8;
     try {
-      for (let i = 0; i < itemsToSave.length; i += batchSize) {
+      for (let i = 0; i < itemsToSave.length; i += CAPTION_SAVE_BATCH_SIZE) {
         if (selectedFolder.value !== folder || entries.value !== loaded) break;
-        const batch = itemsToSave.slice(i, i + batchSize);
+        const batch = itemsToSave.slice(i, i + CAPTION_SAVE_BATCH_SIZE);
         const results = await Promise.all(batch.map((item) => saveCaption(item, true, folder)));
         for (const ok of results) {
           if (ok) saved++;
