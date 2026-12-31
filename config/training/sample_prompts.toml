@@ -1,0 +1,65 @@
+# Shipped SFW default checkpoint evaluation prompts for Podling.
+# Override any subset (including [defaults] or [families.<key>]) via FIZGIG_SAMPLE_PROMPTS
+# or ~/.config/podling/sample_prompts.toml.
+# Allowed placeholders: {prefix}, {trigger}, {subject}
+version = 1
+
+[defaults]
+female = [
+  "{prefix}Close-up portrait, front view. A young {subject} looking directly at the camera with a calm neutral expression. Soft diffused daylight, plain light-grey background, natural skin texture.",
+  "{prefix}Head-and-shoulders portrait, three-quarter view. A young {subject} wearing a tailored navy blazer over a simple cream top with a gentle relaxed smile. Soft window light in a bright softly blurred interior.",
+  "{prefix}Full-body shot, front view. A young {subject} wearing a fitted white t-shirt and dark jeans, standing casually on a city sidewalk in overcast afternoon daylight. Natural posture and realistic street background.",
+  "{prefix}Upper-body shot, side profile. A young {subject} wearing a minimalist black knit sweater, lit by warm golden-hour rim light against a muted dark indoor background. Natural contrast and realistic texture.",
+]
+male = [
+  "{prefix}Close-up portrait, front view. A young {subject} looking directly at the camera with a calm neutral expression. Soft diffused daylight, plain light-grey background, natural skin texture.",
+  "{prefix}Head-and-shoulders portrait, three-quarter view. A young {subject} wearing a tailored charcoal blazer over a plain white shirt with a gentle relaxed smile. Soft window light in a bright softly blurred interior.",
+  "{prefix}Full-body shot, front view. A young {subject} wearing a crisp white crew-neck t-shirt and dark jeans, standing casually on a city sidewalk in overcast afternoon daylight. Natural posture and realistic street background.",
+  "{prefix}Upper-body shot, side profile. A young {subject} wearing a minimalist black crewneck sweater, lit by warm golden-hour rim light against a muted dark indoor background. Natural contrast and realistic texture.",
+]
+
+[families.krea2]
+# Inherits concise natural-language prompts from [defaults].
+
+[families.sdxl]
+female = [
+  "{prefix}close-up portrait photo, front view, a young {subject} with a neutral expression looking at the camera, soft diffused daylight, plain light-grey studio backdrop, sharp focus, natural skin texture",
+  "{prefix}head-and-shoulders three-quarter portrait photo of a young {subject} wearing a tailored navy blazer over a simple cream top, slight relaxed smile, natural window light, softly blurred bright modern room",
+  "{prefix}full-body candid photo of a young {subject} wearing a fitted white t-shirt and dark jeans, standing naturally on an overcast city sidewalk, even daylight, realistic background depth",
+  "{prefix}upper-body side-profile photo of a young {subject} wearing a minimalist black knit sweater, warm golden-hour rim light against a dark indoor background, natural contrast",
+]
+male = [
+  "{prefix}close-up portrait photo, front view, a young {subject} with a neutral expression looking at the camera, soft diffused daylight, plain light-grey studio backdrop, sharp focus, natural skin texture",
+  "{prefix}head-and-shoulders three-quarter portrait photo of a young {subject} wearing a tailored charcoal blazer over a plain white shirt, slight relaxed smile, natural window light, softly blurred bright modern room",
+  "{prefix}full-body candid photo of a young {subject} wearing a crisp white crew-neck t-shirt and dark jeans, standing naturally on an overcast city sidewalk, even daylight, realistic background depth",
+  "{prefix}upper-body side-profile photo of a young {subject} wearing a minimalist black crewneck sweater, warm golden-hour rim light against a dark indoor background, natural contrast",
+]
+
+[families.anima]
+female = [
+  "{prefix}close-up portrait, front view, 1{subject}, neutral expression, looking at viewer, soft diffused lighting, plain light grey background, clean detailed face",
+  "{prefix}upper body, three-quarter view, 1{subject}, tailored navy blazer, cream top, slight smile, looking at viewer, natural window light, bright indoor background",
+  "{prefix}full body, front view, standing, 1{subject}, white t-shirt, dark jeans, relaxed pose, overcast daylight, city street background",
+  "{prefix}upper body, side profile, 1{subject}, black knit sweater, warm golden hour rim lighting, dark muted indoor background",
+]
+male = [
+  "{prefix}close-up portrait, front view, 1{subject}, neutral expression, looking at viewer, soft diffused lighting, plain light grey background, clean detailed face",
+  "{prefix}upper body, three-quarter view, 1{subject}, tailored charcoal blazer, white shirt, slight smile, looking at viewer, natural window light, bright indoor background",
+  "{prefix}full body, front view, standing, 1{subject}, white crew-neck t-shirt, dark jeans, relaxed pose, overcast daylight, city street background",
+  "{prefix}upper body, side profile, 1{subject}, black crewneck sweater, warm golden hour rim lighting, dark muted indoor background",
+]
+
+[families.moss_image]
+# MOSS-Image prefers multi-sentence descriptions covering framing, light, background, and detail.
+female = [
+  "{prefix}Close-up portrait, front view of a young {subject} facing the camera with a calm, natural neutral expression and direct eye contact. Soft diffused daylight from the front highlights natural skin texture and subtle catchlights in the eyes. Plain neutral light-grey studio background with shallow depth of field and crisp facial detail.",
+  "{prefix}Head-and-shoulders three-quarter portrait of a young {subject} wearing a tailored navy blazer over a simple cream top, with a gentle, relaxed smile. Natural window light illuminates one side of the face while leaving soft shadows on the other. Set inside a bright modern interior with a softly blurred background and clean photographic framing.",
+  "{prefix}Full-body shot of a young {subject} wearing a fitted white t-shirt and dark jeans, standing casually on a city sidewalk during overcast afternoon daylight. Relaxed natural posture with hands at ease, even outdoor lighting without harsh shadows. Realistic urban street background softly receding into depth.",
+  "{prefix}Upper-body side-profile shot of a young {subject} wearing a minimalist black knit sweater, glancing thoughtfully toward warm late-afternoon sunlight. Golden-hour rim light outlines the hair, jawline, and shoulder against a muted dark indoor background. Natural film-like contrast with clean detail and realistic textures.",
+]
+male = [
+  "{prefix}Close-up portrait, front view of a young {subject} facing the camera with a calm, natural neutral expression and direct eye contact. Soft diffused daylight from the front highlights natural skin texture and subtle catchlights in the eyes. Plain neutral light-grey studio background with shallow depth of field and crisp facial detail.",
+  "{prefix}Head-and-shoulders three-quarter portrait of a young {subject} wearing a tailored charcoal blazer over a plain white shirt, with a gentle, relaxed smile. Natural window light illuminates one side of the face while leaving soft shadows on the other. Set inside a bright modern interior with a softly blurred background and clean photographic framing.",
+  "{prefix}Full-body shot of a young {subject} wearing a crisp white crew-neck t-shirt and dark jeans, standing casually on a city sidewalk during overcast afternoon daylight. Relaxed natural posture with hands at ease, even outdoor lighting without harsh shadows. Realistic urban street background softly receding into depth.",
+  "{prefix}Upper-body side-profile shot of a young {subject} wearing a minimalist black crewneck sweater, glancing thoughtfully toward warm late-afternoon sunlight. Golden-hour rim light outlines the hair, jawline, and shoulder against a muted dark indoor background. Natural film-like contrast with clean detail and realistic textures.",
+]

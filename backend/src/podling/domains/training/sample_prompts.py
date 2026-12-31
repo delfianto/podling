@@ -1,30 +1,141 @@
-"""Canonical checkpoint evaluation prompts unified by subject type and model family."""
+"""Schema-validated TOML checkpoint sample prompts with user override support."""
 
 from __future__ import annotations
 
+import argparse
+import os
+import string
+import sys
+import tomllib
+from pathlib import Path
 from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 SubjectType = Literal["female", "male"]
 
+_ALLOWED_PLACEHOLDERS = frozenset({"prefix", "trigger", "subject"})
 _SUBJECT_NOUN: dict[SubjectType, str] = {
     "female": "woman",
     "male": "man",
 }
+_DEFAULT_PROMPTS_PATH = (
+    Path(__file__).resolve().parents[5] / "config" / "training" / "sample_prompts.toml"
+)
 
-_CASUAL_OUTFIT: dict[SubjectType, str] = {
-    "female": "a fitted white t-shirt and dark jeans",
-    "male": "a crisp white crew-neck t-shirt and dark jeans",
-}
 
-_SMART_OUTFIT: dict[SubjectType, str] = {
-    "female": "a tailored navy blazer over a simple cream top",
-    "male": "a tailored charcoal blazer over a plain white shirt",
-}
+def _validate_prompt_list(prompts: list[str], field_label: str) -> list[str]:
+    if not prompts:
+        raise ValueError(f"{field_label} must contain at least one prompt")
+    formatter = string.Formatter()
+    cleaned: list[str] = []
+    for idx, raw in enumerate(prompts):
+        text = raw.strip()
+        if not text:
+            raise ValueError(f"{field_label}[{idx}] must not be empty")
+        if len(text) > 2000:
+            raise ValueError(f"{field_label}[{idx}] exceeds 2000 characters")
+        for _, field_name, _, _ in formatter.parse(text):
+            if field_name is not None and field_name not in _ALLOWED_PLACEHOLDERS:
+                raise ValueError(
+                    f"{field_label}[{idx}] uses unknown placeholder '{{{field_name}}}'; "
+                    f"allowed: {', '.join(sorted(_ALLOWED_PLACEHOLDERS))}"
+                )
+        cleaned.append(text)
+    return cleaned
 
-_EVENING_OUTFIT: dict[SubjectType, str] = {
-    "female": "a minimalist black knit sweater",
-    "male": "a minimalist black crewneck sweater",
-}
+
+class SubjectPrompts(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    female: list[str] | None = None
+    male: list[str] | None = None
+
+    @field_validator("female", "male")
+    @classmethod
+    def _check_prompts(cls, value: list[str] | None, info: object) -> list[str] | None:
+        if value is None:
+            return None
+        field_name = getattr(info, "field_name", "prompts")
+        return _validate_prompt_list(value, str(field_name))
+
+
+class SamplePromptsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    version: Literal[1] = 1
+    defaults: SubjectPrompts | None = None
+    families: dict[str, SubjectPrompts] = Field(default_factory=dict)
+
+
+def _read_toml_config(path: Path) -> SamplePromptsConfig:
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ValueError(f"Invalid TOML in {path}: {exc}") from exc
+    try:
+        return SamplePromptsConfig.model_validate(raw)
+    except ValidationError as exc:
+        raise ValueError(f"Invalid sample prompts schema in {path}: {exc}") from exc
+
+
+def resolve_user_override_path(override_path: Path | None = None) -> Path | None:
+    if override_path is not None:
+        return override_path
+    env_path = os.environ.get("FIZGIG_SAMPLE_PROMPTS", "").strip()
+    if env_path:
+        return Path(env_path)
+    candidate = Path.home() / ".config" / "podling" / "sample_prompts.toml"
+    return candidate if candidate.is_file() else None
+
+
+def load_sample_prompts_config(
+    *,
+    default_path: Path = _DEFAULT_PROMPTS_PATH,
+    override_path: Path | None = None,
+) -> SamplePromptsConfig:
+    """Load shipped SFW defaults and merge an optional user TOML override."""
+    base = _read_toml_config(default_path)
+    if base.defaults is None or not base.defaults.female or not base.defaults.male:
+        raise ValueError(
+            f"Default sample prompts file {default_path} must define non-empty [defaults] female and male lists"
+        )
+
+    user_file = resolve_user_override_path(override_path)
+    if user_file is None or not user_file.is_file():
+        return base
+
+    override = _read_toml_config(user_file)
+    merged_defaults = SubjectPrompts(
+        female=(
+            override.defaults.female
+            if override.defaults and override.defaults.female
+            else base.defaults.female
+        ),
+        male=(
+            override.defaults.male
+            if override.defaults and override.defaults.male
+            else base.defaults.male
+        ),
+    )
+    merged_families: dict[str, SubjectPrompts] = {
+        key: val.model_copy(deep=True) for key, val in base.families.items()
+    }
+    for fam_key, fam_override in override.families.items():
+        existing = merged_families.get(fam_key)
+        merged_families[fam_key] = SubjectPrompts(
+            female=fam_override.female
+            if fam_override.female is not None
+            else (existing.female if existing else None),
+            male=fam_override.male
+            if fam_override.male is not None
+            else (existing.male if existing else None),
+        )
+    return SamplePromptsConfig(
+        version=1,
+        defaults=merged_defaults,
+        families=merged_families,
+    )
 
 
 def build_sample_prompts(
@@ -32,65 +143,50 @@ def build_sample_prompts(
     trigger: str,
     *,
     subject_type: SubjectType = "female",
+    override_path: Path | None = None,
 ) -> list[str]:
-    """Return 4 standardized checkpoint evaluation prompts tailored to ``family``."""
+    """Return standardized checkpoint evaluation prompts tailored to ``family``."""
+    config = load_sample_prompts_config(override_path=override_path)
     fam = family.strip().lower()
+    fam_prompts = config.families.get(fam)
+    templates = getattr(fam_prompts, subject_type) if fam_prompts is not None else None
+    if templates is None:
+        assert config.defaults is not None
+        templates = getattr(config.defaults, subject_type)
+    assert templates is not None
+
     tok = trigger.strip()
     prefix = f"{tok}, " if tok else ""
-    noun = _SUBJECT_NOUN[subject_type]
-    casual = _CASUAL_OUTFIT[subject_type]
-    smart = _SMART_OUTFIT[subject_type]
-    evening = _EVENING_OUTFIT[subject_type]
-
-    if fam == "moss_image":
-        # MOSS-Image prefers multi-sentence descriptions covering framing, light, background, and detail.
-        return [
-            (
-                f"{prefix}Close-up portrait, front view of a young {noun} facing the camera with a calm, "
-                "natural neutral expression and direct eye contact. Soft diffused daylight from the front "
-                "highlights natural skin texture and subtle catchlights in the eyes. Plain neutral light-grey "
-                "studio background with shallow depth of field and crisp facial detail."
-            ),
-            (
-                f"{prefix}Head-and-shoulders three-quarter portrait of a young {noun} wearing {smart}, "
-                "with a gentle, relaxed smile. Natural window light illuminates one side of the face while "
-                "leaving soft shadows on the other. Set inside a bright modern interior with a softly "
-                "blurred background and clean photographic framing."
-            ),
-            (
-                f"{prefix}Full-body shot of a young {noun} wearing {casual}, standing casually on a city "
-                "sidewalk during overcast afternoon daylight. Relaxed natural posture with hands at ease, "
-                "even outdoor lighting without harsh shadows. Realistic urban street background softly "
-                "receding into depth."
-            ),
-            (
-                f"{prefix}Upper-body side-profile shot of a young {noun} wearing {evening}, glancing "
-                "thoughtfully toward warm late-afternoon sunlight. Golden-hour rim light outlines the hair, "
-                "jawline, and shoulder against a muted dark indoor background. Natural film-like contrast "
-                "with clean detail and realistic textures."
-            ),
-        ]
-
-    if fam == "anima":
-        return [
-            f"{prefix}close-up portrait, front view, 1{noun}, neutral expression, looking at viewer, soft diffused lighting, plain light grey background, clean detailed face",
-            f"{prefix}upper body, three-quarter view, 1{noun}, {smart}, slight smile, looking at viewer, natural window light, bright indoor background",
-            f"{prefix}full body, front view, standing, 1{noun}, {casual}, relaxed pose, overcast daylight, city street background",
-            f"{prefix}upper body, side profile, 1{noun}, {evening}, warm golden hour rim lighting, dark muted indoor background",
-        ]
-
-    if fam == "sdxl":
-        return [
-            f"{prefix}close-up portrait photo, front view, a young {noun} with a neutral expression looking at the camera, soft diffused daylight, plain light-grey studio backdrop, sharp focus, natural skin texture",
-            f"{prefix}head-and-shoulders three-quarter portrait photo of a young {noun} wearing {smart}, slight relaxed smile, natural window light, softly blurred bright modern room",
-            f"{prefix}full-body candid photo of a young {noun} wearing {casual}, standing naturally on an overcast city sidewalk, even daylight, realistic background depth",
-            f"{prefix}upper-body side-profile photo of a young {noun} wearing {evening}, warm golden-hour rim light against a dark indoor background, natural contrast",
-        ]
-
-    # Default / krea2: crisp, concise natural language matching our caption style.
+    subject = _SUBJECT_NOUN[subject_type]
     return [
-        f"{prefix}Close-up portrait, front view. A young {noun} looking directly at the camera with a calm neutral expression. Soft diffused daylight, plain light-grey background, natural skin texture.",
-        f"{prefix}Head-and-shoulders portrait, three-quarter view. A young {noun} wearing {smart} with a gentle relaxed smile. Soft window light in a bright softly blurred interior.",
-        f"{prefix}Full-body shot, front view. A young {noun} wearing {casual}, standing casually on a city sidewalk in overcast afternoon daylight. Natural posture and realistic street background.",
-        f"{prefix}Upper-body shot, side profile. A young {noun} wearing {evening}, lit by warm golden-hour rim light against a muted dark indoor background. Natural contrast and realistic texture.",
+        tmpl.format(prefix=prefix, trigger=tok, subject=subject) for tmpl in templates
     ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate a Podling sample_prompts.toml file."
+    )
+    parser.add_argument(
+        "--validate",
+        required=True,
+        type=Path,
+        help="Path to a sample_prompts.toml override file to validate.",
+    )
+    args = parser.parse_args(argv)
+    if not args.validate.is_file():
+        print(f"ERROR: file not found: {args.validate}", file=sys.stderr)
+        return 1
+    try:
+        cfg = _read_toml_config(args.validate)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"OK: {args.validate} (version={cfg.version}, families={sorted(cfg.families.keys())})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

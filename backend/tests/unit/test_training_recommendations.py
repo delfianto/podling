@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from podling.domains.training.recommendations import recommend_training_params
-from podling.domains.training.sample_prompts import build_sample_prompts
+from podling.domains.training.sample_prompts import (
+    build_sample_prompts,
+    load_sample_prompts_config,
+)
 
 
 class TrainingRecommendationsTests(unittest.TestCase):
@@ -60,3 +65,35 @@ class TrainingRecommendationsTests(unittest.TestCase):
             self.assertTrue(all("man" in p for p in male))
         moss = build_sample_prompts("moss_image", "tok", subject_type="female")
         self.assertTrue(all(len(p.split()) >= 35 for p in moss))
+
+    def test_sample_prompts_toml_override_and_schema_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            override = Path(tmp) / "sample_prompts.toml"
+            override.write_text(
+                "version = 1\n"
+                "[families.krea2]\n"
+                'female = ["{prefix}custom {subject} studio shot for {trigger}"]\n',
+                encoding="utf-8",
+            )
+            krea_f = build_sample_prompts(
+                "krea2", "my_tok", subject_type="female", override_path=override
+            )
+            self.assertEqual(krea_f, ["my_tok, custom woman studio shot for my_tok"])
+            # Untouched entries still inherit shipped SFW defaults.
+            krea_m = build_sample_prompts(
+                "krea2", "my_tok", subject_type="male", override_path=override
+            )
+            self.assertEqual(len(krea_m), 4)
+
+            bad_placeholder = Path(tmp) / "bad_placeholder.toml"
+            bad_placeholder.write_text(
+                'version = 1\n[families.krea2]\nfemale = ["{triger} oops"]\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unknown placeholder"):
+                load_sample_prompts_config(override_path=bad_placeholder)
+
+            bad_key = Path(tmp) / "bad_key.toml"
+            bad_key.write_text("version = 1\nextra = true\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "schema"):
+                load_sample_prompts_config(override_path=bad_key)
