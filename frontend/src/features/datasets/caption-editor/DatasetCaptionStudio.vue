@@ -141,17 +141,10 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
             <template #icon-left><Wand2 class="size-3.5" /></template>
             <span>Auto-Caption</span>
             <span
-              v-if="runningCaptionJob"
-              class="ml-1 inline-flex items-center gap-1 font-mono-num text-[11px]"
-              :class="activeUtility === 'autocaption' ? 'text-primary-content' : 'text-primary'"
-            >
-              <span
-                class="size-1.5 rounded-full"
-                :class="activeUtility === 'autocaption' ? 'bg-primary-content' : 'bg-primary'"
-                aria-hidden="true"
-              />
-              {{ runningCaptionJob.generated }}/{{ runningCaptionJob.total }}
-            </span>
+              v-if="runningCaptionJob && activeUtility !== 'autocaption'"
+              class="ml-0.5 size-1.5 rounded-full bg-primary"
+              aria-hidden="true"
+            />
           </BaseButton>
 
           <BaseButton

@@ -141,7 +141,7 @@ function handleKeydown(event: KeyboardEvent) {
               <div class="min-w-0 flex-1">
                 <div class="truncate font-medium">{{ ds.name }}</div>
                 <div class="font-mono-num text-caption text-muted">
-                  {{ ds.count }} images · {{ ds.captioned ?? 0 }}/{{ ds.count }} captioned
+                  {{ ds.captioned ?? 0 }}/{{ ds.count }} captioned
                 </div>
               </div>
               <Check v-if="ds.path === modelValue" class="size-3.5 shrink-0 text-primary" />
