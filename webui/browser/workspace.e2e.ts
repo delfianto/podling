@@ -1,0 +1,331 @@
+import { expect, test as base } from "@playwright/test";
+
+const folder = "/datasets/studies";
+const size = 10000;
+const entries = Array.from({ length: size }, (_, i) => {
+  const name = `frame_${String(i + 1).padStart(5, "0")}.jpg`;
+  return { name, path: folder + "/" + name, caption: i < 10 ? "hills at sunset" : "" };
+});
+const family = {
+  key: "krea2",
+  display_name: "Krea",
+  presets: [],
+  form: { presets: [], sections: [] },
+};
+const history = {
+  id: "archived",
+  lora: "saved-run",
+  image_folder: folder,
+  family: family.key,
+  output_dir: "/output",
+  status: "completed",
+  values: { LORA_NAME: "saved-run" },
+};
+
+interface Worker {
+  writes: { path: string; body: Record<string, unknown> }[];
+  thumbnails: Set<string>;
+  originals: Set<string>;
+  plan: { ok: boolean; problems: string[]; warnings: string[] };
+  failOriginal: boolean;
+}
+
+// Serve only the built application and synthetic data. A test can never reach a real worker.
+const test = base.extend<{ workerApi: Worker }>({
+  workerApi: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      const worker: Worker = {
+        writes: [],
+        thumbnails: new Set(),
+        originals: new Set(),
+        plan: { ok: true, problems: [], warnings: [] },
+        failOriginal: false,
+      };
+      const fixtures: Record<string, unknown> = {
+        "/api/schema": { families: [family] },
+        "/api/run": { running: false, state: "idle", web_queue: { held: true, items: [] } },
+        "/api/runs": { runs: [history] },
+        "/api/datasets": {
+          datasets: [
+            { name: "studies", pictures: size, captioned: 10, path: folder },
+            { name: "ready", pictures: 1, captioned: 1, path: "/datasets/ready" },
+          ],
+        },
+        "/api/captions": { items: entries },
+        "/api/dataset-captioner/options": { presets: [] },
+        "/api/dataset-captioner/latest": { job: null },
+        "/api/prep/summary": { count: size, lines: ["Prepare copies"] },
+        "/api/prep/status": { running: false },
+        "/api/form/state": { hidden: [], disabled: [], notes: {}, placeholders: {} },
+        "/api/checkpoints": {
+          items: ["alpha", "beta"].map((id) => ({
+            name: id + ".safetensors",
+            path: "/output/" + id + ".safetensors",
+            run: id,
+          })),
+        },
+        "/api/studio/lorafamily": { key: family.key },
+        "/api/studio/layout": {
+          groups: [{ label: "Body", blocks: [{ id: "layer_4", label: "Detail" }] }],
+        },
+      };
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const path = url.pathname;
+        if (url.origin !== "http://workspace.invalid") return route.abort();
+        if (/^\/assets\/[\w.-]+$/.test(path)) return route.fulfill({ path: "dist" + path });
+        if (request.resourceType() === "document")
+          return route.fulfill({ path: "dist/index.html" });
+        if (path === "/api/thumb" || path === "/api/media") {
+          const full = path === "/api/media";
+          (full ? worker.originals : worker.thumbnails).add(url.searchParams.get("path") ?? "");
+          if (full && worker.failOriginal) return route.fulfill({ status: 404, body: "missing" });
+          const w = full ? 2400 : 240;
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 1.25}"><rect width="100%" height="100%" fill="#086"/></svg>`,
+          });
+        }
+        if (request.method() === "POST" && path !== "/api/form/state" && path !== "/api/plan") {
+          worker.writes.push({ path, body: request.postDataJSON() });
+        }
+        return route.fulfill({
+          json: path === "/api/plan" ? worker.plan : (fixtures[path] ?? { ok: true }),
+        });
+      });
+      await use(worker);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+test("10,000 images stay virtualized and the viewer follows selection and filters", async ({
+  page,
+  workerApi,
+}) => {
+  await page.goto("/datasets");
+  const sheet = page.getByRole("region", { name: "Contact sheet" });
+  const grid = sheet.locator(".virtual-grid");
+  const preview = page.getByTitle("View original");
+  await expect(preview.locator("img")).toHaveJSProperty("naturalWidth", 2400);
+  expect(workerApi.originals.size).toBe(1);
+  expect(workerApi.thumbnails.size).toBeLessThan(100);
+  for (const position of [0.5, 1, 0, 1]) {
+    await grid.evaluate((el, p) => {
+      el.scrollTop = p * (el.scrollHeight - el.clientHeight);
+    }, position);
+    const expected = entries[Math.min(size - 1, Math.floor(position * size))];
+    await expect(grid.getByTitle(expected.name)).toBeAttached();
+    expect(await grid.locator("img").count()).toBeLessThan(100);
+  }
+  expect(workerApi.originals.size).toBe(1);
+  await grid.getByTitle("frame_10000.jpg").dblclick();
+  const dialog = page.getByRole("dialog");
+  const image = dialog.locator("img");
+  await expect(dialog.getByRole("button", { name: "Next image" })).toBeDisabled();
+  await expect(image).toHaveAttribute("alt", "frame_10000.jpg");
+  await page.keyboard.press("ArrowLeft");
+  await expect(image).toHaveAttribute("alt", "frame_09999.jpg");
+  await expect(image).toBeVisible();
+  const fitted = await image.boundingBox();
+  await image.hover({ force: true });
+  await page.mouse.wheel(0, -200);
+  await expect
+    .poll(async () => (await image.boundingBox())?.height)
+    .toBeGreaterThan(fitted!.height);
+  await page.keyboard.press("1");
+  await expect(image).toHaveCSS("width", "2400px");
+  const before = await image.boundingBox();
+  await page.mouse.move(600, 420);
+  await page.mouse.down();
+  await page.mouse.move(720, 470, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await image.boundingBox())?.x).toBeCloseTo(before!.x + 120, 0);
+  await page.keyboard.press("0");
+  await expect.poll(async () => (await image.boundingBox())?.height).toBeCloseTo(fitted!.height, 0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(grid.getByTitle("frame_09999.jpg")).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByPlaceholder("Image or caption…").fill("frame_0001");
+  await expect(grid.getByTitle("frame_00010.jpg")).toBeInViewport();
+  await preview.click();
+  await expect(dialog.getByText("1 / 10")).toBeVisible();
+  await dialog.getByRole("button", { name: "Next image" }).click();
+  await expect(image).toHaveAttribute("alt", "frame_00011.jpg");
+  expect(workerApi.writes).toEqual([]);
+});
+
+test("fallback is labeled when the original cannot be decoded", async ({ page, workerApi }) => {
+  workerApi.failOriginal = true;
+  await page.goto("/datasets");
+  await expect(page.getByText("Original unavailable · thumbnail")).toBeVisible();
+  await page.getByTitle("View original").click();
+  await expect(
+    page.getByRole("dialog").getByText("Original unavailable · thumbnail"),
+  ).toBeVisible();
+});
+
+test("caption drafts survive row recycling and save to their original file", async ({
+  page,
+  workerApi,
+}) => {
+  await page.goto("/datasets?tab=captions");
+  const grid = page.locator(".virtual-grid");
+  const first = grid.locator("textarea").first();
+  await first.fill("new draft");
+  await grid.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(grid.getByText("frame_10000.jpg")).toBeInViewport();
+  expect(await grid.locator("textarea").count()).toBeLessThan(40);
+  await expect(grid.getByText("frame_00001.jpg")).toHaveCount(0);
+  await grid.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(first).toHaveValue("new draft");
+  expect(workerApi.writes).toEqual([]);
+  await first.press("Control+s");
+  await expect(page.getByText("Unsaved (0)")).toBeVisible();
+  expect(workerApi.writes).toEqual([
+    {
+      path: "/api/captions/save",
+      body: { folder, name: entries[0].name, path: entries[0].path, caption: "new draft" },
+    },
+  ]);
+});
+
+test("image prep invalidates confirmation when the overwrite option changes", async ({
+  page,
+  workerApi,
+}) => {
+  await page.goto("/datasets?tab=prep");
+  const run = page.getByRole("button", { name: "Run Image Prep" });
+  const confirm = page.getByRole("button", { name: "Confirm & Start" });
+  await run.click();
+  await expect(confirm).toBeVisible();
+  await page.getByRole("switch").last().click();
+  await expect(confirm).toHaveCount(0);
+  await expect(run).toBeEnabled();
+  expect(workerApi.writes).toEqual([]);
+  await run.click();
+  await confirm.click();
+  await expect.poll(() => workerApi.writes.length).toBe(1);
+  expect(workerApi.writes[0]).toMatchObject({
+    path: "/api/prep/run",
+    body: { folder, replace: true },
+  });
+});
+
+test("composer blocks incomplete datasets and rechecks warnings before queueing", async ({
+  page,
+  workerApi,
+}) => {
+  workerApi.plan.warnings = ["Review memory"];
+  await page.goto("/composer");
+  const queue = page.getByRole("button", { name: "Add to Queue" });
+  await expect(queue).toBeEnabled();
+  await page.locator(".dataset-row").filter({ hasText: "studies" }).click();
+  await expect(queue).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start Training" })).toBeDisabled();
+  await page.locator(".dataset-row").filter({ hasText: "ready" }).click();
+  await queue.click();
+  await page.getByRole("button", { name: "Submit Job to Queue" }).click();
+  const proceed = page.getByRole("button", { name: "Queue Anyway" });
+  await expect(proceed).toBeVisible();
+  expect(workerApi.writes).toEqual([]);
+  await proceed.click();
+  await expect.poll(() => workerApi.writes.length).toBe(1);
+  expect(workerApi.writes[0]).toMatchObject({
+    path: "/api/queue/add",
+    body: { family: "krea2", image_folder: "/datasets/ready" },
+  });
+});
+
+test("history deep link survives layout changes without releasing the queue", async ({
+  page,
+  workerApi,
+}) => {
+  await page.goto("/cockpit?tab=history");
+  const queue = page.getByRole("heading", { name: /Training queue/ });
+  const historyPanel = page.getByRole("heading", { name: /Run history/ });
+  await expect(queue).toBeVisible();
+  await expect(historyPanel).toBeVisible();
+  await page.setViewportSize({ width: 1130, height: 800 });
+  await expect(queue).toBeHidden();
+  await expect(historyPanel).toBeVisible();
+  await page.getByPlaceholder("Run, model, dataset, status").fill("absent");
+  await expect(page.getByText("saved-run")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(queue).toBeVisible();
+  await expect(page).toHaveURL(/tab=history/);
+  expect(workerApi.writes).toEqual([]);
+});
+
+test("workbench exports the selected source with server block IDs and resets on switch", async ({
+  page,
+  workerApi,
+}) => {
+  await page.goto("/workbench");
+  const weight = page.locator('input[type="number"]').first();
+  await weight.fill("1.25");
+  await page.getByRole("button", { name: "Export weighted LoRA" }).click();
+  await expect.poll(() => workerApi.writes.length).toBe(1);
+  expect(workerApi.writes[0]).toMatchObject({
+    path: "/api/studio/save",
+    body: {
+      out: "/output/alpha_eq.safetensors",
+      overwrite: false,
+      state: { primary: "/output/alpha.safetensors", family: "krea2", blocks: { layer_4: 1.25 } },
+    },
+  });
+  await page.getByLabel("Target LoRA").selectOption("/output/beta.safetensors");
+  await expect(weight).toHaveValue("1");
+});
+
+test("a rejected login stays on the gate until the session is established", async ({
+  page,
+  workerApi,
+}) => {
+  let signedIn = false;
+  await page.route("**/api/state", (route) =>
+    route.fulfill({
+      status: signedIn ? 200 : 401,
+      json: signedIn ? {} : { error: "login required" },
+    }),
+  );
+  await page.route("**/api/login", (route) => {
+    signedIn = route.request().postDataJSON().password === "fixture";
+    return route.fulfill({ status: signedIn ? 200 : 401, json: { ok: signedIn } });
+  });
+  await page.goto("/datasets");
+  const password = page.locator('input[type="password"]');
+  await password.fill("wrong");
+  await password.press("Enter");
+  await expect(page.getByText(/Invalid password/)).toBeVisible();
+  expect(workerApi.thumbnails.size).toBe(0);
+  await password.fill("fixture");
+  await password.press("Enter");
+  await expect(page.getByTitle("View original")).toBeVisible();
+  await expect(password).toHaveCount(0);
+});
+
+test("a failed prep job leaves the UI ready for a new review", async ({ page, workerApi }) => {
+  await page.route("**/api/prep/status*", (route) =>
+    route.fulfill({
+      json: workerApi.writes.length
+        ? { running: false, error: "write failed" }
+        : { running: false },
+    }),
+  );
+  await page.goto("/datasets?tab=prep");
+  const run = page.getByRole("button", { name: "Run Image Prep" });
+  await run.click();
+  await page.getByRole("button", { name: "Confirm & Start" }).click();
+  await expect(page.getByText("write failed", { exact: true })).toBeVisible();
+  await expect(run).toBeEnabled();
+  expect(workerApi.writes).toHaveLength(1);
+});

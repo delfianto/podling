@@ -104,7 +104,11 @@ export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () =>
 
   async function pollPrepStatus(): Promise<void> {
     try {
-      const st = await apiGet<PrepStatusResponse>("/api/prep/status", { since: 0 });
+      const st = await apiGet<PrepStatusResponse>(
+        "/api/prep/status",
+        { since: 0 },
+        { errorIsStatus: true },
+      );
       const wasRunning = Boolean(prepStatus.value?.running);
       prepStatus.value = st;
       if (wasRunning && !st.running) {

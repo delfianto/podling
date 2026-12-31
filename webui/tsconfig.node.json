@@ -11,5 +11,11 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "server/**/*.ts", "shared/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "browser/**/*.ts",
+    "server/**/*.ts",
+    "shared/**/*.ts"
+  ]
 }

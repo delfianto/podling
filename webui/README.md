@@ -104,3 +104,18 @@ webui/
         ├── WorkbenchPage.vue           # Block Studio Equalizer & LoRA Royale
         └── SystemPage.vue              # Hardware status & models.json bundles
 ```
+
+## Correctness tests
+
+Run `bun run test` for the Vitest suite used by CI. `bun test --coverage` reports coverage of the modules loaded by Bun. This number excludes Vue templates and code reached only in the browser.
+
+The Chromium suite uses the production bundle. Playwright intercepts requests and supplies synthetic datasets, job responses and media. No running development server, training service, model weights or credentials are required.
+
+```sh
+bun install --frozen-lockfile
+bunx playwright install --only-shell chromium
+bun run build
+bun run test:browser
+```
+
+Rebuild after changing the application. Browser assertions cover job confirmation, login, image preparation, navigation across 10,000 items, caption persistence, history layout and weighted exports. The grid checks bound mounted elements and requests at a fixed viewport. Measure browser memory separately for large real-world datasets.
