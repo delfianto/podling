@@ -42,7 +42,7 @@ import podling.runtime.supervisor as podling_supervisor
 from podling.mcp.auth import BearerAuth
 
 EXPECTED_TOOLS_SHA256 = (
-    "7f992a478683f456c52045a8fb9c6720bca8947dea7863a4d19523863f69184f"
+    "3dfdf766738e1cbe4f2c0790fc3e5cd9da8be9cc436dbe51899754d37ab978ee"
 )
 LEGACY_READ_TOOLS = frozenset(
     {

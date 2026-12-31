@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from podling.domains.training.recommendations import recommend_training_params
+from podling.domains.training.sample_prompts import build_sample_prompts
 
 
 class TrainingRecommendationsTests(unittest.TestCase):
@@ -46,3 +47,16 @@ class TrainingRecommendationsTests(unittest.TestCase):
         self.assertEqual(rec["overrides"]["LEARNING_RATE"], 5e-5)
         with self.assertRaises(ValueError):
             recommend_training_params(family="krea2", image_count=0)
+
+    def test_sample_prompts_cover_trainable_families_and_subject_types(self) -> None:
+        for fam in ("krea2", "sdxl", "anima", "moss_image"):
+            female = build_sample_prompts(fam, "amelya_putri", subject_type="female")
+            male = build_sample_prompts(fam, "john_doe", subject_type="male")
+            self.assertEqual(len(female), 4)
+            self.assertEqual(len(male), 4)
+            self.assertTrue(all(p.startswith("amelya_putri, ") for p in female))
+            self.assertTrue(all(p.startswith("john_doe, ") for p in male))
+            self.assertTrue(all("woman" in p for p in female))
+            self.assertTrue(all("man" in p for p in male))
+        moss = build_sample_prompts("moss_image", "tok", subject_type="female")
+        self.assertTrue(all(len(p.split()) >= 35 for p in moss))

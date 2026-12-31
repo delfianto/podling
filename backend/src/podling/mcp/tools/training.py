@@ -23,6 +23,7 @@ from podling.domains.training.recommendations import TrainingGoal
 from podling.domains.training.recommendations import (
     recommend_training_params as compute_training_recommendations,
 )
+from podling.domains.training.sample_prompts import SubjectType, build_sample_prompts
 from podling.domains.training.validation import (
     extract_family_allowed_keys,
     validate_family_field_allowlist,
@@ -211,16 +212,19 @@ def register_training_tools(
         image_count: int = 0,
         face_crop_count: int = 0,
         goal: TrainingGoal = "character",
+        subject_type: SubjectType = "female",
+        trigger: str = "",
         batch_size: int = 1,
         gradient_accumulation: int = 1,
         prefer_high_res: bool = False,
     ) -> Json:
-        """Compute deterministic LoRA hyperparameters (epochs, save cadence, LR, rank, MP) for a dataset and family."""
+        """Compute deterministic LoRA hyperparameters and unified checkpoint sample prompts for a dataset and family."""
         count = image_count
         crops = face_crop_count
-        if dataset.strip():
+        cleaned_dataset = dataset.strip()
+        if cleaned_dataset:
             root = _datasets_root()
-            target = root / dataset.strip()
+            target = root / cleaned_dataset
             if target.is_dir():
                 images = [
                     p
@@ -246,8 +250,17 @@ def register_training_tools(
             )
         except ValueError as exc:
             raise ToolError(str(exc)) from None
+        effective_trigger = trigger.strip() or (
+            Path(cleaned_dataset).name if cleaned_dataset else ""
+        )
+        prompts = build_sample_prompts(
+            family, effective_trigger, subject_type=subject_type
+        )
         return {
             **rec,
+            "subject_type": subject_type,
+            "trigger": effective_trigger,
+            "sample_prompts": prompts,
             "next_action": (
                 f"Call build_training_config(family={family!r}, dataset={dataset!r}, "
                 f"overrides={rec['overrides']!r}) to hydrate ready-to-submit values."
