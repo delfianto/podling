@@ -14,8 +14,8 @@
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
+    "tests/architecture-boundaries.spec.ts",
     "tests/browser/**/*.ts",
-    "server/**/*.ts",
-    "shared/**/*.ts"
+    "server/**/*.ts"
   ]
 }
