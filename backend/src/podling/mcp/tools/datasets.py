@@ -11,13 +11,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from podling.core.redaction import redact
+from podling.integrations.fizgig.schemas import Json
 
-from .._client import FizgigAPI, Json, child
+from ..api_bridge import McpApiBridge, child
 
 
 def register_dataset_tools(
     server: MCPServer,
-    api: FizgigAPI,
+    api: McpApiBridge,
     read: ToolAnnotations,
     write: ToolAnnotations,
 ) -> None:

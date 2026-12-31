@@ -4,20 +4,16 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
-import httpx2 as httpx
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import JSONResponse, Response
 
 from podling.domains.telemetry.collector import extract_accepted_cuda_device
+from podling.integrations.fizgig.client import proxy_http_exchange, proxy_sse_stream
 
 from ..dependencies import GatewayDependencies
-from ..middleware.session import (
-    append_upstream_cookies,
-    forwarded_headers,
-    send_stateless,
-)
+from ..middleware.session import append_upstream_cookies, forwarded_headers
 
 
 def build_proxy_api_handler(
@@ -26,10 +22,9 @@ def build_proxy_api_handler(
     async def proxy_api(request: Request) -> Response:
         subpath = request.path_params.get("rest", "")
         target_path = f"/api/{subpath}"
-        if request.url.query:
-            target_url = f"{target_path}?{request.url.query}"
-        else:
-            target_url = target_path
+        target_url = (
+            f"{target_path}?{request.url.query}" if request.url.query else target_path
+        )
 
         method = request.method
         body = await request.body() if method not in {"GET", "HEAD"} else b""
@@ -39,62 +34,14 @@ def build_proxy_api_handler(
             or "text/event-stream" in request.headers.get("accept", "")
         )
         if is_sse_request and method == "GET":
-            try:
-                upstream_stream = await send_stateless(
-                    deps.upstream_http,
-                    "GET",
-                    target_url,
-                    forwarded_headers(request),
-                    stream=True,
-                )
-            except httpx.HTTPError:
-                return JSONResponse(
-                    {"error": "Upstream Fizgig unavailable"}, status_code=502
-                )
-
-            if upstream_stream.status_code != 200:
-                err_body = await upstream_stream.aread()
-                await upstream_stream.aclose()
-                resp = Response(
-                    content=err_body,
-                    status_code=upstream_stream.status_code,
-                    media_type=upstream_stream.headers.get(
-                        "content-type", "application/json"
-                    ),
-                )
-                append_upstream_cookies(resp, upstream_stream)
-                return resp
-
-            async def event_generator() -> AsyncIterator[bytes]:
-                try:
-                    async for chunk in upstream_stream.aiter_raw():
-                        yield chunk
-                finally:
-                    await upstream_stream.aclose()
-
-            stream_resp = StreamingResponse(
-                event_generator(),
-                status_code=200,
-                headers={
-                    "Content-Type": upstream_stream.headers.get(
-                        "content-type", "text/event-stream"
-                    ),
-                    "Cache-Control": "no-cache, no-transform",
-                    "X-Accel-Buffering": "no",
-                },
+            return await proxy_sse_stream(
+                deps.upstream_http, target_url, forwarded_headers(request)
             )
-            append_upstream_cookies(stream_resp, upstream_stream)
-            return stream_resp
 
-        try:
-            upstream_res = await send_stateless(
-                deps.upstream_http,
-                method,
-                target_url,
-                forwarded_headers(request),
-                content=body if body else None,
-            )
-        except httpx.HTTPError:
+        upstream_res = await proxy_http_exchange(
+            deps.upstream_http, method, target_url, forwarded_headers(request), body
+        )
+        if upstream_res is None:
             return JSONResponse(
                 {"error": "Upstream Fizgig unavailable"}, status_code=502
             )

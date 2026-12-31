@@ -6,12 +6,14 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from .._client import FizgigAPI, Json
+from podling.integrations.fizgig.schemas import Json
+
+from ..api_bridge import McpApiBridge
 
 
 def register_training_tools(
     server: MCPServer,
-    api: FizgigAPI,
+    api: McpApiBridge,
     read: ToolAnnotations,
     write: ToolAnnotations,
 ) -> None:

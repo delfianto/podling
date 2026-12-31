@@ -16,15 +16,16 @@ from starlette.routing import Route
 from starlette.types import ASGIApp
 
 from podling.core.config import McpConfig
+from podling.integrations.fizgig.client import FizgigAPI, FizgigClientError
 
-from ._client import FizgigAPI
+from .api_bridge import McpApiBridge
 from .auth import BearerAuth, build_transport_security
 from .tools import register_all_tools
 
 
 def create_server(api: FizgigAPI) -> MCPServer:
     server = MCPServer("Fizgig")
-    register_all_tools(server, api)
+    register_all_tools(server, McpApiBridge(api))
     return server
 
 
@@ -46,7 +47,7 @@ def create_app(api: FizgigAPI, token: str, allowed_hosts: list[str]) -> ASGIApp:
     async def health(_request: Request) -> JSONResponse:
         try:
             await api.request("run")
-        except (httpx.HTTPError, ToolError):
+        except (httpx.HTTPError, ToolError, FizgigClientError):
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ok"})
 

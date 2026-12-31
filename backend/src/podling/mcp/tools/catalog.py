@@ -8,7 +8,7 @@ from pathlib import Path
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
-from .._client import Json
+from podling.integrations.fizgig.schemas import Json
 
 
 def register_catalog_tools(server: MCPServer, read: ToolAnnotations) -> None:
