@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useComposerStore } from "../store/composer";
 import { useRunStore } from "@/features/cockpit";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 import { evaluateVramHeadroom, resolveAvailableGpus } from "@/shared/utils/hardware";
 
 export function useTrainingDevice() {

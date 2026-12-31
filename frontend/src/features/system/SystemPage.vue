@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "./store/system";
 import { useRunStore } from "@/features/cockpit";
-import SystemErgonomicsCard from "@/components/system/SystemErgonomicsCard.vue";
-import SystemHardwareTelemetryCard from "@/components/system/SystemHardwareTelemetryCard.vue";
-import SystemModelCatalogCard from "@/components/system/SystemModelCatalogCard.vue";
-import SystemResolvedPathsCard from "@/components/system/SystemResolvedPathsCard.vue";
+import SystemErgonomicsCard from "./SystemErgonomicsCard.vue";
+import SystemHardwareTelemetryCard from "./SystemHardwareTelemetryCard.vue";
+import SystemModelCatalogCard from "./SystemModelCatalogCard.vue";
+import SystemResolvedPathsCard from "./SystemResolvedPathsCard.vue";
 
 const systemStore = useSystemStore();
 const runStore = useRunStore();

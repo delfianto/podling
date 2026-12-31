@@ -22,7 +22,11 @@ export function createAppRouter(): Router {
         name: "workbench",
         component: () => import("@/features/workbench/WorkbenchPage.vue"),
       },
-      { path: "/system", name: "system", component: () => import("@/pages/SystemPage.vue") },
+      {
+        path: "/system",
+        name: "system",
+        component: () => import("@/features/system/SystemPage.vue"),
+      },
     ],
   });
 }

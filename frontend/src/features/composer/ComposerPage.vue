@@ -10,7 +10,7 @@ import ComposerHeaderBar from "./ComposerHeaderBar.vue";
 import SubmitQueueModal from "./submission/SubmitQueueModal.vue";
 import { useComposerStore } from "./store/composer";
 import { useSchemaStore } from "./store/schema";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 
 const composerMode = useWorkspaceTab("mode", ["essential", "expert"]);
 const { openQueue, showQueueModal, submitting, submit } = useTrainingActions();

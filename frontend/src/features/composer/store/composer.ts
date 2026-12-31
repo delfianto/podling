@@ -8,7 +8,7 @@ import { toPrimitiveString } from "@/shared/utils/format";
 import { estimateVramGb } from "@/shared/utils/hardware";
 import { useRunStore } from "@/features/cockpit";
 import { useSchemaStore } from "./schema";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 
 const planSchema = z.looseObject({
   ok: z.boolean().optional(),

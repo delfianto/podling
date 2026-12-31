@@ -16,7 +16,7 @@ import TopTelemetryBar from "./TopTelemetryBar.vue";
 import { apiPost, hasContainerCsrfToken } from "@/shared/api/client";
 import { useComposerStore } from "@/features/composer";
 import { useRunStore } from "@/features/cockpit";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 
 const emit = defineEmits<{
   (e: "logged-out"): void;

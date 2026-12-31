@@ -11,7 +11,7 @@ import SchemaSplitControl from "./SchemaSplitControl.vue";
 import { isCheckboxValueChecked, isNumericFieldRow, shortenToggleLabel } from "./schema-field-meta";
 import { formatDecimal } from "@/shared/utils/format";
 import { useComposerStore } from "../store/composer";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 
 const props = defineProps<{
   row: SchemaRow;

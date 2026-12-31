@@ -3,7 +3,7 @@ import { computed, inject } from "vue";
 import { ArrowRight, CheckCircle2, FolderGit2, Package, RefreshCw } from "@lucide/vue";
 import { OPEN_BUNDLE_IN_COMPOSER_KEY } from "@/shared/navigation/workspace-bridges";
 import { BaseBadge, BaseButton, BaseCard } from "@/shared/ui";
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "./store/system";
 
 const systemStore = useSystemStore();
 const openBundle = inject(OPEN_BUNDLE_IN_COMPOSER_KEY, async () => {});

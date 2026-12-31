@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Sun, Moon } from "@lucide/vue";
 import { BaseCard, BasePillGroup, BaseToggle } from "@/shared/ui";
-import { useSystemStore, type Appearance, type UiDensity, type FontScale } from "@/stores/system";
+import { useSystemStore, type Appearance, type UiDensity, type FontScale } from "./store/system";
 const system = useSystemStore();
 </script>
 <template>

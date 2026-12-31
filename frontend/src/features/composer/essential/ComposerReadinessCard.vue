@@ -5,7 +5,7 @@ import { BaseSelect } from "@/shared/ui";
 import { useTrainingDevice } from "../submission/use-training-device";
 import { useComposerStore } from "../store/composer";
 
-import { useSystemStore } from "@/stores/system";
+import { useSystemStore } from "@/features/system";
 
 const { selectedGpu, availableGpus, vramStatus } = useTrainingDevice();
 const systemStore = useSystemStore();
