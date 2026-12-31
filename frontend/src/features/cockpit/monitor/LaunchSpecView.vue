@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { Check, Code2, Copy, ListFilter } from "@lucide/vue";
 import { BasePillGroup } from "@/shared/ui";
-import { splitSamplePrompts } from "@/shared/utils/format";
+import { formatDecimal, splitSamplePrompts } from "@/shared/utils/format";
 
 const props = defineProps<{
   values: Record<string, unknown> | null;
@@ -209,6 +209,8 @@ function humanizeKey(key: string): string {
   );
 }
 
+const NUMERIC_STRING_RE = /^[+-]?\d+(\.\d+)?(?:e[+-]?\d+)?$/i;
+
 function formatEntry(key: string, value: unknown): SpecEntry {
   if (key === "SAMPLE_PROMPT") {
     return { key, label: humanizeKey(key), value, kind: "prompts" };
@@ -216,15 +218,21 @@ function formatEntry(key: string, value: unknown): SpecEntry {
   if (typeof value === "boolean") {
     return { key, label: humanizeKey(key), value, kind: "bool" };
   }
-  if (typeof value === "number") {
+  if (
+    typeof value === "number" ||
+    (typeof value === "string" && NUMERIC_STRING_RE.test(value.trim()))
+  ) {
     return { key, label: humanizeKey(key), value, kind: "mono" };
   }
   return { key, label: humanizeKey(key), value, kind: "text" };
 }
 
 function formatScalar(val: unknown): string {
-  if (typeof val === "number") return String(val);
-  if (typeof val === "string") return val;
+  if (typeof val === "number") return formatDecimal(val);
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    return NUMERIC_STRING_RE.test(trimmed) ? formatDecimal(trimmed) : val;
+  }
   return JSON.stringify(val);
 }
 
