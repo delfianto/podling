@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
-import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
+import { ArrowRight, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "../../store/run";
 import { DATASETS_LIST_KEY, ACTIVE_CAPTION_JOB_KEY } from "@/shared/navigation/workspace-bridges";
@@ -12,13 +12,7 @@ import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
 import { apiGet, thumbUrl } from "@/shared/api/client";
 import { formatBytes } from "@/shared/utils/format";
 
-defineProps<{
-  sessionDismissed: boolean;
-  lastRunLora?: string;
-}>();
-
 const emit = defineEmits<{
-  (e: "restore-session"): void;
   (e: "inspect", run: HistoricalRun): void;
   (e: "view-history"): void;
 }>();
@@ -102,12 +96,6 @@ watch(
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <BaseButton
-          v-if="sessionDismissed && lastRunLora"
-          variant="outline"
-          @click="emit('restore-session')"
-          ><RotateCcw class="size-4" />Reopen {{ lastRunLora }}</BaseButton
-        >
         <BaseButton variant="primary" @click="$router.push('/composer')"
           ><Plus class="size-4" />New training run</BaseButton
         >

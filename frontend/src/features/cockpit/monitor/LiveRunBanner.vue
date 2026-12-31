@@ -29,7 +29,6 @@ const emit = defineEmits<{
     },
   ): void;
   (e: "dismiss"): void;
-  (e: "restore-session"): void;
   (e: "inspect", run: HistoricalRun): void;
   (e: "view-history"): void;
   (e: "return-to-live"): void;
@@ -68,13 +67,6 @@ const runStore = useRunStore();
     />
 
     <!-- STATE 5: Standby / Idle Banner -->
-    <StandbyBanner
-      v-else
-      :session-dismissed="sessionDismissed"
-      :last-run-lora="runStore.run?.lora"
-      @restore-session="emit('restore-session')"
-      @inspect="emit('inspect', $event)"
-      @view-history="emit('view-history')"
-    />
+    <StandbyBanner v-else @inspect="emit('inspect', $event)" @view-history="emit('view-history')" />
   </div>
 </template>
