@@ -50,15 +50,17 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
     silent = false,
     folder = selectedFolder.value,
   ): Promise<boolean> {
+    const loaded = entries.value;
     const caption = editedCaptions.value[item.path] ?? item.caption;
     try {
-      await apiPost("/api/captions/save", {
+      const result = await apiPost<{ ok?: boolean }>("/api/captions/save", {
         folder,
         path: item.path,
         name: item.name,
         caption,
       });
-      if (selectedFolder.value !== folder) return true;
+      if (result.ok === false) throw new Error("Caption was not saved");
+      if (selectedFolder.value !== folder || entries.value !== loaded) return true;
       // Keep any edits (including undo) made while the request was in flight.
       const latest = editedCaptions.value[item.path] ?? item.caption;
       item.caption = caption;
@@ -81,13 +83,14 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
     if (!dirtyPaths.value.size || savingAll.value) return;
     savingAll.value = true;
 
-    const itemsToSave = entries.value.filter((item) => dirtyPaths.value.has(item.path));
+    const loaded = entries.value;
+    const itemsToSave = loaded.filter((item) => dirtyPaths.value.has(item.path));
 
     let saved = 0;
     const batchSize = 8;
     try {
       for (let i = 0; i < itemsToSave.length; i += batchSize) {
-        if (selectedFolder.value !== folder) break;
+        if (selectedFolder.value !== folder || entries.value !== loaded) break;
         const batch = itemsToSave.slice(i, i + batchSize);
         const results = await Promise.all(batch.map((item) => saveCaption(item, true, folder)));
         for (const ok of results) {

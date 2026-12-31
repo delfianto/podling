@@ -54,7 +54,7 @@ export function useBlockWeights(path: Ref<string>) {
   );
   function setCategoryMaster(catId: string, val: number): void {
     const cat = categories.value.find((c) => c.id === catId);
-    if (!cat) return;
+    if (!cat || !Number.isFinite(val)) return;
     const clamped = Math.max(0, Math.min(2, Number(val.toFixed(2))));
     cat.master = clamped;
     const idSet = new Set(cat.blockIds);
@@ -67,7 +67,7 @@ export function useBlockWeights(path: Ref<string>) {
 
   function setSingleBlock(index: number, val: number): void {
     const blk = blocks.value[index];
-    if (!blk) return;
+    if (!blk || !Number.isFinite(val)) return;
     blk.weight = Math.max(0, Math.min(2, Number(val.toFixed(2))));
   }
 

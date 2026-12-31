@@ -26,3 +26,29 @@ describe("dataset grid", () => {
     expect(gridRange(10000, strip.columns, strip.stride, 0, 390).end).toBe(5);
   });
 });
+
+it("covers every intersecting row with bounded overscan across sizes, modes and partial rows", () => {
+  for (const mode of ["strip", "sheet", "captions"] as const) {
+    for (const width of [320, 440, 801, 1440, 3840]) {
+      const { columns, stride, cellWidth, cellHeight, horizontal } = gridLayout(mode, width);
+      const cell = horizontal ? cellWidth : cellHeight;
+      const count = 103;
+      for (const extent of [1, cell, 719]) {
+        const max = Math.max(0, Math.ceil(count / columns) * stride - extent);
+        for (const offset of [0, cell - 1, stride, stride + 1, max / 2, max].filter(
+          (x) => x <= max,
+        )) {
+          const { start, end } = gridRange(count, columns, stride, offset, extent);
+          const visible = Array.from({ length: count }, (_, index) => index).filter((i) => {
+            const edge = Math.floor(i / columns) * stride;
+            return edge + cell > offset && edge < offset + extent;
+          });
+          expect(start).toBeGreaterThanOrEqual(0);
+          expect(end).toBeLessThanOrEqual(count);
+          expect(visible.every((i) => i >= start && i < end)).toBe(true);
+          expect(end - start).toBeLessThanOrEqual(visible.length + 6 * columns);
+        }
+      }
+    }
+  }
+});
