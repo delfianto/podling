@@ -10,6 +10,8 @@ import httpx2 as httpx
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
+from podling.domains.telemetry.collector import extract_accepted_cuda_device
+
 from ..dependencies import GatewayDependencies
 from ..middleware.session import (
     append_upstream_cookies,
@@ -105,19 +107,9 @@ def build_proxy_api_handler(
                 res_headers[h_name] = h_val
 
         if target_path == "/api/prefs" and upstream_res.status_code == 200:
-            with contextlib.suppress(ValueError, TypeError, KeyError):
-                prefs_data = json.loads(content_bytes)
-                if (
-                    not isinstance(prefs_data, dict)
-                    or prefs_data.get("error")
-                    or prefs_data.get("ok") is False
-                ):
-                    prefs_data = {}
-                elif method == "POST" and body and "cuda_device" not in prefs_data:
-                    prefs_data = json.loads(body)["changes"]
-                saved_cuda = int(prefs_data["cuda_device"])
-                if saved_cuda >= 0:
-                    deps.telemetry.active_cuda_device = saved_cuda
+            saved_cuda = extract_accepted_cuda_device(content_bytes, body, method)
+            if saved_cuda is not None:
+                deps.telemetry.active_cuda_device = saved_cuda
 
         if target_path == "/api/stats" and upstream_res.status_code == 200:
             with contextlib.suppress(ValueError, TypeError):
@@ -125,26 +117,7 @@ def build_proxy_api_handler(
                 if isinstance(stats_data, dict):
                     gpus = await deps.telemetry.get_gpus()
                     cpu = deps.telemetry.get_cpu()
-                    if gpus:
-                        stats_data["gpus"] = gpus
-                        selected = next(
-                            (
-                                g
-                                for g in gpus
-                                if g["index"] == deps.telemetry.active_cuda_device
-                            ),
-                            gpus[0],
-                        )
-                        stats_data["gpu_util"] = selected["util"]
-                        stats_data["gpu_temp"] = selected["temp"]
-                        if (
-                            not stats_data.get("device_name")
-                            or stats_data.get("device_name") == "GPU"
-                        ):
-                            stats_data["device_name"] = selected["name"]
-                    stats_data["cpu"] = cpu
-                    stats_data["cpu_util"] = cpu["util"]
-                    stats_data["cpu_temp"] = cpu["temp"]
+                    deps.telemetry.enrich_stats(stats_data, gpus, cpu)
                     content_bytes = json.dumps(stats_data).encode("utf-8")
                     res_headers["content-type"] = "application/json"
 

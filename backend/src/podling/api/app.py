@@ -13,8 +13,8 @@ from starlette.routing import Route
 
 from podling.caption_jobs import CaptionJobs
 from podling.core.config import GatewayConfig
+from podling.domains.telemetry.collector import TelemetryCollector
 
-from ._telemetry import TelemetryCollector
 from .dependencies import GatewayDependencies
 from .routes.captioning import build_caption_api_handler
 from .routes.catalog import build_local_bundles_handler
