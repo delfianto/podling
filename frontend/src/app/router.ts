@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type Router } from "vue-router";
-import CockpitPage from "@/pages/CockpitPage.vue";
+import CockpitPage from "@/features/cockpit/CockpitPage.vue";
 
 export function createAppRouter(): Router {
   return createRouter({

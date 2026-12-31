@@ -15,7 +15,7 @@ import LoginGateScreen from "./LoginGateScreen.vue";
 import { PlanOverlayPopup } from "@/shared/ui";
 import { usePlanOverlayStore } from "./overlay";
 import { useComposerStore, useSchemaStore } from "@/features/composer";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { useSystemStore } from "@/stores/system";
 
 const router = useRouter();

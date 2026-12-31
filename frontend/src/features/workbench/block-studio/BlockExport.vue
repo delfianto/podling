@@ -4,7 +4,7 @@ import { Save } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiPost } from "@/shared/api/client";
 import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { type StudioBlockItem } from "./block-layout";
 const props = defineProps<{
   selectedLoraPath: string;

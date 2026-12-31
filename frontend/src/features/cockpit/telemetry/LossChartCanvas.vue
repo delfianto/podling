@@ -3,6 +3,22 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { type LossDataPoint } from "@/shared/types";
 import { BaseToggle } from "@/shared/ui";
 import { formatLearnRate } from "@/shared/utils/format";
+import {
+  buildDecimatedSvgPath,
+  computeLossYTicks,
+  hoverIndexFromRelativeX,
+  LOSS_CHART_HEIGHT,
+  LOSS_CHART_PAD,
+  xForStep,
+  yForLoss,
+} from "./loss-geometry";
+import {
+  collectEpochTicks,
+  computeLossBounds,
+  computeSmoothedLoss,
+  decimateEpochTicks,
+  findBestLossMarker,
+} from "./loss-series";
 
 const props = defineProps<{
   points: LossDataPoint[];
@@ -23,10 +39,9 @@ const hoverIndex = ref<number | null>(null);
 
 const containerRef = ref<HTMLDivElement | null>(null);
 const chartWidth = ref<number>(800);
-const height = 240;
-const pad = { top: 18, right: 36, bottom: 32, left: 56 };
+const height = LOSS_CHART_HEIGHT;
+const pad = LOSS_CHART_PAD;
 const plotW = computed(() => Math.max(100, chartWidth.value - pad.left - pad.right));
-const plotH = height - pad.top - pad.bottom;
 
 let resizeObserver: ResizeObserver | null = null;
 
@@ -53,170 +68,53 @@ onUnmounted(() => {
   resizeObserver = null;
 });
 
-const smoothedSeries = computed<number[]>(() => {
-  const pts = props.points;
-  if (pts.length === 0) return [];
-  const alpha = 1 - Math.min(0.95, Math.max(0, smoothing.value));
-  const out: number[] = [];
-  let ema = pts[0]?.loss ?? 0;
-  for (const pt of pts) {
-    ema = alpha * pt.loss + (1 - alpha) * ema;
-    out.push(ema);
-  }
-  return out;
-});
+const smoothedSeries = computed(() => computeSmoothedLoss(props.points, smoothing.value));
+const bounds = computed(() => computeLossBounds(props.points, clipOutliers.value));
 
-const bounds = computed(() => {
-  const pts = props.points;
-  if (pts.length === 0) {
-    return { minStep: 0, maxStep: 100, minLoss: 0, maxLoss: 1 };
-  }
-  const steps = pts.map((p) => p.step);
-  const minStep = Math.min(...steps);
-  const maxStep = Math.max(minStep + 1, ...steps);
+const rawPath = computed(() =>
+  buildDecimatedSvgPath(
+    props.points,
+    props.points.map((p) => p.loss),
+    chartWidth.value,
+    bounds.value,
+    plotW.value,
+    logScale.value,
+  ),
+);
 
-  let losses = pts.map((p) => Math.max(1e-6, p.loss));
-  if (clipOutliers.value && losses.length > 12) {
-    const sorted = losses.toSorted((a, b) => a - b);
-    const p97 = sorted[Math.floor(sorted.length * 0.97)] ?? sorted[sorted.length - 1] ?? 1;
-    losses = losses.map((v) => Math.min(v, p97 * 1.15));
-  }
-
-  const minLoss = Math.min(...losses);
-  const maxLoss = Math.max(minLoss * 1.05 + 1e-5, ...losses);
-  return { minStep, maxStep, minLoss, maxLoss };
-});
-
-function xForStep(step: number): number {
-  const { minStep, maxStep } = bounds.value;
-  return pad.left + ((step - minStep) / (maxStep - minStep)) * plotW.value;
-}
-
-function yForLoss(lossVal: number): number {
-  const { minLoss, maxLoss } = bounds.value;
-  const clamped = Math.max(minLoss, Math.min(maxLoss, Math.max(1e-6, lossVal)));
-  if (logScale.value && minLoss > 0) {
-    const lMin = Math.log10(minLoss);
-    const lMax = Math.log10(maxLoss);
-    const ratio = (Math.log10(clamped) - lMin) / Math.max(1e-6, lMax - lMin);
-    return pad.top + (1 - ratio) * plotH;
-  }
-  const ratio = (clamped - minLoss) / Math.max(1e-6, maxLoss - minLoss);
-  return pad.top + (1 - ratio) * plotH;
-}
-
-const rawPath = computed(() => {
-  const pts = props.points;
-  if (pts.length < 2) return "";
-  const maxSegments = Math.max(400, Math.floor(chartWidth.value));
-  const stride = Math.max(1, Math.floor(pts.length / maxSegments));
-  const cmds: string[] = [];
-  for (let i = 0; i < pts.length; i += stride) {
-    const pt = pts[i];
-    if (!pt) continue;
-    const x = xForStep(pt.step).toFixed(1);
-    const y = yForLoss(pt.loss).toFixed(1);
-    cmds.push(`${cmds.length === 0 ? "M" : "L"}${x},${y}`);
-  }
-  return cmds.join(" ");
-});
-
-const smoothPath = computed(() => {
-  const pts = props.points;
-  const sm = smoothedSeries.value;
-  if (pts.length < 2) return "";
-  const maxSegments = Math.max(400, Math.floor(chartWidth.value));
-  const stride = Math.max(1, Math.floor(pts.length / maxSegments));
-  const cmds: string[] = [];
-  for (let i = 0; i < pts.length; i += stride) {
-    const pt = pts[i];
-    const sVal = sm[i];
-    if (!pt || sVal === undefined) continue;
-    const x = xForStep(pt.step).toFixed(1);
-    const y = yForLoss(sVal).toFixed(1);
-    cmds.push(`${cmds.length === 0 ? "M" : "L"}${x},${y}`);
-  }
-  return cmds.join(" ");
-});
+const smoothPath = computed(() =>
+  buildDecimatedSvgPath(
+    props.points,
+    smoothedSeries.value,
+    chartWidth.value,
+    bounds.value,
+    plotW.value,
+    logScale.value,
+  ),
+);
 
 const bestSmoothedMarker = computed(() => {
-  const pts = props.points;
-  if (pts.length === 0) return null;
-  const sm = showSmooth.value ? smoothedSeries.value : pts.map((p) => p.loss);
-  if (sm.length === 0) return null;
-  let bestIdx = 0;
-  for (let i = 1; i < sm.length; i++) {
-    if ((sm[i] ?? Infinity) < (sm[bestIdx] ?? Infinity)) {
-      bestIdx = i;
-    }
-  }
-  const pt = pts[bestIdx];
-  const val = sm[bestIdx];
-  if (!pt || val === undefined) return null;
+  const best = findBestLossMarker(props.points, smoothedSeries.value, showSmooth.value);
+  if (!best) return null;
   return {
-    x: xForStep(pt.step),
-    y: yForLoss(val),
-    step: pt.step,
-    epoch: pt.epoch,
-    loss: val,
-    isEma: showSmooth.value,
+    ...best,
+    x: xForStep(best.step, bounds.value, plotW.value),
+    y: yForLoss(best.loss, bounds.value, logScale.value),
   };
 });
 
-const epochTicks = computed(() => {
-  const pts = props.points;
-  if (pts.length === 0) return [];
-  const seen = new Set<number>();
-  const ticks: Array<{ epoch: number; x: number; step: number }> = [];
-  for (const pt of pts) {
-    if (typeof pt.epoch === "number" && pt.epoch > 0 && !seen.has(pt.epoch)) {
-      seen.add(pt.epoch);
-      ticks.push({
-        epoch: pt.epoch,
-        step: pt.step,
-        x: xForStep(pt.step),
-      });
-    }
-  }
-  return ticks;
-});
+const labeledEpochTicks = computed(() =>
+  decimateEpochTicks(
+    collectEpochTicks(props.points).map((t) => ({
+      epoch: t.epoch,
+      step: t.step,
+      x: xForStep(t.step, bounds.value, plotW.value),
+    })),
+    plotW.value,
+  ),
+);
 
-const labeledEpochTicks = computed(() => {
-  const all = epochTicks.value;
-  if (all.length === 0) return [];
-  const minLabelGapPx = 36;
-  const maxLabels = Math.max(2, Math.floor(plotW.value / minLabelGapPx));
-  if (all.length <= maxLabels) {
-    return all.map((t) => ({ epoch: t.epoch, step: t.step, x: t.x, showLabel: true }));
-  }
-
-  // Pick a clean human stride (2, 5, 10, 20, 25, 50) so labels stay evenly spaced
-  const rawStep = Math.ceil(all.length / maxLabels);
-  const niceSteps = [2, 3, 5, 10, 15, 20, 25, 50, 100];
-  const stride = niceSteps.find((s) => s >= rawStep) ?? rawStep;
-
-  let lastLabeledX = -Infinity;
-  return all.map((t, idx) => {
-    const isMilestone = idx === 0 || idx === all.length - 1 || t.epoch % stride === 0;
-    const fits = t.x - lastLabeledX >= minLabelGapPx;
-    if (isMilestone && fits) {
-      lastLabeledX = t.x;
-      return { epoch: t.epoch, step: t.step, x: t.x, showLabel: true };
-    }
-    return { epoch: t.epoch, step: t.step, x: t.x, showLabel: false };
-  });
-});
-
-const yTicks = computed(() => {
-  const { minLoss, maxLoss } = bounds.value;
-  return [0, 0.25, 0.5, 0.75, 1].map((t) => {
-    const val = minLoss + (maxLoss - minLoss) * (1 - t);
-    return {
-      y: pad.top + t * plotH,
-      label: val.toFixed(4),
-    };
-  });
-});
+const yTicks = computed(() => computeLossYTicks(bounds.value));
 
 const hoveredPoint = computed(() => {
   if (hoverIndex.value === null) return null;
@@ -226,8 +124,8 @@ const hoveredPoint = computed(() => {
   return {
     ...pt,
     smoothed: sm ?? pt.loss,
-    x: xForStep(pt.step),
-    y: yForLoss(sm ?? pt.loss),
+    x: xForStep(pt.step, bounds.value, plotW.value),
+    y: yForLoss(sm ?? pt.loss, bounds.value, logScale.value),
   };
 });
 
@@ -235,19 +133,9 @@ function onMouseMove(ev: MouseEvent): void {
   const svg = ev.currentTarget as SVGSVGElement;
   const rect = svg.getBoundingClientRect();
   const relX = ((ev.clientX - rect.left) / rect.width) * chartWidth.value;
-  if (relX < pad.left || relX > chartWidth.value - pad.right || props.points.length === 0) {
-    hoverIndex.value = null;
-    emit("hoverEpoch", null);
-    return;
-  }
-  const ratio = (relX - pad.left) / plotW.value;
-  const idx = Math.min(
-    props.points.length - 1,
-    Math.max(0, Math.round(ratio * (props.points.length - 1))),
-  );
+  const idx = hoverIndexFromRelativeX(relX, chartWidth.value, plotW.value, props.points.length);
   hoverIndex.value = idx;
-  const ep = props.points[idx]?.epoch ?? null;
-  emit("hoverEpoch", ep);
+  emit("hoverEpoch", idx === null ? null : (props.points[idx]?.epoch ?? null));
 }
 
 function onMouseLeave(): void {

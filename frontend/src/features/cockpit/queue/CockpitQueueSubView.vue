@@ -3,7 +3,7 @@ import { computed, inject } from "vue";
 import { ArrowDown, ArrowRight, ArrowUp, Pause, Play, Trash2 } from "@lucide/vue";
 import { COMPOSER_DRAFT_SUMMARY_KEY } from "@/shared/navigation/workspace-bridges";
 import { BaseButton } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "../store/run";
 
 const runStore = useRunStore();
 const draft = inject(

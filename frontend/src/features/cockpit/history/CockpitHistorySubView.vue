@@ -5,7 +5,7 @@ import { type HistoricalRun } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
 import { formatDecimal, formatLearnRate, formatLoss } from "@/shared/utils/format";
 import { runDuration, runMetrics } from "./run-history";
-import RunLossTrend from "./RunLossTrend.vue";
+import RunLossTrend from "../monitor/RunLossTrend.vue";
 
 const props = defineProps<{ historicalRuns: HistoricalRun[] }>();
 const emit = defineEmits<{ inspect: [item: HistoricalRun]; clone: [item: HistoricalRun] }>();

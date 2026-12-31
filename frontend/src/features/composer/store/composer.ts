@@ -6,7 +6,7 @@ import { type FormStateResponse, type PlanValidationResponse } from "./composer-
 import { apiGet, apiPost } from "@/shared/api/client";
 import { toPrimitiveString } from "@/shared/utils/format";
 import { estimateVramGb } from "@/shared/utils/hardware";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { useSchemaStore } from "./schema";
 import { useSystemStore } from "@/stores/system";
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useSystemStore } from "@/stores/system";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import SystemErgonomicsCard from "@/components/system/SystemErgonomicsCard.vue";
 import SystemHardwareTelemetryCard from "@/components/system/SystemHardwareTelemetryCard.vue";
 import SystemModelCatalogCard from "@/components/system/SystemModelCatalogCard.vue";

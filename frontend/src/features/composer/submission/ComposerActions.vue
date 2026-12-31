@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { AlertTriangle, Cpu, Info, ListPlus, Play, ShieldCheck } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
 import { useComposerStore } from "../store/composer";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { useTrainingDevice } from "./use-training-device";
 import { useTrainingDataset } from "./use-training-dataset";
 

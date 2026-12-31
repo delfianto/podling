@@ -2,7 +2,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { type HistoricalRun } from "@/shared/types";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "../store/run";
 
 export function useCockpitSession() {
   const run = useRunStore();

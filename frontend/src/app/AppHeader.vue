@@ -15,7 +15,7 @@ import { BaseButton } from "@/shared/ui";
 import TopTelemetryBar from "./TopTelemetryBar.vue";
 import { apiPost, hasContainerCsrfToken } from "@/shared/api/client";
 import { useComposerStore } from "@/features/composer";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { useSystemStore } from "@/stores/system";
 
 const emit = defineEmits<{

@@ -7,7 +7,7 @@ import { apiGet, apiPost } from "@/shared/api/client";
 import { royaleImageUrl } from "../shared/workbench-urls";
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect } from "@/shared/ui";
 import { useWorkbenchStatus } from "../shared/use-workbench-status";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 
 defineProps<{
   checkpoints: CheckpointItem[];

@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "../../store/run";
 import { DATASETS_LIST_KEY } from "@/shared/navigation/workspace-bridges";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
 import { type HistoricalRun } from "@/shared/types";

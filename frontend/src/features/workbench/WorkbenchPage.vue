@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import WorkbenchBlockProfiler from "./profiler/WorkbenchBlockProfiler.vue";
 import WorkbenchBlockStudio from "./block-studio/WorkbenchBlockStudio.vue";
 import WorkbenchHeaderBar from "./shared/WorkbenchHeaderBar.vue";

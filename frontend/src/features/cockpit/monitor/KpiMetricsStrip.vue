@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { type HistoricalRun, type LossDataPoint, type RunProgress } from "@shared/types";
-import { formatLearnRate, formatLoss } from "@/utils";
+import { type HistoricalRun, type LossDataPoint, type RunProgress } from "@/shared/types";
+import { formatLearnRate, formatLoss } from "@/shared/utils/format";
 
 const props = defineProps<{
   progress: RunProgress | null;

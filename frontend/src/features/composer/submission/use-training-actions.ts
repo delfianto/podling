@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { useComposerStore } from "../store/composer";
 import { usePlanOverlayStore } from "@/app/overlay";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 import { useTrainingDataset } from "./use-training-dataset";
 
 export function useTrainingActions() {

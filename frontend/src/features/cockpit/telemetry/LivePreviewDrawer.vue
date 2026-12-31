@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { AlertTriangle, RotateCcw, Sparkles } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { BaseButton, BaseInput, BaseModal } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "../store/run";
 
 const props = defineProps<{
   open: boolean;

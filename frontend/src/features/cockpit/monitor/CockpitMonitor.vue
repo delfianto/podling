@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { type HistoricalRun } from "@/shared/types";
-import { useRunStore } from "@/stores/run";
-import InspectorTabsCard from "@/components/cockpit/InspectorTabsCard.vue";
-import KpiMetricsStrip from "@/components/cockpit/KpiMetricsStrip.vue";
-import LiveRunBanner from "@/components/cockpit/LiveRunBanner.vue";
-import LivePreviewDrawer from "@/components/telemetry/LivePreviewDrawer.vue";
-import LossChartCanvas from "@/components/telemetry/LossChartCanvas.vue";
-import SampleMatrixGrid from "@/components/telemetry/SampleMatrixGrid.vue";
+import { useRunStore } from "../store/run";
+import InspectorTabsCard from "./InspectorTabsCard.vue";
+import KpiMetricsStrip from "./KpiMetricsStrip.vue";
+import LiveRunBanner from "./LiveRunBanner.vue";
+import LivePreviewDrawer from "../telemetry/LivePreviewDrawer.vue";
+import LossChartCanvas from "../telemetry/LossChartCanvas.vue";
+import SampleMatrixGrid from "../telemetry/SampleMatrixGrid.vue";
 import { splitSamplePrompts } from "@/shared/utils/format";
 const { inspectingHistoricalRun } = defineProps<{
   inspectingHistoricalRun: HistoricalRun | null;

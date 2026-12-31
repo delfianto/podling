@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/shared/api/client";
 import { profilerReportUrl } from "../shared/workbench-urls";
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect } from "@/shared/ui";
 import { useWorkbenchStatus } from "../shared/use-workbench-status";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 
 const props = defineProps<{
   selectedLoraPath: string;

@@ -4,16 +4,16 @@ import { useMediaQuery, useLocalStorage } from "@vueuse/core";
 import { Activity, Eye, History, ListOrdered, RefreshCw } from "@lucide/vue";
 import { CLONE_RUN_TO_COMPOSER_KEY } from "@/shared/navigation/workspace-bridges";
 import { type HistoricalRun } from "@/shared/types";
-import CockpitHistorySubView from "@/components/cockpit/CockpitHistorySubView.vue";
-import CockpitQueueSubView from "@/components/cockpit/CockpitQueueSubView.vue";
-import DismissSessionModal from "@/components/cockpit/DismissSessionModal.vue";
+import CockpitHistorySubView from "./history/CockpitHistorySubView.vue";
+import CockpitQueueSubView from "./queue/CockpitQueueSubView.vue";
+import DismissSessionModal from "./monitor/DismissSessionModal.vue";
 import { BaseButton, BasePillGroup } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "./store/run";
 
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
-import CockpitMonitor from "@/components/cockpit/CockpitMonitor.vue";
+import CockpitMonitor from "./monitor/CockpitMonitor.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
-import { useCockpitSession } from "@/composables/use-cockpit-session";
+import { useCockpitSession } from "./monitor/use-cockpit-session";
 
 const runStore = useRunStore();
 const cloneToComposer = inject(CLONE_RUN_TO_COMPOSER_KEY, () => {});

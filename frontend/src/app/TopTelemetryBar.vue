@@ -5,7 +5,7 @@ import { ChevronDown, Cpu } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
 import { formatBytes } from "@/shared/utils/format";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "@/features/cockpit";
 const run = useRunStore();
 const gpus = computed(() => resolveAvailableGpus(run.stats));
 </script>

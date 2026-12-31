@@ -5,7 +5,7 @@ import { type CheckpointItem, type HistoricalRun } from "@/shared/types";
 import { downloadUrl } from "@/shared/api/client";
 import { formatBytes } from "@/shared/utils/format";
 import { BasePillGroup } from "@/shared/ui";
-import { useRunStore } from "@/stores/run";
+import { useRunStore } from "../store/run";
 
 const props = defineProps<{
   checkpoints: CheckpointItem[];
