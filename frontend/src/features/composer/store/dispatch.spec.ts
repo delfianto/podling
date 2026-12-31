@@ -113,3 +113,36 @@ it("never treats a failure to apply a preset as a reset to defaults", async () =
   expect(composer.baselineValues).toEqual({ LORA_NAME: "old" });
   expect(composer.presetName).toBe("current");
 });
+
+it("keeps warning confirmation isolated per action and strips internal __* controls", async () => {
+  const composer = useComposerStore();
+  const calls = intercept(({ url }) =>
+    Response.json(
+      url.pathname === "/api/plan" ? { ...plan, warnings: ["review me"] } : { ok: true },
+    ),
+  );
+  // Read-only validatePlan never authorizes a dispatch confirmation.
+  await composer.validatePlan();
+  await expect(composer.submitStartTraining(true)).rejects.toThrow(/changed/i);
+
+  // Reviewing warnings for queue never authorizes start.
+  await composer.submitQueueTraining(false);
+  await expect(composer.submitStartTraining(true)).rejects.toThrow(/changed/i);
+  expect(calls.filter((c) => c.url.pathname === "/api/start")).toHaveLength(0);
+
+  // Internal __* controls from historical runs or direct edits never enter outbound payloads.
+  composer.loadFromHistoricalRun({
+    family: "krea2",
+    lora: "hist",
+    image_folder: "/datasets/one",
+    values: { LORA_NAME: "clean", __SAMPLE_LIVE: true },
+  });
+  composer.draftValues["__TEMP_CONTROL"] = "nope";
+  const cleanCalls = intercept(() => Response.json(plan));
+  await composer.validatePlan();
+  expect(cleanCalls[0].body).toEqual({
+    family: "krea2",
+    image_folder: "/datasets/one",
+    values: { LORA_NAME: "clean" },
+  });
+});

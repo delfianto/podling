@@ -106,8 +106,8 @@ Verified against `create_server(...).list_tools()` and locked by SHA-256 digest 
 ## 5. Safety & Storage Contracts
 
 ### 5.1 Training Dispatch & Queue Safety
-- Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings`. Missing or malformed results, `ok != true` without problems, or any outstanding problem/warning prevent submission.
-- `queue_training` rejects adding to an unheld queue unless `allow_dispatch=true`, and rechecks the queue hold after planning when `allow_dispatch=false`. Other clients can still modify the shared queue between the final read and upstream `queue/add`.
+- Both `start_training` and `queue_training` require a planner response with string lists for `problems` and `warnings` (normalized once via `podling.domains.training.validation.normalize_plan_response`). Missing or malformed results, `ok != true` without problems, or any outstanding problem/warning prevent submission.
+- `queue_training` rejects adding to an unheld queue unless `allow_dispatch=true`, and rechecks the queue hold after planning when `allow_dispatch=false`. `mutation_lock` serializes calls only within the MCP OS process; other clients (browser or external) can still modify the shared queue between the final read and upstream `queue/add` until upstream Fizgig offers an atomic conditional add protocol.
 - On timeout, disconnect, or transport failure during `FizgigAPI.request()`, the call fails immediately with an uncertain-outcome message instructing the caller to read status before retrying; mutating requests are never automatically replayed.
 
 ### 5.2 Dataset Captioning vs. Manual Caption Editing
