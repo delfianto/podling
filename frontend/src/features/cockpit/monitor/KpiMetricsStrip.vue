@@ -78,7 +78,7 @@ const learnRateDisplay = computed(() => {
     >
       <dt class="text-caption text-muted">{{ metric[0] }}</dt>
       <dd
-        class="font-mono-num text-xs font-semibold mt-1 break-words"
+        class="font-mono-num text-xs font-semibold mt-1 wrap-break-word"
         :class="{ 'text-primary': metric[0] === 'Loss' }"
       >
         {{ metric[1] }}
