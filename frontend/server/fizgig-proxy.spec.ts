@@ -276,6 +276,70 @@ describe("stateless Python gateway dev proxy", () => {
     expect(logins).toBe(1);
   });
 
+  it("streams /api/log incrementally, forwards cursor headers, and aborts upstream on disconnect", async () => {
+    let seenUrl = "";
+    let seenLastEventId = "";
+    let releaseSecond!: () => void;
+    let upstreamClosed!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const closedPromise = new Promise<void>((resolve) => {
+      upstreamClosed = resolve;
+    });
+
+    const gatewayUrl = await listen((req, res) => {
+      seenUrl = req.url ?? "";
+      seenLastEventId = String(req.headers["last-event-id"] ?? "");
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+      });
+      res.write("id: 43\ndata: chunk-one\n\n");
+      req.on("close", () => {
+        upstreamClosed();
+      });
+      void secondGate.then(() => {
+        if (!res.writableEnded) {
+          res.write("id: 44\ndata: chunk-two\n\n");
+          res.end();
+        }
+        return undefined;
+      });
+    });
+
+    const proxy = createFizgigRequestHandler({ apiUrl: gatewayUrl });
+    const proxyUrl = await listen((req, res) => {
+      void proxy(req, res, () => res.end("SPA"));
+    });
+
+    const ac = new AbortController();
+    const res = await fetch(`${proxyUrl}/api/log?since=42`, {
+      headers: { Accept: "text/event-stream", "Last-Event-ID": "evt-42" },
+      signal: ac.signal,
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+    const reader = res.body?.getReader();
+    expect(reader).toBeDefined();
+    const decoder = new TextDecoder();
+    const first = await reader?.read();
+    expect(decoder.decode(first?.value)).toBe("id: 43\ndata: chunk-one\n\n");
+    expect(seenUrl).toBe("/api/log?since=42");
+    expect(seenLastEventId).toBe("evt-42");
+
+    // Cancel client stream before second chunk releases, verifying upstream disconnects.
+    await reader?.cancel();
+    ac.abort();
+    await Promise.race([
+      closedPromise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Upstream SSE did not close on disconnect")), 2000),
+      ),
+    ]);
+    releaseSecond();
+  });
+
   it("escapes injected CSRF meta attributes and never mutates production HTML without ctx.server", () => {
     expect(injectCsrfMeta("<html><head></head></html>", 'tok"<>')).toContain(
       'content="tok&quot;&lt;&gt;"',
