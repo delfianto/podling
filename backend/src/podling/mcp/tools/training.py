@@ -19,6 +19,10 @@ from podling.domains.training.presets import (
     extract_family_defaults,
     suggest_lora_name,
 )
+from podling.domains.training.recommendations import TrainingGoal
+from podling.domains.training.recommendations import (
+    recommend_training_params as compute_training_recommendations,
+)
 from podling.domains.training.validation import (
     extract_family_allowed_keys,
     validate_family_field_allowlist,
@@ -198,6 +202,56 @@ def register_training_tools(
             "builtin": builtin,
             "user": user_presets,
             "next_action": f"Call build_training_config(family={family!r}, dataset=..., preset=...) to hydrate ready-to-submit values.",
+        }
+
+    @server.tool(annotations=read)
+    async def recommend_training_params(
+        family: str,
+        dataset: str = "",
+        image_count: int = 0,
+        face_crop_count: int = 0,
+        goal: TrainingGoal = "character",
+        batch_size: int = 1,
+        gradient_accumulation: int = 1,
+        prefer_high_res: bool = False,
+    ) -> Json:
+        """Compute deterministic LoRA hyperparameters (epochs, save cadence, LR, rank, MP) for a dataset and family."""
+        count = image_count
+        crops = face_crop_count
+        if dataset.strip():
+            root = _datasets_root()
+            target = root / dataset.strip()
+            if target.is_dir():
+                images = [
+                    p
+                    for p in target.iterdir()
+                    if p.is_file()
+                    and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+                ]
+                if count <= 0:
+                    count = len(images)
+                if crops <= 0:
+                    crops = sum(
+                        1 for p in images if p.name.lower().startswith("facecrop_")
+                    )
+        try:
+            rec = compute_training_recommendations(
+                family=family,
+                image_count=count,
+                goal=goal,
+                face_crop_count=crops,
+                batch_size=batch_size,
+                gradient_accumulation=gradient_accumulation,
+                prefer_high_res=prefer_high_res,
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from None
+        return {
+            **rec,
+            "next_action": (
+                f"Call build_training_config(family={family!r}, dataset={dataset!r}, "
+                f"overrides={rec['overrides']!r}) to hydrate ready-to-submit values."
+            ),
         }
 
     @server.tool(annotations=read)

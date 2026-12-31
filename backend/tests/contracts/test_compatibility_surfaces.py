@@ -42,7 +42,7 @@ import podling.runtime.supervisor as podling_supervisor
 from podling.mcp.auth import BearerAuth
 
 EXPECTED_TOOLS_SHA256 = (
-    "2b0d1f29256abdf69cc9080044175b035084b32597c49622cf3748e1b4ad5c6c"
+    "7f992a478683f456c52045a8fb9c6720bca8947dea7863a4d19523863f69184f"
 )
 LEGACY_READ_TOOLS = frozenset(
     {
@@ -96,6 +96,7 @@ EXPECTED_READ_TOOLS = LEGACY_READ_TOOLS | frozenset(
         "list_captions",
         "list_training_presets",
         "preview_dataset_prep",
+        "recommend_training_params",
         "test_face_detection",
     }
 )
@@ -137,7 +138,7 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
             server = mcp_server.create_server(podling_client.FizgigAPI(client, "pw"))
             tools = await server.list_tools()
 
-        self.assertEqual(len(tools), 57)
+        self.assertEqual(len(tools), 58)
         read_names = frozenset(
             t.name
             for t in tools
@@ -197,6 +198,7 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                         ("/api/v1/captioning/jobs", ["POST"]),
                         ("/api/v1/captioning/jobs/{job}", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/{job}/events", ["GET", "HEAD"]),
+                        ("/api/v1/captioning/jobs/{job}/images", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/{job}/cancel", ["POST"]),
                         ("/api/v1/captioning/jobs/{job}/apply", ["POST"]),
                         ("/ui-api/local/bundles", ["GET", "HEAD"]),
