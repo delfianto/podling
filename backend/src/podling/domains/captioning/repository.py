@@ -139,12 +139,41 @@ class CaptionRepository:
                 (result, job_id, name),
             )
 
-    def record_formatted(self, job_id: str, name: str, short: str, taggy: str) -> None:
+    def record_tagger(
+        self, job_id: str, name: str, tags_text: str, *, set_long_if_empty: bool
+    ) -> None:
         with self.connect() as database:
-            database.execute(
-                "UPDATE images SET short=?, taggy=? WHERE job=? AND name=?",
-                (short, taggy, job_id, name),
-            )
+            if set_long_if_empty:
+                database.execute(
+                    "UPDATE images SET taggy=?, long=COALESCE(long, ?) WHERE job=? AND name=?",
+                    (tags_text, tags_text, job_id, name),
+                )
+            else:
+                database.execute(
+                    "UPDATE images SET taggy=? WHERE job=? AND name=?",
+                    (tags_text, job_id, name),
+                )
+
+    def record_formatted(
+        self,
+        job_id: str,
+        name: str,
+        short: str,
+        taggy: str,
+        *,
+        preserve_existing_taggy: bool = False,
+    ) -> None:
+        with self.connect() as database:
+            if preserve_existing_taggy:
+                database.execute(
+                    "UPDATE images SET short=?, taggy=COALESCE(taggy, ?) WHERE job=? AND name=?",
+                    (short, taggy, job_id, name),
+                )
+            else:
+                database.execute(
+                    "UPDATE images SET short=?, taggy=? WHERE job=? AND name=?",
+                    (short, taggy, job_id, name),
+                )
 
     def record_image_error(self, job_id: str, name: str, error: str) -> None:
         with self.connect() as database:

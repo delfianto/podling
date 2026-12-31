@@ -5,6 +5,8 @@ description = "Podling — Fizgig WebUI gateway, MCP companion, and dataset capt
 requires-python = ">=3.12"
 dependencies = [
     "httpx2>=2.18.1",
+    "numpy>=2.2; python_version < '3.15'",
+    "onnxruntime>=1.32.0; python_version < '3.15'",
     "pillow>=11",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.3",

@@ -40,6 +40,7 @@ class CaptionRuntimeConfig:
     runner: str
     caption_url: str | None
     unload_on_finish: bool = True
+    tagger_models_root: Path = Path("/srv/models/captioner")
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,9 @@ class GatewayConfig:
                 runner=env.get("FIZGIG_CAPTION_RUNNER", "llama"),
                 caption_url=raw_caption_url,
                 unload_on_finish=raw_unload not in {"0", "false", "no", "off"},
+                tagger_models_root=Path(
+                    env.get("FIZGIG_TAGGER_MODELS_ROOT", "/srv/models/captioner")
+                ),
             )
         return cls(
             upstream_url=upstream_url,

@@ -1,4 +1,21 @@
 registry: daemon.yaml
+taggers:
+  wd-eva02-v3:
+    kind: wd
+    model: wd-eva02-large-tagger-v3/model.onnx
+    tags: wd-eva02-large-tagger-v3/selected_tags.csv
+    threshold: 0.35
+    max_tags: 48
+    include_character_tags: false
+    replace_underscores: true
+  camie-v2:
+    kind: camie
+    model: camie-tagger-v2.onnx
+    tags: camie-tagger-v2-metadata.json
+    threshold: 0.45
+    max_tags: 48
+    include_character_tags: false
+    replace_underscores: true
 presets:
   joycaption:
     label: Direct · JoyCaption Beta One (GPU0)
@@ -76,3 +93,107 @@ presets:
         Return only a JSON object with two string keys, "short" and "taggy".
         Write concise training prose in short and comma-separated tags in taggy.
         Use only facts from the supplied caption. Do not use Markdown.
+  character_lora_dual:
+    label: Character LoRA Dual-GPU · Framing & Angle → Gemma 4 12B
+    witnesses:
+      - model: joycaption-beta-one
+        prompt: >-
+          You are captioning one image in a Character LoRA training set that mixes
+          full shots and close-up face crops. Start with exact shot framing
+          (close-up portrait, head-and-shoulders portrait, upper-body medium shot,
+          cowboy shot, or full-body shot) and camera/head angle (front view,
+          three-quarter view, side profile, from behind, high-angle, or low-angle).
+          Describe changeable traits clearly: expression and gaze only when the
+          face is clearly visible (write an honest body-only description when the
+          face is cropped or turned away), pose, hand placement, exact garments and
+          exposed areas (never contradict garment and nudity words), lighting, and
+          background. Do not guess names, identity, or backstory, do not write
+          trigger tokens, avoid subjective quality praise, and avoid verbose
+          paragraphs about permanent facial bone structure. Return only the caption.
+      - model: caprl-qwen3vl-4b
+        prompt: >-
+          Report visible facts for a Character LoRA dataset combining face crops
+          and body shots. Lead with shot framing (close-up portrait,
+          head-and-shoulders, upper body, cowboy shot, or full body) and view
+          angle (front view, three-quarter view, side profile, from behind,
+          high-angle, or low-angle). Capture pose, hand placement, exact clothing
+          and accessories, lighting direction, setting, and expression/gaze only
+          if the face is clearly visible. Omit names, trigger tokens, quality
+          praise, and speculative details about permanent facial structure.
+          Return factual prose only.
+    distill:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Merge the witness observations into one concise Character LoRA caption
+        draft (40 to 70 words). Begin with the agreed shot framing and camera/head
+        angle. Keep changeable attributes (pose, expression, gaze if visible,
+        garments, lighting, background) and drop contradictions, trigger tokens,
+        names, quality praise, and long descriptions of permanent facial features.
+        Return only the draft.
+    validate_image:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Verify the observations and draft against this exact image. Confirm the
+        opening shot framing (never label a close-up face crop as full body) and
+        view angle match the pixels. If the face is cropped out, obscured, or
+        turned away, remove any invented expression or gaze and write a body-only
+        caption. Never include trigger tokens, names, or garment+nudity
+        contradictions. Return only the final factual Character LoRA caption.
+    format_caption:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Return only a JSON object with two string keys, "short" and "taggy".
+        Keep the exact opening shot framing and camera/head angle in both.
+        Write concise training prose in short and comma-separated tags in taggy.
+        Use only facts from the supplied caption. Do not use Markdown.
+  character_lora_anime:
+    label: Character LoRA Anime · ToriiGate + CapRL + WD EVA02 Booru
+    onnx_tagger: wd-eva02-v3
+    witnesses:
+      - model: toriigate-0.5
+        prompt: >-
+          Caption this anime or illustration image for Character LoRA training.
+          Start with exact shot framing (close-up portrait, head-and-shoulders,
+          upper body, cowboy shot, or full body) and view angle (front view,
+          three-quarter view, side profile, from behind, high-angle, or low-angle).
+          Describe pose, expression and gaze if the face is visible, outfit,
+          accessories, lighting, background, and art style factually. Do not
+          write character names, trigger tokens, or quality tags. Return only the
+          caption.
+      - model: caprl-qwen3vl-4b
+        prompt: >-
+          Provide factual observations for this illustrated Character LoRA image.
+          Lead with shot framing and camera/head angle. Detail pose, garments,
+          props, lighting, setting, and expression/gaze only when the face is
+          visible. Omit character names, trigger tokens, and subjective praise.
+          Return factual prose only.
+    distill:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Synthesize the witness observations and supplied booru_tags into one
+        concise factual anime Character LoRA draft (40 to 70 words). Open with
+        shot framing and camera/head angle, keep pose, expression/gaze when
+        visible, outfit, lighting, and setting, and drop contradictions, character
+        names, trigger tokens, and quality buzzwords. Return only the draft.
+    validate_image:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Check the observations, booru_tags, and draft directly against this image.
+        Ensure shot framing matches the crop (never call a face crop full body),
+        remove unsupported tags or invented facial details on occluded/back views,
+        and keep zero trigger tokens or names. Return only the final factual
+        training caption.
+    format_caption:
+      model: gemma4-12b-heretic
+      prompt: >-
+        Return only a JSON object with two string keys, "short" and "taggy".
+        Write concise training prose opening with framing and angle in short;
+        include a comma-separated tag summary in taggy (the pipeline preserves
+        canonical ONNX Danbooru tags separately when present). Use only facts
+        from the supplied caption. Do not use Markdown.
+  wd_eva02_tags:
+    label: Danbooru Tags Only · WD EVA02 Large v3 (ONNX)
+    onnx_tagger: wd-eva02-v3
+  camie_v2_tags:
+    label: Danbooru Tags Only · Camie Tagger v2 (ONNX)
+    onnx_tagger: camie-v2

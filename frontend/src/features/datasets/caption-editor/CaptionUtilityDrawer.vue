@@ -3,12 +3,16 @@ import { Replace, Sparkles } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
 import AutoCaptionPanel from "../auto-caption/AutoCaptionPanel.vue";
+import ShotBalancePanel from "./ShotBalancePanel.vue";
 import { type CaptionUtilityMode } from "./caption-filter";
+import { type ShotBalanceBucket } from "./shot-balance";
 
 defineProps<{
   activeUtility: CaptionUtilityMode;
   selectedFolder: string;
   entries: CaptionEntry[];
+  editedCaptions?: Record<string, string>;
+  balanceBucket?: ShotBalanceBucket | null;
   dirty: boolean;
   family: string;
   triggerWord: string;
@@ -28,6 +32,7 @@ const emit = defineEmits<{
   "update:suffixText": [value: string];
   "update:findText": [value: string];
   "update:replaceText": [value: string];
+  "update:balanceBucket": [bucket: ShotBalanceBucket | null];
   checkTokens: [];
   runAffix: [apply: boolean];
   runReplace: [dryRun: boolean];
@@ -46,6 +51,14 @@ const emit = defineEmits<{
       :entries="entries"
       :dirty="dirty"
       @applied="emit('applied')"
+    />
+
+    <ShotBalancePanel
+      v-else-if="activeUtility === 'balance'"
+      :entries="entries"
+      :edited-captions="editedCaptions ?? {}"
+      :active-bucket="balanceBucket ?? null"
+      @update:active-bucket="emit('update:balanceBucket', $event)"
     />
 
     <div v-else-if="activeUtility === 'tokens'" class="flex flex-wrap items-center gap-2">

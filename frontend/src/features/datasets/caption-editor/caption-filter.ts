@@ -1,7 +1,14 @@
 import { type CaptionEntry } from "@/shared/types";
+import { matchesBalanceBucket, type ShotBalanceBucket } from "./shot-balance";
 
 export type CaptionFilterMode = "all" | "uncaptioned" | "dirty";
-export type CaptionUtilityMode = "none" | "autocaption" | "tokens" | "affix" | "replace";
+export type CaptionUtilityMode =
+  | "none"
+  | "autocaption"
+  | "balance"
+  | "tokens"
+  | "affix"
+  | "replace";
 
 export function countCaptionWords(text: string | null | undefined): number {
   if (!text) return 0;
@@ -20,9 +27,10 @@ export function filterCaptionEntries(
   dirtyPaths: ReadonlySet<string>,
   searchQuery: string,
   filterMode: CaptionFilterMode,
+  balanceBucket: ShotBalanceBucket | null = null,
 ): CaptionEntry[] {
   const q = searchQuery.trim().toLowerCase();
-  if (!q && filterMode === "all") return entries;
+  if (!q && filterMode === "all" && !balanceBucket) return entries;
   return entries.filter((item) => {
     if (filterMode === "uncaptioned" && item.caption.trim()) {
       return false;
@@ -30,8 +38,11 @@ export function filterCaptionEntries(
     if (filterMode === "dirty" && !dirtyPaths.has(item.path)) {
       return false;
     }
-    if (!q) return true;
     const currentCaption = editedCaptions[item.path] ?? item.caption;
+    if (balanceBucket && !matchesBalanceBucket(currentCaption, balanceBucket)) {
+      return false;
+    }
+    if (!q) return true;
     return item.name.toLowerCase().includes(q) || currentCaption.toLowerCase().includes(q);
   });
 }

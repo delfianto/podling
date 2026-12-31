@@ -1,13 +1,27 @@
 <script setup lang="ts">
-import { toRef } from "vue";
-import { useImagePrep } from "./use-image-prep";
-import { AlertTriangle, CheckCircle2, Loader2, Play, RefreshCw, Scissors } from "@lucide/vue";
-
+import { computed, ref, toRef, watch } from "vue";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Play,
+  RefreshCw,
+  ScanFace,
+  Scissors,
+} from "@lucide/vue";
+import { type CaptionEntry } from "@/shared/types";
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect, BaseToggle } from "@/shared/ui";
+import { useImagePrep } from "./use-image-prep";
 
-const props = defineProps<{
-  selectedFolder: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    selectedFolder: string;
+    entries?: CaptionEntry[];
+  }>(),
+  {
+    entries: () => [],
+  },
+);
 
 const emit = defineEmits<{
   (e: "refresh-datasets"): void;
@@ -18,6 +32,10 @@ const {
   megapixelsList,
   faceTargets,
   faceToolsAvailable,
+  faceSettings,
+  faceSettingsMessage,
+  savingFaceSettings,
+  yoloModelDraft,
   prepInputFolder,
   selectedMode,
   selectedMp,
@@ -28,11 +46,44 @@ const {
   prepSummary,
   loadingSummary,
   prepStatus,
+  prepRunning,
+  activeNote,
+  prepLogLines,
   confirmRun,
   startingPrep,
+  testingFace,
+  faceTestResult,
+  faceTestError,
   fetchPrepSummary,
+  updateFaceSettings,
+  testFaceOnImage,
   runImagePrep,
 } = useImagePrep(toRef(props, "selectedFolder"), () => emit("refresh-datasets"));
+
+const testImagePath = ref("");
+watch(
+  () => props.entries,
+  (list) => {
+    if (!list.some((item) => item.path === testImagePath.value)) {
+      testImagePath.value = list[0]?.path ?? "";
+    }
+  },
+  { immediate: true },
+);
+
+const detectorOptions = computed(() =>
+  (faceSettings.value?.detectors ?? []).map(([value, label]) => ({ value, label })),
+);
+const identityOptions = computed(() =>
+  (faceSettings.value?.identities ?? []).map(([value, label]) => ({ value, label })),
+);
+const faceTargetOptions = computed(() =>
+  faceTargets.value.map((f) => ({
+    value: f,
+    label: f,
+    disabled: faceSettings.value?.has_gender === false && f !== "Largest Face",
+  })),
+);
 </script>
 
 <template>
@@ -43,7 +94,7 @@ const {
         subtitle="Review the resize, crop and backup settings before running."
       >
         <template #icon>
-          <Scissors class="h-4 w-4 shrink-0 text-primary" />
+          <Scissors class="size-4 shrink-0 text-primary" />
         </template>
         <template #actions>
           <BaseBadge :variant="faceToolsAvailable ? 'success' : 'neutral'" mono>
@@ -89,7 +140,7 @@ const {
                 :model-value="selectedFace"
                 class="w-full"
                 :disabled="!faceToolsAvailable"
-                :options="faceTargets.map((f) => ({ value: f, label: f }))"
+                :options="faceTargetOptions"
                 @update:model-value="selectedFace = String($event)"
               />
             </div>
@@ -103,6 +154,126 @@ const {
                 :disabled="!faceToolsAvailable"
                 @update:model-value="facePadding = Math.max(0, Math.min(100, Number($event) || 0))"
               />
+            </div>
+          </div>
+
+          <div
+            v-if="faceToolsAvailable && faceSettings"
+            class="space-y-3 rounded-lg border border-hairline bg-base-200/70 p-3.5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-base-content">
+                <ScanFace class="size-4 text-primary" />
+                <span>Face detection &amp; identity matching</span>
+              </span>
+              <BaseBadge variant="neutral" size="sm" mono>
+                {{ faceSettings.finder }}
+              </BaseBadge>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-subtle">Face Finder</label>
+                <BaseSelect
+                  aria-label="Face Finder"
+                  :model-value="faceSettings.detector"
+                  class="w-full"
+                  :disabled="savingFaceSettings"
+                  :options="detectorOptions"
+                  @update:model-value="updateFaceSettings({ detector: String($event) })"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-subtle">Identity Match</label>
+                <BaseSelect
+                  aria-label="Identity Match"
+                  :model-value="faceSettings.identity"
+                  class="w-full"
+                  :disabled="savingFaceSettings"
+                  :options="identityOptions"
+                  @update:model-value="updateFaceSettings({ identity: String($event) })"
+                />
+              </div>
+            </div>
+
+            <div v-if="faceSettings.detector !== 'insightface'" class="flex items-end gap-2">
+              <div class="min-w-0 flex-1">
+                <label class="mb-1 block text-xs font-semibold text-subtle">
+                  Custom YOLO .onnx Path (blank uses default)
+                </label>
+                <BaseInput
+                  v-model="yoloModelDraft"
+                  size="compact"
+                  mono
+                  :placeholder="faceSettings.local_model || 'Default anime face .onnx'"
+                  :disabled="savingFaceSettings"
+                />
+              </div>
+              <BaseButton
+                size="compact"
+                variant="outline"
+                :disabled="savingFaceSettings"
+                @click="updateFaceSettings({ yolo_model: yoloModelDraft.trim() })"
+              >
+                Save path
+              </BaseButton>
+            </div>
+
+            <p v-if="faceSettingsMessage" class="text-caption text-info">
+              {{ faceSettingsMessage }}
+            </p>
+
+            <div v-if="entries.length > 0" class="space-y-2 border-t border-hairline pt-2.5">
+              <div class="flex flex-wrap items-end gap-2">
+                <div class="min-w-0 flex-1">
+                  <label class="mb-1 block text-caption font-semibold text-muted">
+                    Test face finder on one photo (writes nothing)
+                  </label>
+                  <BaseSelect
+                    aria-label="Test photo"
+                    :model-value="testImagePath"
+                    size="compact"
+                    class="w-full"
+                    :options="entries.slice(0, 200).map((e) => ({ value: e.path, label: e.name }))"
+                    @update:model-value="testImagePath = String($event)"
+                  />
+                </div>
+                <BaseButton
+                  size="compact"
+                  variant="outline"
+                  :disabled="testingFace || !testImagePath"
+                  @click="testFaceOnImage(testImagePath)"
+                >
+                  <template #icon-left><ScanFace class="size-3.5" /></template>
+                  <span>{{ testingFace ? "Testing..." : "Test Photo" }}</span>
+                </BaseButton>
+              </div>
+
+              <p v-if="faceTestError" class="text-xs text-error" role="alert">
+                {{ faceTestError }}
+              </p>
+
+              <div v-if="faceTestResult" class="space-y-2">
+                <p class="text-caption text-subtle">
+                  {{
+                    faceTestResult.faces.length === 0
+                      ? `No faces detected (${faceTestResult.finder}).`
+                      : `${faceTestResult.faces.length} face(s) detected (${faceTestResult.finder}): ${faceTestResult.faces
+                          .map(
+                            (f, idx) =>
+                              `#${idx + 1} ${f.gender} ${f.area.toLocaleString()} px${f.selected ? " (crop target)" : ""}`,
+                          )
+                          .join("; ")}. Green = crop target, yellow = other faces.`
+                  }}
+                </p>
+                <img
+                  v-if="faceTestResult.image"
+                  :src="faceTestResult.image"
+                  alt="Detected face preview"
+                  class="max-h-72 w-auto rounded-lg border border-hairline bg-base-100 object-contain"
+                />
+              </div>
             </div>
           </div>
 
@@ -129,7 +300,7 @@ const {
               :disabled="loadingSummary"
               @click="fetchPrepSummary"
             >
-              <template #icon-left><RefreshCw class="h-3.5 w-3.5" /></template>
+              <template #icon-left><RefreshCw class="size-3.5" /></template>
               <span>Refresh Plan</span>
             </BaseButton>
           </div>
@@ -154,7 +325,7 @@ const {
             v-if="prepSummary.warn"
             class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-warning"
           >
-            <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" />
+            <AlertTriangle class="mt-0.5 size-4 shrink-0" />
             <span>{{ prepSummary.warn }}</span>
           </div>
 
@@ -162,24 +333,24 @@ const {
             <li
               v-for="(line, idx) in prepSummary.lines"
               :key="idx"
-              class="flex items-start gap-2 rounded-lg border border-hairline bg-base-200/80 p-3 text-subtle leading-relaxed"
+              class="flex items-start gap-2 rounded-lg border border-hairline bg-base-200/80 p-3 leading-relaxed text-subtle"
             >
-              <CheckCircle2 class="h-4 w-4 text-success shrink-0 mt-0.5" />
+              <CheckCircle2 class="mt-0.5 size-4 shrink-0 text-success" />
               <span>{{ line }}</span>
             </li>
           </ul>
 
           <!-- Active Progress Bar -->
           <div
-            v-if="prepStatus?.running"
+            v-if="prepRunning"
             class="space-y-2 rounded-lg border border-primary/30 bg-primary/10 p-3"
           >
-            <div class="flex items-center justify-between font-mono text-xs">
-              <span class="flex items-center gap-2 text-primary font-semibold">
-                <Loader2 class="h-3.5 w-3.5 animate-spin" />
-                {{ prepStatus.note || "Preparing dataset images..." }}
+            <div class="flex items-center justify-between font-mono-num text-xs">
+              <span class="flex items-center gap-2 font-semibold text-primary">
+                <Loader2 class="size-3.5 animate-spin" />
+                {{ activeNote || "Preparing dataset images..." }}
               </span>
-              <span v-if="prepStatus.total" class="text-base-content">
+              <span v-if="prepStatus?.total" class="text-base-content">
                 {{ prepStatus.done ?? 0 }} / {{ prepStatus.total }}
               </span>
             </div>
@@ -187,7 +358,7 @@ const {
               <div
                 class="h-full bg-primary transition-all duration-300"
                 :style="{
-                  width: prepStatus.total
+                  width: prepStatus?.total
                     ? `${Math.min(100, Math.round(((prepStatus.done ?? 0) / prepStatus.total) * 100))}%`
                     : '35%',
                 }"
@@ -195,20 +366,25 @@ const {
             </div>
           </div>
 
+          <pre
+            v-if="prepLogLines.length > 0"
+            class="max-h-40 overflow-auto rounded-lg border border-hairline bg-base-100 p-2.5 font-mono-num text-caption whitespace-pre-wrap text-subtle"
+            >{{ prepLogLines.join("\n") }}</pre>
+
           <!-- Two-Step Safe Execution Controls -->
           <div class="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
             <template v-if="!confirmRun">
               <BaseButton
                 variant="primary"
-                :disabled="Boolean(prepStatus?.running) || startingPrep || !prepSummary.count"
+                :disabled="prepRunning || startingPrep || !prepSummary.count"
                 @click="confirmRun = true"
               >
-                <template #icon-left><Play class="h-3.5 w-3.5 fill-current" /></template>
+                <template #icon-left><Play class="size-3.5 fill-current" /></template>
                 <span>Run Image Prep</span>
               </BaseButton>
             </template>
             <template v-else>
-              <span class="text-xs text-warning font-medium mr-1">
+              <span class="mr-1 text-xs font-medium text-warning">
                 Proceed with {{ selectedMode }} on {{ prepSummary.count ?? 0 }} images?
               </span>
               <BaseButton variant="ghost" size="compact" @click="confirmRun = false">

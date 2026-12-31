@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { AlertTriangle, Plus, Replace, Save, Search, Sparkles, Wand2 } from "@lucide/vue";
+import {
+  AlertTriangle,
+  BarChart3,
+  Plus,
+  Replace,
+  Save,
+  Search,
+  Sparkles,
+  Wand2,
+} from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
 import { useComposerStore } from "@/features/composer";
@@ -13,6 +22,7 @@ import {
   countUncaptionedEntries,
   filterCaptionEntries,
 } from "./caption-filter";
+import { type ShotBalanceBucket } from "./shot-balance";
 import { useBulkCaptionTools } from "./use-bulk-caption-tools";
 
 const props = withDefaults(
@@ -41,6 +51,7 @@ const composerStore = useComposerStore();
 const searchQuery = ref("");
 const filterMode = ref<CaptionFilterMode>("all");
 const activeUtility = ref<CaptionUtilityMode>("none");
+const balanceBucket = ref<ShotBalanceBucket | null>(null);
 const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
 
 const selectedFolderRef = computed(() => props.selectedFolder);
@@ -70,10 +81,19 @@ const filteredEntries = computed(() =>
     props.dirtyPaths,
     searchQuery.value,
     filterMode.value,
+    balanceBucket.value,
   ),
 );
 
-watch([() => props.selectedFolder, searchQuery, filterMode], () => grid.value?.reset());
+watch([() => props.selectedFolder, searchQuery, filterMode, balanceBucket], () =>
+  grid.value?.reset(),
+);
+watch(
+  () => props.selectedFolder,
+  () => {
+    balanceBucket.value = null;
+  },
+);
 
 function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
   activeUtility.value = activeUtility.value === mode ? "none" : mode;
@@ -113,6 +133,16 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
           >
             <template #icon-left><Wand2 class="size-3.5" /></template>
             <span>Auto-Caption</span>
+          </BaseButton>
+
+          <BaseButton
+            size="compact"
+            :variant="activeUtility === 'balance' ? 'primary' : 'ghost'"
+            :active="activeUtility === 'balance'"
+            @click="toggleUtility('balance')"
+          >
+            <template #icon-left><BarChart3 class="size-3.5" /></template>
+            <span>Shot Balance</span>
           </BaseButton>
 
           <BaseButton
@@ -164,6 +194,8 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
       :active-utility="activeUtility"
       :selected-folder="selectedFolder"
       :entries="entries"
+      :edited-captions="editedCaptions"
+      :balance-bucket="balanceBucket"
       :dirty="dirtyPaths.size > 0"
       :family="familyRef"
       :trigger-word="triggerWord"
@@ -180,6 +212,7 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
       @update:suffix-text="suffixText = $event"
       @update:find-text="findText = $event"
       @update:replace-text="replaceText = $event"
+      @update:balance-bucket="balanceBucket = $event"
       @check-tokens="checkTriggerTokens"
       @run-affix="runBulkAffix"
       @run-replace="runFindReplace"

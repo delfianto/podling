@@ -7,7 +7,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Variant = Literal["long", "short", "taggy"]
 JobState = Literal["running", "complete", "failed", "cancelled", "interrupted"]
@@ -30,18 +30,48 @@ class Stage(StrictModel):
     temperature: float = Field(default=0.0, ge=0, le=2)
 
 
+class OnnxTaggerConfig(StrictModel):
+    kind: Literal["wd", "camie"]
+    model: str = Field(min_length=1)
+    tags: str = Field(min_length=1)
+    threshold: float = Field(default=0.35, gt=0.0, lt=1.0)
+    max_tags: int = Field(default=48, ge=1, le=200)
+    include_character_tags: bool = False
+    replace_underscores: bool = True
+
+
 class Preset(StrictModel):
     label: str
-    witnesses: list[Stage] = Field(min_length=1, max_length=4)
+    witnesses: list[Stage] = Field(default_factory=list, max_length=4)
+    onnx_tagger: str | None = None
     distill: Stage | None = None
     validate_image: Stage | None = None
     format_caption: Stage | None = None
     max_image_side: int = Field(default=1024, ge=224, le=2048)
 
+    @model_validator(mode="after")
+    def _require_source(self) -> Preset:
+        if not self.witnesses and self.onnx_tagger is None:
+            raise ValueError("Preset requires at least one witness or an onnx_tagger")
+        return self
+
 
 class Settings(StrictModel):
     registry: str | None = None
+    taggers: dict[str, OnnxTaggerConfig] = Field(default_factory=dict)
     presets: dict[str, Preset] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_tagger_refs(self) -> Settings:
+        for preset_id, preset in self.presets.items():
+            if (
+                preset.onnx_tagger is not None
+                and preset.onnx_tagger not in self.taggers
+            ):
+                raise ValueError(
+                    f"Preset {preset_id!r} references unknown onnx_tagger {preset.onnx_tagger!r}"
+                )
+        return self
 
 
 class StartJob(StrictModel):
@@ -112,6 +142,17 @@ def load_caption_settings(
     return settings, registry, f"http://{host}:{port}"
 
 
+def preset_variants(preset: Preset) -> list[Variant]:
+    """Return available output variants for a captioning preset."""
+    if preset.format_caption:
+        return ["long", "short", "taggy"]
+    if preset.onnx_tagger and preset.witnesses:
+        return ["long", "taggy"]
+    if preset.onnx_tagger and not preset.witnesses:
+        return ["taggy"]
+    return ["long"]
+
+
 def format_preset_options(settings: Settings) -> dict[str, list[dict[str, Any]]]:
     """Build the public ``/options`` preset descriptor payload."""
     return {
@@ -119,9 +160,7 @@ def format_preset_options(settings: Settings) -> dict[str, list[dict[str, Any]]]
             {
                 "id": key,
                 "label": preset.label,
-                "variants": ["long", "short", "taggy"]
-                if preset.format_caption
-                else ["long"],
+                "variants": preset_variants(preset),
             }
             for key, preset in settings.presets.items()
         ]

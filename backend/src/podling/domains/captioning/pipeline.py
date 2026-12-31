@@ -1,4 +1,4 @@
-"""Multi-stage captioning pipeline execution with parallel witness support."""
+"""Multi-stage captioning pipeline execution with parallel witnesses and ONNX taggers."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from .repository import CaptionRepository
 
 StageKind = Literal["witness", "distill", "validate", "format"]
 GenerateFn = Callable[[httpx.AsyncClient, Stage, str, str | None], Awaitable[str]]
+TagImageFn = Callable[[Path], str]
 
 
 def build_stage_plan(preset: Preset) -> list[tuple[str, StageKind, Stage | None]]:
@@ -72,6 +73,36 @@ def validate_preset_against_daemon_profiles(
             )
 
 
+async def execute_onnx_tagger_stage(
+    *,
+    repo: CaptionRepository,
+    job_id: str,
+    folder: Path,
+    preset: Preset,
+    tag_image_fn: TagImageFn,
+    stamp_fn: Callable[[Path], str] = source_stamp,
+) -> None:
+    """Run ONNX Danbooru tagging across pending images with per-image error isolation."""
+    label = "Tag images (ONNX)" if not preset.witnesses else "Extract booru tags (ONNX)"
+    rows = repo.set_stage_and_list_pending(job_id, label)
+    pure_tagger = not preset.witnesses
+    for row in rows:
+        name = row["name"]
+        try:
+            path = folder / name
+            if path.is_symlink() or stamp_fn(path) != row["stamp"]:
+                raise ValueError("Source image changed during captioning")
+            tags_text = await asyncio.to_thread(tag_image_fn, path)
+            repo.record_tagger(
+                job_id,
+                name,
+                tags_text,
+                set_long_if_empty=pure_tagger,
+            )
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            repo.record_image_error(job_id, name, str(exc))
+
+
 async def process_image_stage(
     *,
     client: httpx.AsyncClient,
@@ -101,6 +132,8 @@ async def process_image_stage(
             )
         if kind != "witness":
             details: dict[str, object] = {"observations": evidence}
+            if kind in {"distill", "validate"} and preset.onnx_tagger and row["taggy"]:
+                details["booru_tags"] = row["taggy"]
             if kind == "validate" and row["draft"]:
                 details["draft"] = row["draft"]
             if kind == "format":
@@ -123,7 +156,13 @@ async def process_image_stage(
                 raise ValueError(
                     "Formatter must return nonempty short and taggy strings"
                 )
-            repo.record_formatted(job_id, name, short.strip(), taggy.strip())
+            repo.record_formatted(
+                job_id,
+                name,
+                short.strip(),
+                taggy.strip(),
+                preserve_existing_taggy=bool(preset.onnx_tagger),
+            )
     except (
         OSError,
         ValueError,
@@ -223,8 +262,19 @@ async def execute_caption_pipeline(
     encode_image_fn: Callable[[Path, int], str] = encode_image_data_url,
     stamp_fn: Callable[[Path], str] = source_stamp,
     max_concurrent_models: int = 1,
+    tag_image_fn: TagImageFn | None = None,
 ) -> None:
-    """Run all configured stages in order, parallelizing distinct witnesses when supported."""
+    """Run all configured stages in order, supporting ONNX taggers and parallel witnesses."""
+    if preset.onnx_tagger is not None and tag_image_fn is not None:
+        await execute_onnx_tagger_stage(
+            repo=repo,
+            job_id=job_id,
+            folder=folder,
+            preset=preset,
+            tag_image_fn=tag_image_fn,
+            stamp_fn=stamp_fn,
+        )
+
     distinct_witness_models = {stage.model for stage in preset.witnesses}
     run_parallel_witnesses = (
         max_concurrent_models >= 2

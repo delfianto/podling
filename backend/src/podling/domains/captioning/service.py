@@ -19,6 +19,7 @@ from podling.integrations.llama.client import (
     unload_daemon_profiles,
 )
 from podling.integrations.llama.daemon import open_llama_session
+from podling.integrations.onnx_tagger import OnnxTaggerCache, OnnxTaggerSpec
 
 from .images import (
     encode_image_data_url,
@@ -28,6 +29,7 @@ from .images import (
 )
 from .models import (
     CaptionJobError,
+    OnnxTaggerConfig,
     Preset,
     Settings,
     Stage,
@@ -40,11 +42,31 @@ from .pipeline import (
     StageKind,
     collect_preset_models,
     execute_caption_pipeline,
+    execute_onnx_tagger_stage,
     process_image_stage,
     validate_preset_against_daemon_profiles,
 )
 from .publishing import publish_job_captions
 from .repository import CaptionRepository
+
+
+def _resolve_tagger_spec(tagger_root: Path, cfg: OnnxTaggerConfig) -> OnnxTaggerSpec:
+    resolved_root = tagger_root.resolve()
+    model_path = (
+        Path(cfg.model) if Path(cfg.model).is_absolute() else resolved_root / cfg.model
+    )
+    tags_path = (
+        Path(cfg.tags) if Path(cfg.tags).is_absolute() else resolved_root / cfg.tags
+    )
+    return OnnxTaggerSpec(
+        kind=cfg.kind,
+        model_path=model_path,
+        tags_path=tags_path,
+        threshold=cfg.threshold,
+        max_tags=cfg.max_tags,
+        include_character_tags=cfg.include_character_tags,
+        replace_underscores=cfg.replace_underscores,
+    )
 
 
 class CaptionJobs:
@@ -56,6 +78,8 @@ class CaptionJobs:
         runner: str = "llama",
         caption_url: str | None = None,
         unload_on_finish: bool = True,
+        tagger_root: Path = Path("/srv/models/captioner"),
+        tagger_cache: OnnxTaggerCache | None = None,
     ):
         self.config = config
         self.root = dataset_root.resolve()
@@ -64,6 +88,8 @@ class CaptionJobs:
         self.runner = runner
         self.caption_url = caption_url.rstrip("/") if caption_url else None
         self.unload_on_finish = unload_on_finish
+        self.tagger_root = tagger_root
+        self.tagger_cache = tagger_cache or OnnxTaggerCache()
         self.task: asyncio.Task[None] | None = None
         self.active_job: str | None = None
 
@@ -109,6 +135,11 @@ class CaptionJobs:
             raise CaptionJobError(
                 "No uncaptioned images with unique sidecar names were found"
             )
+        tagger_spec = (
+            _resolve_tagger_spec(self.tagger_root, settings.taggers[preset.onnx_tagger])
+            if preset.onnx_tagger is not None
+            else None
+        )
         job = uuid4().hex
         self.repo.create_job(
             job,
@@ -118,7 +149,9 @@ class CaptionJobs:
             [(path.name, self.stamp(path)) for path in eligible],
         )
         self.active_job = job
-        self.task = asyncio.create_task(self.run(job, folder, preset, registry, url))
+        self.task = asyncio.create_task(
+            self.run(job, folder, preset, registry, url, tagger_spec=tagger_spec)
+        )
         return self.status(job)
 
     def status(self, job: str):
@@ -167,34 +200,59 @@ class CaptionJobs:
         )
 
     async def run(
-        self, job: str, folder: Path, preset: Preset, registry: Path | None, url: str
+        self,
+        job: str,
+        folder: Path,
+        preset: Preset,
+        registry: Path | None,
+        url: str,
+        *,
+        tagger_spec: OnnxTaggerSpec | None = None,
     ) -> None:
         preset_models = collect_preset_models(preset)
+        tag_fn = (
+            (lambda img_path: self.tagger_cache.tag_image(img_path, tagger_spec))
+            if tagger_spec is not None
+            else None
+        )
         try:
-            async with self.daemon(job, registry, url) as client:
-                try:
-                    profiles = await fetch_daemon_profiles(client)
-                    if profiles is not None:
-                        validate_preset_against_daemon_profiles(preset, profiles)
-                    runtime = await fetch_daemon_runtime(client)
-                    max_concurrent = runtime.max_loaded_models if runtime else 1
-                    await execute_caption_pipeline(
-                        client=client,
-                        repo=self.repo,
-                        job_id=job,
-                        folder=folder,
-                        preset=preset,
-                        generate_fn=self.generate,
-                        encode_image_fn=self.image_url,
-                        stamp_fn=self.stamp,
-                        max_concurrent_models=max_concurrent,
-                    )
-                finally:
-                    if registry is None and self.unload_on_finish:
-                        with contextlib.suppress(Exception):
-                            await asyncio.shield(
-                                unload_daemon_profiles(client, preset_models)
-                            )
+            if not preset_models:
+                if tag_fn is None:
+                    raise RuntimeError("ONNX tagger configuration is missing")
+                await execute_onnx_tagger_stage(
+                    repo=self.repo,
+                    job_id=job,
+                    folder=folder,
+                    preset=preset,
+                    tag_image_fn=tag_fn,
+                    stamp_fn=self.stamp,
+                )
+            else:
+                async with self.daemon(job, registry, url) as client:
+                    try:
+                        profiles = await fetch_daemon_profiles(client)
+                        if profiles is not None:
+                            validate_preset_against_daemon_profiles(preset, profiles)
+                        runtime = await fetch_daemon_runtime(client)
+                        max_concurrent = runtime.max_loaded_models if runtime else 1
+                        await execute_caption_pipeline(
+                            client=client,
+                            repo=self.repo,
+                            job_id=job,
+                            folder=folder,
+                            preset=preset,
+                            generate_fn=self.generate,
+                            encode_image_fn=self.image_url,
+                            stamp_fn=self.stamp,
+                            max_concurrent_models=max_concurrent,
+                            tag_image_fn=tag_fn,
+                        )
+                    finally:
+                        if registry is None and self.unload_on_finish:
+                            with contextlib.suppress(Exception):
+                                await asyncio.shield(
+                                    unload_daemon_profiles(client, preset_models)
+                                )
             if self.status(job)["generated"]:
                 self.finish(job, "complete")
             else:
@@ -207,6 +265,8 @@ class CaptionJobs:
         except (OSError, RuntimeError, TypeError, TimeoutError, httpx.HTTPError) as exc:
             self.finish(job, "failed", str(exc) or type(exc).__name__)
         finally:
+            if tagger_spec is not None and self.unload_on_finish:
+                self.tagger_cache.unload_all()
             self.active_job = None
 
     async def process_image(

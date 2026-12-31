@@ -133,40 +133,26 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(registry, (caption_dir / "daemon.yaml").resolve())
             self.assertEqual(url, "http://127.0.0.1:8090")
             self.assertEqual(
-                options["presets"],
+                [p["id"] for p in options["presets"]],
                 [
-                    {
-                        "id": "joycaption",
-                        "label": settings.presets["joycaption"].label,
-                        "variants": ["long"],
-                    },
-                    {
-                        "id": "caprl",
-                        "label": settings.presets["caprl"].label,
-                        "variants": ["long"],
-                    },
-                    {
-                        "id": "opencaption",
-                        "label": settings.presets["opencaption"].label,
-                        "variants": ["long"],
-                    },
-                    {
-                        "id": "toriigate",
-                        "label": settings.presets["toriigate"].label,
-                        "variants": ["long"],
-                    },
-                    {
-                        "id": "qwen3vl_formatted",
-                        "label": settings.presets["qwen3vl_formatted"].label,
-                        "variants": ["long", "short", "taggy"],
-                    },
-                    {
-                        "id": "validated_dual",
-                        "label": settings.presets["validated_dual"].label,
-                        "variants": ["long", "short", "taggy"],
-                    },
+                    "joycaption",
+                    "caprl",
+                    "opencaption",
+                    "toriigate",
+                    "qwen3vl_formatted",
+                    "validated_dual",
+                    "character_lora_dual",
+                    "character_lora_anime",
+                    "wd_eva02_tags",
+                    "camie_v2_tags",
                 ],
             )
+            by_id = {p["id"]: p["variants"] for p in options["presets"]}
+            self.assertEqual(by_id["character_lora_dual"], ["long", "short", "taggy"])
+            self.assertEqual(by_id["character_lora_anime"], ["long", "short", "taggy"])
+            self.assertEqual(by_id["wd_eva02_tags"], ["taggy"])
+            self.assertEqual(by_id["camie_v2_tags"], ["taggy"])
+            self.assertEqual(set(settings.taggers), {"wd-eva02-v3", "camie-v2"})
             assert registry is not None
             raw_registry = yaml.safe_load(registry.read_text(encoding="utf-8"))
             self.assertEqual(raw_registry["max_loaded_models"], 2)

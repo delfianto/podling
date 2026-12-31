@@ -448,3 +448,113 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
     body: { variant: "long" },
   });
 });
+
+test("image prep exposes detector/identity controls and tests face detection on one photo", async ({
+  page,
+  workerApi,
+}) => {
+  await page.route("**/api/prep/options*", (route) =>
+    route.fulfill({
+      json: {
+        modes: ["Auto Prep (Face Crops)", "Resize Only"],
+        megapixels: ["1.0"],
+        faces: ["Largest Face", "Largest Male Face", "Largest Female Face"],
+        face_tools: true,
+        face_settings: {
+          detector: "insightface",
+          identity: "adaface",
+          yolo_model: "",
+          auto_threshold: 0.5,
+          detectors: [
+            ["insightface", "People (InsightFace)"],
+            ["yolo", "Anime/drawn (YOLO)"],
+          ],
+          identities: [
+            ["adaface", "People (AdaFace)"],
+            ["dinov2", "Anime/drawn (DINOv2)"],
+          ],
+          finder: "InsightFace (people)",
+          has_gender: true,
+          insightface: true,
+          local_model: "/models/fdetailer.onnx",
+        },
+      },
+    }),
+  );
+  await page.route("**/api/prep/face_settings", (route) => {
+    workerApi.writes.push({
+      path: "/api/prep/face_settings",
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({
+      json: {
+        detector: "yolo",
+        identity: "dinov2",
+        yolo_model: "",
+        auto_threshold: 0.5,
+        detectors: [
+          ["insightface", "People (InsightFace)"],
+          ["yolo", "Anime/drawn (YOLO)"],
+        ],
+        identities: [
+          ["adaface", "People (AdaFace)"],
+          ["dinov2", "Anime/drawn (DINOv2)"],
+        ],
+        finder: "YOLO (anime)",
+        has_gender: false,
+        insightface: true,
+        local_model: "/models/fdetailer.onnx",
+      },
+    });
+  });
+  await page.route("**/api/prep/test", (route) =>
+    route.fulfill({
+      json: {
+        image:
+          "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'></svg>",
+        finder: "YOLO (anime)",
+        faces: [{ gender: "unknown", area: 4096, selected: true }],
+      },
+    }),
+  );
+
+  await page.goto("/datasets?tab=prep");
+  await page.getByLabel("Face Finder").selectOption("yolo");
+  await expect.poll(() => workerApi.writes.length).toBe(1);
+  expect(workerApi.writes[0]).toEqual({
+    path: "/api/prep/face_settings",
+    body: { detector: "yolo", identity: "dinov2" },
+  });
+  await expect(page.getByText(/switched to DINOv2/)).toBeVisible();
+  await page.getByRole("button", { name: "Test Photo" }).click();
+  await expect(page.getByText(/1 face\(s\) detected \(YOLO \(anime\)\)/)).toBeVisible();
+});
+
+test("caption studio shot balance panel filters framing buckets", async ({ page }) => {
+  await page.route("**/api/captions*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            name: "close_01.jpg",
+            path: `${folder}/close_01.jpg`,
+            caption: "close-up portrait, front view, smiling",
+          },
+          {
+            name: "full_01.jpg",
+            path: `${folder}/full_01.jpg`,
+            caption: "full-body shot, from behind, walking",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/datasets?tab=captions");
+  await page.getByRole("button", { name: "Shot Balance" }).click();
+  await expect(page.getByText("50% close-ups")).toBeVisible();
+  await page.getByRole("button", { name: /Close-up \/ Portrait/ }).click();
+  await expect(page.locator(".virtual-grid textarea")).toHaveCount(1);
+  await expect(page.locator(".virtual-grid textarea").first()).toHaveValue(
+    "close-up portrait, front view, smiling",
+  );
+});

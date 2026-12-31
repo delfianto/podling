@@ -152,6 +152,7 @@ onMounted(async () => {
     <DatasetImagePrep
       v-else
       :selected-folder="selectedFolder"
+      :entries="entries"
       @refresh-datasets="schemaStore.fetchDatasets()"
     />
   </WorkspaceLayout>

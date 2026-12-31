@@ -4,6 +4,7 @@ import { computed } from "vue";
 export interface SelectOption<V extends string | number = string | number> {
   value: V;
   label: string;
+  disabled?: boolean;
 }
 
 const props = withDefaults(
@@ -52,7 +53,12 @@ function handleChange(event: Event): void {
     @change="handleChange"
   >
     <slot>
-      <option v-for="opt in options" :key="String(opt.value)" :value="opt.value">
+      <option
+        v-for="opt in options"
+        :key="String(opt.value)"
+        :value="opt.value"
+        :disabled="opt.disabled"
+      >
         {{ opt.label }}
       </option>
     </slot>
