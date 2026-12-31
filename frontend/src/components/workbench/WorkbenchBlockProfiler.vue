@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { Activity, ExternalLink, Loader2, Play, Square } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiGet, apiPost, profilerReportUrl } from "@/api/client";
-import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect } from "@/components/common";
+import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect } from "@/shared/ui";
 import { useWorkbenchStatus } from "@/composables/use-workbench-status";
 import { useRunStore } from "@/stores/run";
 

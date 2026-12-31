@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { type SchemaRow } from "@shared/types";
 import { HelpCircle, RotateCcw, X } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent, PopoverClose } from "reka-ui";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import { formatDecimal } from "@/utils";
 import { useComposerStore } from "@/stores/composer";
 const props = defineProps<{ row: SchemaRow; note: string }>();

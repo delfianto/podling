@@ -1,13 +1,41 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from "vue";
 import { AlertCircle, AlertTriangle, CheckCircle2, X } from "@lucide/vue";
-import { usePlanOverlayStore } from "@/stores/overlay";
 
-const overlayStore = usePlanOverlayStore();
+const props = withDefaults(
+  defineProps<{
+    visible: boolean;
+    status?: "success" | "attention" | "warning";
+    title?: string;
+    message?: string;
+    problems?: string[];
+    warnings?: string[];
+    duration?: number;
+    actionLabel?: string;
+    paused?: boolean;
+    seq?: number;
+  }>(),
+  {
+    status: "success",
+    title: "",
+    problems: () => [],
+    warnings: () => [],
+    duration: 5000,
+    paused: false,
+    seq: 0,
+  },
+);
+
+const emit = defineEmits<{
+  dismiss: [];
+  action: [];
+  pause: [];
+  resume: [];
+}>();
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape" && overlayStore.visible) {
-    overlayStore.dismiss();
+  if (event.key === "Escape" && props.visible) {
+    emit("dismiss");
   }
 }
 
@@ -19,27 +47,25 @@ onUnmounted(() => {
   window.removeEventListener("keydown", handleKeydown);
 });
 
-const isSuccess = computed(() => overlayStore.status === "success");
+const isSuccess = computed(() => props.status === "success");
 const isWarningOnly = computed(
   () =>
-    overlayStore.status === "warning" ||
-    (overlayStore.status === "attention" &&
-      overlayStore.problems.length === 0 &&
-      overlayStore.warnings.length > 0),
+    props.status === "warning" ||
+    (props.status === "attention" && props.problems.length === 0 && props.warnings.length > 0),
 );
 
 const subtitleText = computed(() => {
   if (isSuccess.value) {
     return "Preflight verified • 0 blockers";
   }
-  if (overlayStore.problems.length > 0 && overlayStore.warnings.length > 0) {
-    return `${overlayStore.problems.length} blocker(s) • ${overlayStore.warnings.length} warning(s)`;
+  if (props.problems.length > 0 && props.warnings.length > 0) {
+    return `${props.problems.length} blocker(s) • ${props.warnings.length} warning(s)`;
   }
-  if (overlayStore.problems.length > 0) {
-    return `${overlayStore.problems.length} blocker(s) to resolve`;
+  if (props.problems.length > 0) {
+    return `${props.problems.length} blocker(s) to resolve`;
   }
-  if (overlayStore.warnings.length > 0) {
-    return `${overlayStore.warnings.length} advisory warning(s)`;
+  if (props.warnings.length > 0) {
+    return `${props.warnings.length} advisory warning(s)`;
   }
   return "Action prevented • See details below";
 });
@@ -56,7 +82,7 @@ const subtitleText = computed(() => {
       leave-to-class="transform translate-x-4 opacity-0 scale-95"
     >
       <div
-        v-if="overlayStore.visible"
+        v-if="visible"
         class="fixed top-14 right-5 z-50 w-96 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl border shadow-2xl backdrop-blur-md select-none"
         :class="
           isSuccess
@@ -67,8 +93,8 @@ const subtitleText = computed(() => {
         "
         role="alert"
         aria-live="assertive"
-        @mouseenter="overlayStore.pauseTimer"
-        @mouseleave="overlayStore.resumeTimer"
+        @mouseenter="emit('pause')"
+        @mouseleave="emit('resume')"
       >
         <!-- Main Content Block -->
         <div class="p-4 space-y-3">
@@ -97,7 +123,7 @@ const subtitleText = computed(() => {
                     isSuccess ? 'text-success' : isWarningOnly ? 'text-warning' : 'text-error'
                   "
                 >
-                  {{ overlayStore.title }}
+                  {{ title }}
                 </h3>
                 <p
                   class="text-xs font-mono tracking-tight"
@@ -119,7 +145,7 @@ const subtitleText = computed(() => {
               type="button"
               class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-base-300 hover:text-base-content cursor-pointer"
               title="Dismiss alert (Esc)"
-              @click="overlayStore.dismiss"
+              @click="emit('dismiss')"
             >
               <X class="h-4 w-4" />
             </button>
@@ -127,7 +153,7 @@ const subtitleText = computed(() => {
 
           <!-- Direct Message (e.g. Conflicted LoRA name or API error) -->
           <div
-            v-if="overlayStore.message"
+            v-if="message"
             class="rounded-md border p-2.5 text-xs font-medium leading-relaxed"
             :class="
               isSuccess
@@ -137,17 +163,17 @@ const subtitleText = computed(() => {
                   : 'border-error/30 bg-error/10 text-error'
             "
           >
-            {{ overlayStore.message }}
+            {{ message }}
           </div>
 
           <!-- Blockers / Problems List -->
-          <div v-if="overlayStore.problems.length > 0" class="space-y-1.5 pt-1">
+          <div v-if="problems.length > 0" class="space-y-1.5 pt-1">
             <div class="text-[11px] font-bold uppercase tracking-wider text-error">
               Blockers to Resolve:
             </div>
             <ul class="space-y-1">
               <li
-                v-for="(problem, idx) in overlayStore.problems"
+                v-for="(problem, idx) in problems"
                 :key="idx"
                 class="flex items-start gap-1.5 rounded bg-error/15 px-2.5 py-1.5 font-mono text-xs text-error leading-snug border border-error/30"
               >
@@ -158,13 +184,13 @@ const subtitleText = computed(() => {
           </div>
 
           <!-- Warnings List -->
-          <div v-if="overlayStore.warnings.length > 0" class="space-y-1.5 pt-1">
+          <div v-if="warnings.length > 0" class="space-y-1.5 pt-1">
             <div class="text-[11px] font-bold uppercase tracking-wider text-warning">
               Advisory Warnings:
             </div>
             <ul class="space-y-1">
               <li
-                v-for="(warning, idx) in overlayStore.warnings"
+                v-for="(warning, idx) in warnings"
                 :key="idx"
                 class="flex items-start gap-1.5 rounded bg-warning/15 px-2.5 py-1.5 font-mono text-xs text-warning leading-snug border border-warning/30"
               >
@@ -176,35 +202,35 @@ const subtitleText = computed(() => {
 
           <!-- Optional Override Action (e.g. Proceed Despite Advisory Warnings) -->
           <div
-            v-if="overlayStore.actionLabel"
+            v-if="actionLabel"
             class="flex items-center justify-end gap-2 border-t border-hairline/70 pt-2.5"
           >
             <button
               type="button"
               class="btn btn-xs h-7 rounded-md btn-ghost border border-hairline px-2.5 text-xs text-subtle hover:text-base-content cursor-pointer"
-              @click="overlayStore.dismiss"
+              @click="emit('dismiss')"
             >
               Cancel
             </button>
             <button
               type="button"
               class="btn btn-xs h-7 rounded-md border border-warning/50 bg-warning text-warning-content font-semibold px-3 text-xs hover:brightness-105 cursor-pointer"
-              @click="overlayStore.triggerAction"
+              @click="emit('action')"
             >
-              {{ overlayStore.actionLabel }}
+              {{ actionLabel }}
             </button>
           </div>
         </div>
 
         <!-- Animated Auto-fade Countdown Bar -->
-        <div v-if="overlayStore.duration > 0" class="h-0.5 w-full bg-base-300/40 overflow-hidden">
+        <div v-if="duration > 0" class="h-0.5 w-full bg-base-300/40 overflow-hidden">
           <div
-            :key="overlayStore.seq"
+            :key="seq"
             class="overlay-countdown-bar h-full w-full origin-left"
             :class="isSuccess ? 'bg-success' : isWarningOnly ? 'bg-warning' : 'bg-error'"
             :style="{
-              animationDuration: `${overlayStore.duration}ms`,
-              animationPlayState: overlayStore.paused ? 'paused' : 'running',
+              animationDuration: `${duration}ms`,
+              animationPlayState: paused ? 'paused' : 'running',
             }"
           />
         </div>

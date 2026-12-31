@@ -6,7 +6,8 @@ import { ApiError, apiGet, setUnauthorizedHandler } from "@/api/client";
 import AppHeader from "./AppHeader.vue";
 import LoginGateScreen from "./LoginGateScreen.vue";
 
-import PlanOverlayPopup from "@/components/common/PlanOverlayPopup.vue";
+import { PlanOverlayPopup } from "@/shared/ui";
+import { usePlanOverlayStore } from "./overlay";
 import { useSchemaStore } from "@/stores/schema";
 import { useRunStore } from "@/stores/run";
 import { useComposerStore } from "@/stores/composer";
@@ -17,6 +18,7 @@ const schemaStore = useSchemaStore();
 const runStore = useRunStore();
 const composerStore = useComposerStore();
 const systemStore = useSystemStore();
+const overlayStore = usePlanOverlayStore();
 
 const requiresAuth = ref(false);
 const authChecked = ref(false);
@@ -158,7 +160,22 @@ onUnmounted(() => {
         <RouterView />
       </div>
 
-      <PlanOverlayPopup />
+      <PlanOverlayPopup
+        :visible="overlayStore.visible"
+        :status="overlayStore.status"
+        :title="overlayStore.title"
+        :message="overlayStore.message"
+        :problems="overlayStore.problems"
+        :warnings="overlayStore.warnings"
+        :duration="overlayStore.duration"
+        :action-label="overlayStore.actionLabel"
+        :paused="overlayStore.paused"
+        :seq="overlayStore.seq"
+        @dismiss="overlayStore.dismiss"
+        @action="overlayStore.triggerAction"
+        @pause="overlayStore.pauseTimer"
+        @resume="overlayStore.resumeTimer"
+      />
     </template>
 
     <Teleport to="body">

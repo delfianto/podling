@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { type SchemaRow } from "@shared/types";
-import { BaseInput, BaseToggle } from "@/components/common";
+import { BaseInput, BaseToggle } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { formatDecimal } from "@/utils";
 const composerStore = useComposerStore();

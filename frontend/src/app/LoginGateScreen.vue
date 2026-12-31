@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import { AlertCircle, Eye, EyeOff, KeyRound, Loader2 } from "@lucide/vue";
 import { ApiError, apiPost } from "@/api/client";
-import { BaseButton, BaseInput } from "@/components/common";
+import { BaseButton, BaseInput } from "@/shared/ui";
 
 const emit = defineEmits<{
   (e: "authenticated"): void;

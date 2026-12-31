@@ -2,7 +2,7 @@
 import { ref, watch } from "vue";
 import { AlertTriangle, RotateCcw, Sparkles } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { BaseButton, BaseInput, BaseModal } from "@/components/common";
+import { BaseButton, BaseInput, BaseModal } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 
 const props = defineProps<{

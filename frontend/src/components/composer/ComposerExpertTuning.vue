@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { Search } from "@lucide/vue";
-import { BaseInput, BaseButton } from "@/components/common";
+import { BaseInput, BaseButton } from "@/shared/ui";
 import SchemaField from "@/components/schema/SchemaField.vue";
 import { useExpertSections } from "@/composables/use-expert-sections";
 import { type SchemaRow } from "@shared/types";

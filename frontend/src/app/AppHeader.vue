@@ -11,7 +11,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from "@lucide/vue";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import TopTelemetryBar from "./TopTelemetryBar.vue";
 import { apiPost, hasContainerCsrfToken } from "@/api/client";
 import { useComposerStore } from "@/stores/composer";

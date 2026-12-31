@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { Check, Pencil, RefreshCw, Settings2, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { BaseBadge, BaseButton, BaseCard, BaseInput } from "@/components/common";
+import { BaseBadge, BaseButton, BaseCard, BaseInput } from "@/shared/ui";
 import { useSystemStore } from "@/stores/system";
 
 const systemStore = useSystemStore();

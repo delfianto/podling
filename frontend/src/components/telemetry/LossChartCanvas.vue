@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { type LossDataPoint } from "@shared/types";
-import BaseToggle from "@/components/common/BaseToggle.vue";
+import { BaseToggle } from "@/shared/ui";
 import { formatLearnRate } from "@/utils";
 
 const props = defineProps<{

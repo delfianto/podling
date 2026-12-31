@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { AlertTriangle, Cpu } from "@lucide/vue";
-import { BaseSelect } from "@/components/common";
+import { BaseSelect } from "@/shared/ui";
 import { useTrainingDevice } from "@/composables/use-training-device";
 import { useComposerStore } from "@/stores/composer";
 

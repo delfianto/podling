@@ -8,13 +8,13 @@ import { type HistoricalRun } from "@shared/types";
 import CockpitHistorySubView from "@/components/cockpit/CockpitHistorySubView.vue";
 import CockpitQueueSubView from "@/components/cockpit/CockpitQueueSubView.vue";
 import DismissSessionModal from "@/components/cockpit/DismissSessionModal.vue";
-import { BaseButton, BasePillGroup } from "@/components/common";
+import { BaseButton, BasePillGroup } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 
-import WorkspaceLayout from "@/components/shell/WorkspaceLayout.vue";
+import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import CockpitMonitor from "@/components/cockpit/CockpitMonitor.vue";
-import { useWorkspaceTab } from "@/composables/use-workspace-tab";
+import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useCockpitSession } from "@/composables/use-cockpit-session";
 
 const router = useRouter();

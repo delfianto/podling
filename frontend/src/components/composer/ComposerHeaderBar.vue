@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RotateCcw, Sliders, Settings2 } from "@lucide/vue";
-import { BaseButton, BasePillGroup, BaseSelect } from "@/components/common";
+import { BaseButton, BasePillGroup, BaseSelect } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useSchemaStore } from "@/stores/schema";
 

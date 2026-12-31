@@ -12,7 +12,7 @@ import {
 } from "@lucide/vue";
 import { useTrainingDataset } from "@/composables/use-training-dataset";
 import { thumbUrl } from "@/api/client";
-import { BaseButton, BaseInput } from "@/components/common";
+import { BaseButton, BaseInput } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useSchemaStore } from "@/stores/schema";
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import WorkspaceLayout from "@/components/shell/WorkspaceLayout.vue";
+import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import ComposerActions from "@/components/composer/ComposerActions.vue";
-import { useWorkspaceTab } from "@/composables/use-workspace-tab";
+import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useTrainingActions } from "@/composables/use-training-actions";
 import ComposerEssentialStudio from "@/components/composer/ComposerEssentialStudio.vue";
 import ComposerExpertTuning from "@/components/composer/ComposerExpertTuning.vue";

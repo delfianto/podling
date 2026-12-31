@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { AlertTriangle, Cpu, Info, ListPlus, Play, ShieldCheck } from "@lucide/vue";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 import { useTrainingDevice } from "@/composables/use-training-device";

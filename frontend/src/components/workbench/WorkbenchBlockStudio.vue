@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { toRef } from "vue";
 import { RotateCcw, Sparkles } from "@lucide/vue";
-import { BaseBadge, BaseButton } from "@/components/common";
+import { BaseBadge, BaseButton } from "@/shared/ui";
 import { useBlockWeights } from "@/composables/use-block-weights";
 import { formatDecimal } from "@/utils";
 import BlockEqualizer from "./BlockEqualizer.vue";

@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import { Copy, FileCode2, RefreshCw, Search } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiGet, formatBytes } from "@/api/client";
-import { BaseBadge, BaseButton, BaseCard, BaseInput } from "@/components/common";
+import { BaseBadge, BaseButton, BaseCard, BaseInput } from "@/shared/ui";
 import { formatLearnRate } from "@/utils";
 
 const props = defineProps<{ path: string }>();

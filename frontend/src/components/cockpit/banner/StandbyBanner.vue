@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 import { useSchemaStore } from "@/stores/schema";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/utils";

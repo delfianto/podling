@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, CheckCircle2, X } from "@lucide/vue";
-import { BaseButton, BaseModal } from "@/components/common";
+import { BaseButton, BaseModal } from "@/shared/ui";
 
 defineProps<{
   open: boolean;

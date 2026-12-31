@@ -15,9 +15,7 @@ import {
 } from "@lucide/vue";
 import { type SampleItem } from "@shared/types";
 import { mediaUrl, thumbUrl } from "@/api/client";
-import BaseButton from "@/components/common/BaseButton.vue";
-import BaseModal from "@/components/common/BaseModal.vue";
-import BasePillGroup from "@/components/common/BasePillGroup.vue";
+import { BaseButton, BaseModal, BasePillGroup } from "@/shared/ui";
 
 const props = defineProps<{
   items: SampleItem[];

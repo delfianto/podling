@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { useComposerStore } from "@/stores/composer";
-import { usePlanOverlayStore } from "@/stores/overlay";
+import { usePlanOverlayStore } from "@/app/overlay";
 import { useRunStore } from "@/stores/run";
 import { useTrainingDataset } from "./use-training-dataset";
 

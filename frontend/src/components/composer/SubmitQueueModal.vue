@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CheckCircle2, Clock, Cpu, Database, ListPlus, Loader2, Sparkles } from "@lucide/vue";
-import { BaseButton, BaseModal } from "@/components/common";
+import { BaseButton, BaseModal } from "@/shared/ui";
 
 import { useRecipe } from "@/composables/use-recipe";
 import { useTrainingDataset } from "@/composables/use-training-dataset";

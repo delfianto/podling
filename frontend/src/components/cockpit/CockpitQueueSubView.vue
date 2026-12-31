@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ArrowDown, ArrowRight, ArrowUp, Pause, Play, Trash2 } from "@lucide/vue";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 

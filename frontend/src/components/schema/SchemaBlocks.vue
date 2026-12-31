@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { type SchemaRow } from "@shared/types";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 const props = defineProps<{ row: SchemaRow; currentValue: unknown }>();
 const emit = defineEmits<{ change: [value: unknown] }>();
 function updateValue(value: unknown) {

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { ArrowRight, History } from "@lucide/vue";
 import { type HistoricalRun } from "@shared/types";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 import RunLossTrend from "./RunLossTrend.vue";
 
 const props = defineProps<{ runs: HistoricalRun[] }>();

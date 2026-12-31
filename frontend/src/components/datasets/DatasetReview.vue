@@ -7,7 +7,7 @@ import { type CaptionEntry } from "@shared/types";
 import DatasetImage from "./DatasetImage.vue";
 import DatasetLightbox from "./DatasetLightbox.vue";
 import { thumbUrl } from "@/api/client";
-import { BaseButton, BaseInput, BasePillGroup } from "@/components/common";
+import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
 
 const props = defineProps<{
   folder: string;

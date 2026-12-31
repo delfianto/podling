@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { Save } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiPost } from "@/api/client";
-import { BaseButton, BaseInput, BaseToggle } from "@/components/common";
+import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 import { type StudioBlockItem } from "@/utils/block-layout";
 const props = defineProps<{

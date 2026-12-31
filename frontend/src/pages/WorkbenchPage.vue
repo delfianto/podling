@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import WorkspaceLayout from "@/components/shell/WorkspaceLayout.vue";
-import { useWorkspaceTab } from "@/composables/use-workspace-tab";
+import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
+import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useRunStore } from "@/stores/run";
 import WorkbenchBlockProfiler from "@/components/workbench/WorkbenchBlockProfiler.vue";
 import WorkbenchBlockStudio from "@/components/workbench/WorkbenchBlockStudio.vue";

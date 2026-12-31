@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { type SchemaRow } from "@shared/types";
 import { Info } from "@lucide/vue";
-import { BaseButton, BaseInput, BaseToggle } from "@/components/common";
+import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
 import SchemaFieldActions from "./SchemaFieldActions.vue";
 import SchemaCadence from "./SchemaCadence.vue";
 import SchemaBlocks from "./SchemaBlocks.vue";

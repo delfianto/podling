@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { CheckCircle2, Copy, History, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type LiveRunResponse } from "@shared/types";
-import { BaseButton } from "@/components/common";
+import { BaseButton } from "@/shared/ui";
 
 const props = defineProps<{
   run: LiveRunResponse;
