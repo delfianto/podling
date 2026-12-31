@@ -219,7 +219,7 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
         </BaseButton>
         <BaseButton
           size="compact"
-          variant="outline"
+          variant="error"
           :disabled="captionJob.busy.value"
           @click="captionJob.runAction('cancel')"
         >

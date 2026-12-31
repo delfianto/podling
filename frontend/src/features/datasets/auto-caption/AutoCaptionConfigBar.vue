@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Square, Wand2 } from "@lucide/vue";
+import { Check, Wand2, X } from "@lucide/vue";
 import { BaseButton, BaseInput, BasePillGroup, BaseSelect } from "@/shared/ui";
 import { type CaptionJob, type CaptionPreset, type CaptionVariant } from "./use-caption-job";
 
@@ -32,12 +32,13 @@ const emit = defineEmits<{
 
   <div v-else class="flex flex-wrap items-end justify-between gap-3">
     <div class="flex flex-wrap items-end gap-2.5">
-      <label class="flex flex-col gap-1">
+      <label class="flex min-w-0 flex-col gap-1">
         <span class="text-[10px] font-semibold uppercase tracking-wider text-muted">Preset</span>
-        <div class="w-60">
+        <div class="min-w-72 sm:min-w-96">
           <BaseSelect
             :model-value="preset"
             size="compact"
+            select-class="w-full"
             :options="presets.map((item) => ({ value: item.id, label: item.label }))"
             @update:model-value="emit('update:preset', String($event))"
           />
@@ -87,8 +88,8 @@ const emit = defineEmits<{
         <span>Generate</span>
       </BaseButton>
 
-      <BaseButton v-else size="compact" variant="outline" :disabled="busy" @click="emit('cancel')">
-        <template #icon-left><Square class="size-3" /></template>
+      <BaseButton v-else size="compact" variant="error" :disabled="busy" @click="emit('cancel')">
+        <template #icon-left><X class="size-3.5" /></template>
         <span>Cancel</span>
       </BaseButton>
     </div>
