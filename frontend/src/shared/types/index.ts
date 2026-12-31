@@ -290,17 +290,4 @@ export interface CaptionEntry {
   removed?: boolean;
 }
 
-export interface LocalBundlesResponse {
-  available: boolean;
-  catalogPath: string | null;
-  active: string[];
-  bundles: Record<
-    string,
-    {
-      family: string;
-      description?: string;
-      preferences: Record<string, Record<string, unknown>>;
-    }
-  >;
-  externalRoots?: Record<string, string>;
-}
+export { type LocalBundlesResponseModel as LocalBundlesResponse } from "@/contracts/generated/openapi";

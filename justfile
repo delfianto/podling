@@ -58,6 +58,14 @@ check:
     cd {{frontend_dir}} && bun run check && bun run typecheck
     cd {{backend_dir}} && uv run --locked --extra mcp ruff format --check src tests tools && uv run --locked --extra mcp ruff check src tests tools && uv run --locked --extra mcp basedpyright
 
+# Regenerate contracts/openapi.yaml and frontend generated TypeScript types
+contracts:
+    cd {{backend_dir}} && uv run --locked --extra mcp python -m podling.api.contracts.export
+
+# Check that generated OpenAPI and TypeScript contracts match Python source
+check-contracts:
+    cd {{backend_dir}} && uv run --locked --extra mcp python -m podling.api.contracts.export --check
+
 # Run all unit and integration suites (hermetic, no GPU/live services)
 test: test-frontend test-backend
 

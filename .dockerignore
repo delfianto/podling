@@ -17,4 +17,5 @@ htmlcov
 **/*.local
 **/*.sqlite3
 **/*.sqlite3-*
+contracts
 docs

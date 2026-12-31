@@ -3,30 +3,22 @@ import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { apiGet, apiPost } from "@/shared/api/client";
 
-export type CaptionVariant = "long" | "short" | "taggy";
+import {
+  type CaptionJobStatusResponse,
+  type CaptionPresetDescriptor,
+  type CaptionPreviewItem,
+} from "@/contracts/generated/openapi";
+import {
+  parseCaptionApplyResponse,
+  parseCaptionJobStatusResponse,
+  parseCaptionLatestJobResponse,
+  parseCaptionOptionsResponse,
+} from "@/contracts/runtime";
 
-export type CaptionPreset = {
-  id: string;
-  label: string;
-  variants: CaptionVariant[];
-};
-
-export type CaptionPreviewResult = {
-  name: string;
-  error: string | null;
-} & Record<CaptionVariant, string | null>;
-
-export type CaptionJob = {
-  id: string;
-  preset: string;
-  status: "running" | "complete" | "cancelled" | "failed" | "interrupted";
-  stage: string;
-  failure: string | null;
-  total: number;
-  generated: number;
-  failed: number;
-  preview: CaptionPreviewResult[];
-};
+export type CaptionVariant = CaptionPresetDescriptor["variants"][number];
+export type CaptionPreset = CaptionPresetDescriptor;
+export type CaptionPreviewResult = CaptionPreviewItem;
+export type CaptionJob = CaptionJobStatusResponse;
 
 const CAPTIONER_ROUTE = "/api/dataset-captioner";
 
@@ -82,7 +74,8 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     const id = job.value.id;
     const currentFolder = folder.value;
     try {
-      const result = await apiGet<CaptionJob>(`${CAPTIONER_ROUTE}/${id}/status`);
+      const raw = await apiGet<unknown>(`${CAPTIONER_ROUTE}/${id}/status`);
+      const result = parseCaptionJobStatusResponse(raw);
       if (job.value?.id === id && folder.value === currentFolder) {
         job.value = result;
         error.value = "";
@@ -113,22 +106,21 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
       const controller = new AbortController();
       lookup = controller;
       try {
-        const options = await apiGet<{ presets: CaptionPreset[] }>(
-          `${CAPTIONER_ROUTE}/options`,
-          undefined,
-          { signal: controller.signal },
-        );
+        const rawOptions = await apiGet<unknown>(`${CAPTIONER_ROUTE}/options`, undefined, {
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
+        const options = parseCaptionOptionsResponse(rawOptions);
         presets.value = options.presets;
         if (!presets.value.some((item) => item.id === preset.value)) {
           preset.value = presets.value[0]?.id ?? "";
         }
-        const result = await apiGet<{ job: CaptionJob | null }>(
+        const rawLatest = await apiGet<unknown>(
           `${CAPTIONER_ROUTE}/latest`,
           { folder: nextFolder },
           { signal: controller.signal },
         );
-        if (!controller.signal.aborted) job.value = result.job;
+        if (!controller.signal.aborted) job.value = parseCaptionLatestJobResponse(rawLatest).job;
       } catch (err) {
         if (!controller.signal.aborted) {
           error.value = err instanceof Error ? err.message : String(err);
@@ -150,20 +142,21 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     error.value = "";
     try {
       if (action === "start") {
-        const started = await apiPost<CaptionJob>(`${CAPTIONER_ROUTE}/start`, {
+        const rawStarted = await apiPost<unknown>(`${CAPTIONER_ROUTE}/start`, {
           folder: activeFolder,
           preset: preset.value,
           limit: Number(limit.value),
           trigger: trigger.value,
         });
+        const started = parseCaptionJobStatusResponse(rawStarted);
         if (activeFolder === folder.value) job.value = started;
       } else if (action === "cancel") {
         await apiPost(`${CAPTIONER_ROUTE}/${id}/cancel`);
       } else {
-        const result = await apiPost<{ written: number; skipped: number }>(
-          `${CAPTIONER_ROUTE}/${id}/apply`,
-          { variant: variant.value },
-        );
+        const rawApplied = await apiPost<unknown>(`${CAPTIONER_ROUTE}/${id}/apply`, {
+          variant: variant.value,
+        });
+        const result = parseCaptionApplyResponse(rawApplied);
         toast.success(`Saved ${result.written} captions. Skipped ${result.skipped}.`);
         if (activeFolder === folder.value) onApplied();
       }

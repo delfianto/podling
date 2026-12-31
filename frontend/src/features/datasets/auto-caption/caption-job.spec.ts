@@ -21,7 +21,9 @@ async function flush() {
 function makeJob(overrides: Partial<CaptionJob> = {}): CaptionJob {
   return {
     id: "job-1",
+    folder: "shots",
     preset: "detailed",
+    trigger: "",
     status: "complete",
     stage: "done",
     failure: null,

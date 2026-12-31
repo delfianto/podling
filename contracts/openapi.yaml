@@ -1,0 +1,859 @@
+openapi: 3.1.0
+info:
+  title: Podling Owned HTTP API
+  version: 1.0.0
+  description: Podling-owned and Podling-normalized HTTP endpoints. Unowned upstream
+    Fizgig routes remain on the /api/* compatibility proxy.
+paths:
+  /api/v1/captioning/options:
+    get:
+      operationId: getCaptioningOptions
+      summary: List configured batch captioning presets and available output variants
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionOptionsResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/options
+  /api/v1/captioning/jobs/latest:
+    get:
+      operationId: getLatestCaptioningJob
+      summary: Return the most recent caption job for a dataset folder, if any
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionLatestJobResponse'
+        '400':
+          description: Invalid request or domain rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/latest
+      parameters:
+      - name: folder
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Relative or container-visible /datasets folder path
+  /api/v1/captioning/jobs:
+    post:
+      operationId: startCaptioningJob
+      summary: Start a batch caption generation job (never writes .txt sidecars)
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+        fizgigCsrfToken: []
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionJobStatusResponse'
+        '400':
+          description: Invalid request or domain rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Conflicting job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '413':
+          description: Request body exceeds byte limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '415':
+          description: Expected application/json content type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '422':
+          description: Request payload validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/start
+      x-max-body-bytes: 8192
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartJob'
+  /api/v1/captioning/jobs/{job}:
+    get:
+      operationId: getCaptioningJobStatus
+      summary: Read status, counts, and bounded 12-row preview for one caption job
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionJobStatusResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Requested resource or operation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/{job}/status
+      parameters:
+      - name: job
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/captioning/jobs/{job}/cancel:
+    post:
+      operationId: cancelCaptioningJob
+      summary: Request cancellation of an active caption job
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+        fizgigCsrfToken: []
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionCancelResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Conflicting job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '413':
+          description: Request body exceeds byte limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '415':
+          description: Expected application/json content type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/{job}/cancel
+      x-max-body-bytes: 8192
+      parameters:
+      - name: job
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/captioning/jobs/{job}/apply:
+    post:
+      operationId: applyCaptioningJob
+      summary: Explicitly publish a completed job variant using no-clobber sidecar
+        creation
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+        fizgigCsrfToken: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionApplyResponse'
+        '400':
+          description: Invalid request or domain rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Requested resource or operation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Conflicting job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '413':
+          description: Request body exceeds byte limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '415':
+          description: Expected application/json content type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '422':
+          description: Request payload validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/{job}/apply
+      x-max-body-bytes: 8192
+      parameters:
+      - name: job
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyJob'
+  /api/v1/system/bundles:
+    get:
+      operationId: getSystemLocalBundles
+      summary: Read configured local model catalog bundles (read-only)
+      tags:
+      - system
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalBundlesResponseModel'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /ui-api/local/bundles
+  /api/v1/datasets/inspect:
+    get:
+      operationId: inspectDatasetFolder
+      summary: Inspect a dataset folder beneath FIZGIG_DATASETS_ROOT (bounded to 10,000
+        images)
+      tags:
+      - datasets
+      security:
+      - fizgigSessionCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetInspectionResponse'
+        '400':
+          description: Invalid request or domain rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      parameters:
+      - name: dataset
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Relative folder path below FIZGIG_DATASETS_ROOT
+  /api/v1/training/plan:
+    post:
+      operationId: validateTrainingPlan
+      summary: Validate and normalize a training plan against upstream Fizgig
+      tags:
+      - training
+      security:
+      - fizgigSessionCookie: []
+        fizgigCsrfToken: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingPlanResponseModel'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainingPlanRequestModel'
+components:
+  securitySchemes:
+    fizgigSessionCookie:
+      type: apiKey
+      in: cookie
+      name: fizgig_session
+    fizgigCsrfToken:
+      type: apiKey
+      in: header
+      name: X-Fizgig-Token
+  schemas:
+    ApiErrorResponse:
+      properties:
+        error:
+          title: Error
+          type: string
+        outcome:
+          anyOf:
+          - const: uncertain
+            type: string
+          - type: 'null'
+          default: null
+          title: Outcome
+      required:
+      - error
+      title: ApiErrorResponse
+      type: object
+    ApplyJob:
+      additionalProperties: false
+      properties:
+        variant:
+          default: long
+          enum:
+          - long
+          - short
+          - taggy
+          title: Variant
+          type: string
+      title: ApplyJob
+      type: object
+    CaptionApplyResponse:
+      properties:
+        written:
+          minimum: 0
+          title: Written
+          type: integer
+        skipped:
+          minimum: 0
+          title: Skipped
+          type: integer
+      required:
+      - written
+      - skipped
+      title: CaptionApplyResponse
+      type: object
+    CaptionCancelResponse:
+      properties:
+        cancelled:
+          const: true
+          title: Cancelled
+          type: boolean
+      required:
+      - cancelled
+      title: CaptionCancelResponse
+      type: object
+    CaptionJobStatusResponse:
+      properties:
+        id:
+          title: Id
+          type: string
+        folder:
+          title: Folder
+          type: string
+        preset:
+          title: Preset
+          type: string
+        trigger:
+          title: Trigger
+          type: string
+        status:
+          enum:
+          - running
+          - complete
+          - failed
+          - cancelled
+          - interrupted
+          title: Status
+          type: string
+        stage:
+          title: Stage
+          type: string
+        failure:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure
+        total:
+          minimum: 0
+          title: Total
+          type: integer
+        generated:
+          minimum: 0
+          title: Generated
+          type: integer
+        failed:
+          minimum: 0
+          title: Failed
+          type: integer
+        preview:
+          items:
+            $ref: '#/components/schemas/CaptionPreviewItem'
+          maxItems: 12
+          title: Preview
+          type: array
+      required:
+      - id
+      - folder
+      - preset
+      - trigger
+      - status
+      - stage
+      - failure
+      - total
+      - generated
+      - failed
+      - preview
+      title: CaptionJobStatusResponse
+      type: object
+    CaptionLatestJobResponse:
+      properties:
+        job:
+          anyOf:
+          - $ref: '#/components/schemas/CaptionJobStatusResponse'
+          - type: 'null'
+      required:
+      - job
+      title: CaptionLatestJobResponse
+      type: object
+    CaptionOptionsResponse:
+      properties:
+        presets:
+          items:
+            $ref: '#/components/schemas/CaptionPresetDescriptor'
+          title: Presets
+          type: array
+      required:
+      - presets
+      title: CaptionOptionsResponse
+      type: object
+    CaptionPresetDescriptor:
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        variants:
+          items:
+            enum:
+            - long
+            - short
+            - taggy
+            type: string
+          title: Variants
+          type: array
+      required:
+      - id
+      - label
+      - variants
+      title: CaptionPresetDescriptor
+      type: object
+    CaptionPreviewItem:
+      properties:
+        name:
+          title: Name
+          type: string
+        long:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Long
+        short:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Short
+        taggy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Taggy
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      required:
+      - name
+      - long
+      - short
+      - taggy
+      - error
+      title: CaptionPreviewItem
+      type: object
+    DatasetInspectionResponse:
+      properties:
+        dataset:
+          title: Dataset
+          type: string
+        path:
+          title: Path
+          type: string
+        images:
+          items:
+            type: string
+          maxItems: 10000
+          title: Images
+          type: array
+        captioned:
+          minimum: 0
+          title: Captioned
+          type: integer
+      required:
+      - dataset
+      - path
+      - images
+      - captioned
+      title: DatasetInspectionResponse
+      type: object
+    LocalBundleDefinition:
+      properties:
+        family:
+          title: Family
+          type: string
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Description
+        preferences:
+          additionalProperties:
+            additionalProperties: true
+            type: object
+          title: Preferences
+          type: object
+      required:
+      - family
+      title: LocalBundleDefinition
+      type: object
+    LocalBundlesResponseModel:
+      properties:
+        available:
+          title: Available
+          type: boolean
+        catalogPath:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Catalogpath
+        active:
+          items:
+            type: string
+          title: Active
+          type: array
+        bundles:
+          additionalProperties:
+            $ref: '#/components/schemas/LocalBundleDefinition'
+          title: Bundles
+          type: object
+        externalRoots:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+          default: null
+          title: Externalroots
+      required:
+      - available
+      - catalogPath
+      - active
+      - bundles
+      title: LocalBundlesResponseModel
+      type: object
+    StartJob:
+      additionalProperties: false
+      properties:
+        folder:
+          title: Folder
+          type: string
+        preset:
+          title: Preset
+          type: string
+        limit:
+          default: 12
+          maximum: 10000
+          minimum: 0
+          title: Limit
+          type: integer
+        trigger:
+          default: ''
+          maxLength: 128
+          title: Trigger
+          type: string
+      required:
+      - folder
+      - preset
+      title: StartJob
+      type: object
+    TrainingPlanRequestModel:
+      properties:
+        family:
+          minLength: 1
+          title: Family
+          type: string
+        values:
+          additionalProperties: true
+          title: Values
+          type: object
+        image_folder:
+          minLength: 1
+          title: Image Folder
+          type: string
+      required:
+      - family
+      - values
+      - image_folder
+      title: TrainingPlanRequestModel
+      type: object
+    TrainingPlanResponseModel:
+      additionalProperties: true
+      properties:
+        ok:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          title: Ok
+        problems:
+          items:
+            type: string
+          title: Problems
+          type: array
+        warnings:
+          items:
+            type: string
+          title: Warnings
+          type: array
+        summary:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          default: null
+          title: Summary
+      required:
+      - problems
+      - warnings
+      title: TrainingPlanResponseModel
+      type: object
