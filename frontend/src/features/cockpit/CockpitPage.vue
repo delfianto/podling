@@ -28,6 +28,7 @@ const {
   loadMonitor,
 } = useCockpitSession();
 const showDismissModal = ref(false);
+const archiveReturnTab = ref<"live" | "queue" | "history" | null>(null);
 const previewPaneMode = useLocalStorage<"collapsed" | "split" | "wide">(
   "fizgig_cockpit_preview_pane",
   "split",
@@ -54,8 +55,18 @@ watch(activeSubView, (tab) => {
 });
 
 async function inspectRunSamplesAndLoss(item: HistoricalRun) {
+  archiveReturnTab.value = activeSubView.value;
   await inspect(item);
   activeSubView.value = "live";
+}
+
+async function closeArchive() {
+  const target = archiveReturnTab.value;
+  archiveReturnTab.value = null;
+  await inspect(null);
+  if (target && target !== "live") {
+    activeSubView.value = target;
+  }
 }
 
 async function refresh() {
@@ -107,7 +118,7 @@ function cloneRunToComposer(item: {
             variant="bare"
             size="compact"
             class="underline hover:text-base-content cursor-pointer text-xs"
-            @click="inspect(null)"
+            @click="closeArchive"
           >
             {{ runStore.isActiveOrStarting ? "Return to active run" : "Close archive view" }}
           </BaseButton>
@@ -152,7 +163,7 @@ function cloneRunToComposer(item: {
       @restore="restore"
       @inspect="inspectRunSamplesAndLoss"
       @history="activeSubView = 'history'"
-      @return="inspect(null)"
+      @return="closeArchive"
     />
     <div
       v-else
