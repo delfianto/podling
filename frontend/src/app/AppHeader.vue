@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
 } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
+import ActiveJobsMenu from "./ActiveJobsMenu.vue";
 import TopTelemetryBar from "./TopTelemetryBar.vue";
 import { apiPost, hasContainerCsrfToken } from "@/shared/api/client";
 import { useComposerStore } from "@/features/composer";
@@ -104,6 +105,7 @@ const navItems = computed(() => [
       </router-link>
     </nav>
     <div class="flex ml-auto items-center min-w-0 gap-0.5 sm:gap-2">
+      <ActiveJobsMenu />
       <div class="hidden sm:block"><TopTelemetryBar /></div>
       <BaseButton
         variant="bare"

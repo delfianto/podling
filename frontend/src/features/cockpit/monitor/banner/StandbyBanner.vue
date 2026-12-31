@@ -4,7 +4,7 @@ import { useLocalStorage } from "@vueuse/core";
 import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "../../store/run";
-import { DATASETS_LIST_KEY } from "@/shared/navigation/workspace-bridges";
+import { DATASETS_LIST_KEY, ACTIVE_CAPTION_JOB_KEY } from "@/shared/navigation/workspace-bridges";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
 import { type HistoricalRun } from "@/shared/types";
 import RecentRuns from "../RecentRuns.vue";
@@ -27,6 +27,29 @@ const datasets = inject(
   DATASETS_LIST_KEY,
   computed(() => []),
 );
+const activeCaptionJob = inject(
+  ACTIVE_CAPTION_JOB_KEY,
+  computed(() => null),
+);
+
+function captionJobFor(ds: { name: string; path: string }) {
+  const job = activeCaptionJob.value;
+  if (!job) return null;
+  if (job.folder === ds.name || job.folder === ds.path || ds.path.endsWith(`/${job.folder}`)) {
+    return job;
+  }
+  return null;
+}
+
+function savedPct(ds: { count: number; captioned?: number }): number {
+  return Math.min(100, ((ds.captioned ?? 0) / Math.max(ds.count, 1)) * 100);
+}
+
+function draftedPct(ds: { name: string; path: string; count: number }): number {
+  const job = captionJobFor(ds);
+  if (!job) return 0;
+  return Math.min(100, (job.generated / Math.max(ds.count, 1)) * 100);
+}
 const gpus = computed(() => resolveAvailableGpus(run.stats));
 // A single small collection has room for a representative contact sheet.
 // Larger libraries use the existing summaries without fetching a caption list.
@@ -130,15 +153,36 @@ watch(
                 <p class="text-muted text-caption">{{ ds.count }} images</p>
               </div>
               <div class="text-right text-xs">
-                <span :class="(ds.captioned ?? 0) < ds.count ? 'text-warning' : 'text-success'"
-                  >{{ ds.captioned ?? 0 }} / {{ ds.count }} captioned</span
-                >
-                <div class="mt-2 h-1 bg-hairline rounded-full overflow-hidden">
-                  <div
-                    class="h-full bg-primary"
-                    :style="{ width: ((ds.captioned ?? 0) / Math.max(ds.count, 1)) * 100 + '%' }"
-                  />
-                </div>
+                <template v-if="captionJobFor(ds)">
+                  <div class="flex flex-wrap items-center justify-end gap-1.5">
+                    <span class="font-mono-num text-muted">{{ ds.captioned ?? 0 }} saved</span>
+                    <span class="text-muted">·</span>
+                    <span class="font-mono-num text-primary">
+                      {{ captionJobFor(ds)!.generated }}/{{ ds.count }} drafted
+                    </span>
+                  </div>
+                  <div class="mt-0.5 text-caption text-muted">
+                    {{ captionJobFor(ds)!.stage }}
+                  </div>
+                  <div class="relative mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-hairline">
+                    <div
+                      class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
+                      :style="{ width: draftedPct(ds) + '%' }"
+                    />
+                    <div
+                      class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
+                      :style="{ width: savedPct(ds) + '%' }"
+                    />
+                  </div>
+                </template>
+                <template v-else>
+                  <span :class="(ds.captioned ?? 0) < ds.count ? 'text-warning' : 'text-success'"
+                    >{{ ds.captioned ?? 0 }} / {{ ds.count }} captioned</span
+                  >
+                  <div class="mt-2 h-1 bg-hairline rounded-full overflow-hidden">
+                    <div class="h-full bg-primary" :style="{ width: savedPct(ds) + '%' }" />
+                  </div>
+                </template>
               </div>
             </div>
             <div

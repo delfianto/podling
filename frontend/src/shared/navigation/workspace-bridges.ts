@@ -18,8 +18,28 @@ export interface CloneableHistoricalRun {
   lora: string;
 }
 
+export interface ActiveCaptionJobSummary {
+  id: string;
+  folder: string;
+  preset: string;
+  status: string;
+  stage: string;
+  generated: number;
+  failed: number;
+  total: number;
+}
+
 export const DATASETS_LIST_KEY: InjectionKey<ComputedRef<DatasetSummary[]>> =
   Symbol("podling.datasets");
+export interface ActivePrepJobSummary {
+  folder: string;
+  label: string;
+}
+
+export const ACTIVE_CAPTION_JOB_KEY: InjectionKey<ComputedRef<ActiveCaptionJobSummary | null>> =
+  Symbol("podling.activeCaptionJob");
+export const ACTIVE_PREP_JOB_KEY: InjectionKey<ComputedRef<ActivePrepJobSummary | null>> =
+  Symbol("podling.activePrepJob");
 export const COMPOSER_DRAFT_SUMMARY_KEY: InjectionKey<ComputedRef<ComposerDraftSummary>> = Symbol(
   "podling.composerDraftSummary",
 );

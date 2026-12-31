@@ -4,6 +4,8 @@ import { RouterView, useRouter } from "vue-router";
 import { Toaster, toast } from "vue-sonner";
 import { ApiError, apiGet, setUnauthorizedHandler } from "@/shared/api/client";
 import {
+  ACTIVE_CAPTION_JOB_KEY,
+  ACTIVE_PREP_JOB_KEY,
   CLONE_RUN_TO_COMPOSER_KEY,
   COMPOSER_DRAFT_SUMMARY_KEY,
   DATASETS_LIST_KEY,
@@ -11,6 +13,7 @@ import {
 } from "@/shared/navigation/workspace-bridges";
 import AppHeader from "./AppHeader.vue";
 import LoginGateScreen from "./LoginGateScreen.vue";
+import { useActiveJobs } from "./use-active-jobs";
 
 import { PlanOverlayPopup } from "@/shared/ui";
 import { usePlanOverlayStore } from "./overlay";
@@ -24,10 +27,23 @@ const runStore = useRunStore();
 const composerStore = useComposerStore();
 const systemStore = useSystemStore();
 const overlayStore = usePlanOverlayStore();
+const activeJobs = useActiveJobs({
+  onJobFinished: () => {
+    void schemaStore.fetchDatasets();
+  },
+});
 
 provide(
   DATASETS_LIST_KEY,
   computed(() => schemaStore.datasets),
+);
+provide(
+  ACTIVE_CAPTION_JOB_KEY,
+  computed(() => activeJobs.captionJob.value),
+);
+provide(
+  ACTIVE_PREP_JOB_KEY,
+  computed(() => activeJobs.prepJob.value),
 );
 provide(
   COMPOSER_DRAFT_SUMMARY_KEY,
@@ -113,6 +129,8 @@ function handleVisibilityChange(): void {
   ) {
     void runStore.pollRun();
     void runStore.pollStats();
+    void activeJobs.refresh();
+    void schemaStore.fetchDatasets();
   }
 }
 
