@@ -14,6 +14,8 @@ import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
 import { useComposerStore } from "@/features/composer";
 import VirtualDatasetGrid from "../shared/VirtualDatasetGrid.vue";
+import AutoCaptionProgressCard from "../auto-caption/AutoCaptionProgressCard.vue";
+import { useCaptionJob } from "../auto-caption/use-caption-job";
 import CaptionEditorRow from "./CaptionEditorRow.vue";
 import CaptionUtilityDrawer from "./CaptionUtilityDrawer.vue";
 import {
@@ -56,6 +58,11 @@ const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
 
 const selectedFolderRef = computed(() => props.selectedFolder);
 const familyRef = computed(() => composerStore.family || "krea2");
+
+const captionJob = useCaptionJob(selectedFolderRef, () => emit("reload-captions"));
+const runningCaptionJob = computed(() =>
+  captionJob.job.value?.status === "running" ? captionJob.job.value : null,
+);
 
 const {
   triggerWord,
@@ -133,6 +140,18 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
           >
             <template #icon-left><Wand2 class="size-3.5" /></template>
             <span>Auto-Caption</span>
+            <span
+              v-if="runningCaptionJob"
+              class="ml-1 inline-flex items-center gap-1 font-mono-num text-[11px]"
+              :class="activeUtility === 'autocaption' ? 'text-primary-content' : 'text-primary'"
+            >
+              <span
+                class="size-1.5 rounded-full"
+                :class="activeUtility === 'autocaption' ? 'bg-primary-content' : 'bg-primary'"
+                aria-hidden="true"
+              />
+              {{ runningCaptionJob.generated }}/{{ runningCaptionJob.total }}
+            </span>
           </BaseButton>
 
           <BaseButton
@@ -190,10 +209,37 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
       </div>
     </div>
 
+    <div
+      v-if="runningCaptionJob && activeUtility !== 'autocaption'"
+      class="flex flex-wrap items-center gap-3 border-b border-hairline bg-base-200/80 px-4 py-2"
+    >
+      <div class="min-w-0 flex-1">
+        <AutoCaptionProgressCard
+          :job="runningCaptionJob"
+          :progress-pct="captionJob.progressPct.value"
+          :status-badge-variant="captionJob.statusBadgeVariant.value"
+        />
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <BaseButton size="compact" variant="ghost" @click="activeUtility = 'autocaption'">
+          Details
+        </BaseButton>
+        <BaseButton
+          size="compact"
+          variant="outline"
+          :disabled="captionJob.busy.value"
+          @click="captionJob.runAction('cancel')"
+        >
+          Cancel
+        </BaseButton>
+      </div>
+    </div>
+
     <CaptionUtilityDrawer
       :active-utility="activeUtility"
       :selected-folder="selectedFolder"
       :entries="entries"
+      :caption-job="captionJob"
       :edited-captions="editedCaptions"
       :balance-bucket="balanceBucket"
       :dirty="dirtyPaths.size > 0"

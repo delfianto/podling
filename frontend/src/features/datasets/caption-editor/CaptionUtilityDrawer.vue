@@ -3,6 +3,7 @@ import { Replace, Sparkles } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
 import AutoCaptionPanel from "../auto-caption/AutoCaptionPanel.vue";
+import { type CaptionJobState } from "../auto-caption/use-caption-job";
 import ShotBalancePanel from "./ShotBalancePanel.vue";
 import { type CaptionUtilityMode } from "./caption-filter";
 import { type ShotBalanceBucket } from "./shot-balance";
@@ -11,6 +12,7 @@ defineProps<{
   activeUtility: CaptionUtilityMode;
   selectedFolder: string;
   entries: CaptionEntry[];
+  captionJob?: CaptionJobState;
   editedCaptions?: Record<string, string>;
   balanceBucket?: ShotBalanceBucket | null;
   dirty: boolean;
@@ -50,6 +52,7 @@ const emit = defineEmits<{
       :folder="selectedFolder"
       :entries="entries"
       :dirty="dirty"
+      :state="captionJob"
       @applied="emit('applied')"
     />
 

@@ -70,6 +70,14 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   });
 
   let lookup: AbortController | undefined;
+  let eventSource: EventSource | undefined;
+
+  function closeStream() {
+    if (eventSource) {
+      eventSource.close();
+      eventSource = undefined;
+    }
+  }
 
   watch(variants, (values) => {
     if (!values.includes(variant.value)) variant.value = "long";
@@ -94,11 +102,51 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   }
 
   const { pause, resume } = useIntervalFn(fetchJob, 1500, { immediate: false });
+
+  function openStream(id: string, currentFolder: string) {
+    closeStream();
+    if (typeof EventSource === "undefined") {
+      resume();
+      return;
+    }
+    const source = new EventSource(`${CAPTIONER_ROUTE}/jobs/${encodeURIComponent(id)}/events`, {
+      withCredentials: true,
+    });
+    eventSource = source;
+    source.addEventListener("status", (event) => {
+      if (eventSource !== source || job.value?.id !== id || folder.value !== currentFolder) return;
+      try {
+        const result = parseCaptionJobStatusResponse(JSON.parse(String(event.data)));
+        job.value = result;
+        error.value = "";
+        if (result.status !== "running") closeStream();
+      } catch {
+        // Ignore malformed frame and let subsequent frames or fallback polling recover.
+      }
+    });
+    source.addEventListener("error", () => {
+      if (eventSource !== source) return;
+      closeStream();
+      if (
+        job.value?.id === id &&
+        job.value.status === "running" &&
+        folder.value === currentFolder
+      ) {
+        resume();
+      }
+    });
+  }
+
   watch(
-    () => job.value?.status,
-    (status) => {
-      if (status === "running") resume();
-      else pause();
+    () => [job.value?.id, job.value?.status] as const,
+    ([id, status]) => {
+      if (status === "running" && id) {
+        pause();
+        openStream(id, folder.value);
+      } else {
+        closeStream();
+        pause();
+      }
     },
   );
 
@@ -106,6 +154,8 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     folder,
     async (nextFolder) => {
       lookup?.abort();
+      closeStream();
+      pause();
       job.value = null;
       error.value = "";
       trigger.value = datasetBasename(nextFolder);
@@ -139,6 +189,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
 
   onScopeDispose(() => {
     lookup?.abort();
+    closeStream();
     pause();
   });
 
@@ -192,3 +243,5 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     runAction,
   };
 }
+
+export type CaptionJobState = ReturnType<typeof useCaptionJob>;

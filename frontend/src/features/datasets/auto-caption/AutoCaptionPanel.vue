@@ -4,16 +4,18 @@ import { type CaptionEntry } from "@/shared/types";
 import AutoCaptionConfigBar from "./AutoCaptionConfigBar.vue";
 import AutoCaptionPreviewGrid from "./AutoCaptionPreviewGrid.vue";
 import AutoCaptionProgressCard from "./AutoCaptionProgressCard.vue";
-import { useCaptionJob } from "./use-caption-job";
+import { type CaptionJobState, useCaptionJob } from "./use-caption-job";
 
 const props = withDefaults(
   defineProps<{
     folder: string;
     entries?: CaptionEntry[];
     dirty: boolean;
+    state?: CaptionJobState;
   }>(),
   {
     entries: () => [],
+    state: undefined,
   },
 );
 
@@ -32,7 +34,7 @@ const {
   progressPct,
   statusBadgeVariant,
   runAction,
-} = useCaptionJob(toRef(props, "folder"), () => emit("applied"));
+} = props.state ?? useCaptionJob(toRef(props, "folder"), () => emit("applied"));
 </script>
 
 <template>
