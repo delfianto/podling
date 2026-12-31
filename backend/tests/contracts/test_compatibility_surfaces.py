@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import hashlib
 import io
 import json
+import pkgutil
 import sys
 import tempfile
 import unittest
@@ -28,6 +30,8 @@ import fizgig_mcp.supervise as legacy_supervise
 import fizgig_mcp.webui as legacy_webui
 import podling.api.app as gateway_app
 import podling.caption_jobs as podling_caption_jobs
+import podling.domains.captioning as podling_captioning
+import podling.domains.captioning.service as podling_caption_service
 import podling.domains.catalog.catalog as podling_catalog
 import podling.integrations.fizgig.client as podling_client
 import podling.mcp.server as mcp_server
@@ -178,6 +182,9 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(legacy_adapter.create_server, mcp_server.create_server)
         self.assertIs(legacy_adapter.FizgigAPI, podling_client.FizgigAPI)
         self.assertIs(legacy_caption_jobs.CaptionJobs, podling_caption_jobs.CaptionJobs)
+        self.assertIs(
+            podling_caption_jobs.CaptionJobs, podling_caption_service.CaptionJobs
+        )
         self.assertIs(legacy_supervise.main, podling_supervisor.main)
         self.assertIs(legacy_smoke.check, podling_smoke.check_mcp)
         self.assertIs(legacy_catalog.Catalog, podling_catalog.Catalog)
@@ -210,3 +217,20 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                 entry(["--help"])
             self.assertEqual(exc.exception.code, 0)
             self.assertIn(expected, buf.getvalue())
+
+    def test_captioning_domain_does_not_import_transport_layers(self) -> None:
+        forbidden = {"starlette", "mcp"}
+        for info in pkgutil.walk_packages(
+            podling_captioning.__path__, prefix=f"{podling_captioning.__name__}."
+        ):
+            module = __import__(info.name, fromlist=["*"])
+            source = Path(module.__file__ or "").read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=info.name)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".", 1)[0]
+                        self.assertNotIn(top, forbidden, f"{info.name} imports {top}")
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".", 1)[0]
+                    self.assertNotIn(top, forbidden, f"{info.name} imports {top}")

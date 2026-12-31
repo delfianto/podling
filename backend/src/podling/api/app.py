@@ -11,8 +11,8 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-from podling.caption_jobs import CaptionJobs
 from podling.core.config import GatewayConfig
+from podling.domains.captioning.service import CaptionJobs
 from podling.domains.telemetry.collector import TelemetryCollector
 
 from .dependencies import GatewayDependencies

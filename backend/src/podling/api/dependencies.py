@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx2 as httpx
 
-from podling.caption_jobs import CaptionJobs
+from podling.domains.captioning.service import CaptionJobs
 from podling.domains.telemetry.collector import TelemetryCollector
 
 

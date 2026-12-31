@@ -16,19 +16,21 @@ backend/
 │   │   ├── mcp/                     # StreamableHTTP MCP server: server, auth, api_bridge, __main__, tools/{monitoring,training,datasets,catalog}
 │   │   ├── core/                    # Typed config (from_env), paths, redaction, errors
 │   │   ├── domains/
+│   │   │   ├── captioning/          # Strict models, SQLite repo, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/             # models.json v1 validator and atomic prefs.json applier
 │   │   │   └── telemetry/           # Single-flight telemetry cache & physical GPU index selection
 │   │   ├── integrations/
 │   │   │   ├── fizgig/              # Browser cookie forwarding, loopback service auth, HTTP client, schemas
-│   │   │   └── hardware/            # nvidia-smi & Linux CPU/hwmon probes
+│   │   │   ├── hardware/            # nvidia-smi & Linux CPU/hwmon probes
+│   │   │   └── llama/               # Remote completion HTTP client & owned loopback daemon lifecycle
 │   │   ├── runtime/                 # Supervisor, offline policy, catalog CLI, read-only smoke probes
-│   │   └── caption_jobs.py          # SQLite batch captioning engine (P5 splits this into domains/captioning + integrations/llama)
+│   │   └── caption_jobs.py          # Compatibility shim re-exporting podling.domains.captioning symbols
 │   ├── fizgig_mcp/                  # Compatibility shims (webui, server, adapter, caption_jobs, supervise, smoke_test)
 │   └── fizgig_local/                # Compatibility shims (catalog, offline, __main__)
 ├── tests/
 │   ├── __init__.py
-│   ├── unit/                        # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client
-│   ├── integration/                 # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle
+│   ├── unit/                        # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client, test_captioning_{models_repo,images,pipeline,publishing,service}, test_llama_integration, test_manual_caption_separation
+│   ├── integration/                 # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle, test_captioning_gateway
 │   └── contracts/                   # test_gateway_contracts, test_compatibility_surfaces
 └── tools/
     ├── __init__.py

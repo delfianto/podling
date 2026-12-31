@@ -36,19 +36,21 @@ backend/
 │   │   ├── mcp/                         # StreamableHTTP MCP server: server, auth, api_bridge, __main__, tools/{monitoring,training,datasets,catalog}
 │   │   ├── core/                        # Typed config (from_env), paths, redaction, domain errors
 │   │   ├── domains/
+│   │   │   ├── captioning/              # Strict models, SQLite repository, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/                 # Manifest-backed models.json v1 validator & atomic prefs.json applier
 │   │   │   └── telemetry/               # Single-flight telemetry cache & physical GPU index selection
 │   │   ├── integrations/
 │   │   │   ├── fizgig/                  # Stateless browser forwarding vs loopback FizgigServiceAuth, HTTP client, schemas
-│   │   │   └── hardware/                # nvidia-smi & Linux CPU/hwmon probes
+│   │   │   ├── hardware/                # nvidia-smi & Linux CPU/hwmon probes
+│   │   │   └── llama/                   # Remote health/completion HTTP client & owned loopback daemon lifecycle
 │   │   ├── runtime/                     # Process supervisor, offline audit hook, catalog CLI, read-only smoke probes
-│   │   └── caption_jobs.py              # SQLite batch captioning engine (scheduled for P5 extraction into domains/captioning/ + integrations/llama/)
+│   │   └── caption_jobs.py              # Compatibility shim re-exporting podling.domains.captioning symbols
 │   ├── fizgig_mcp/                      # Compatibility shims (webui, server, adapter, caption_jobs, supervise, smoke_test)
 │   └── fizgig_local/                    # Compatibility shims (catalog, offline, __main__)
 ├── tests/
 │   ├── __init__.py
-│   ├── unit/                            # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client
-│   ├── integration/                     # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle
+│   ├── unit/                            # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client, test_captioning_{models_repo,images,pipeline,publishing,service}, test_llama_integration, test_manual_caption_separation
+│   ├── integration/                     # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle, test_captioning_gateway
 │   └── contracts/                       # test_gateway_contracts, test_compatibility_surfaces
 └── tools/
     ├── __init__.py
@@ -109,7 +111,7 @@ Verified against `create_server(...).list_tools()` and locked by SHA-256 digest 
 - On timeout, disconnect, or transport failure during `FizgigAPI.request()`, the call fails immediately with an uncertain-outcome message instructing the caller to read status before retrying; mutating requests are never automatically replayed.
 
 ### 5.2 Dataset Captioning vs. Manual Caption Editing
-- **Batch caption jobs (`podling.caption_jobs`; `fizgig_mcp.caption_jobs` shim)** read `FIZGIG_DATASET_ROOT` (default `/datasets`), `FIZGIG_CAPTION_CONFIG`, `FIZGIG_CAPTION_STATE` (default `/workspace/user_data/caption-jobs/jobs.sqlite3`), `FIZGIG_CAPTION_RUNNER` (default `llama`), and optional `FIZGIG_CAPTION_URL`. Generation, preview (capped at 12 rows in status), and explicit apply are separate steps. Apply rechecks source identity stamps, unique case-folded stems, and sidecar absence, then writes sibling temporary files with exclusive creation (no-clobber — never overwrites existing sidecars).
+- **Batch caption jobs (`podling.domains.captioning.service.CaptionJobs`; `podling.caption_jobs` and `fizgig_mcp.caption_jobs` shims)** read `FIZGIG_DATASET_ROOT` (default `/datasets`), `FIZGIG_CAPTION_CONFIG`, `FIZGIG_CAPTION_STATE` (default `/workspace/user_data/caption-jobs/jobs.sqlite3`), `FIZGIG_CAPTION_RUNNER` (default `llama`), and optional `FIZGIG_CAPTION_URL`. Generation (`pipeline.py`), preview (capped at 12 rows in status), and explicit apply (`publishing.py`) are separate steps. Apply rechecks source identity stamps, unique case-folded stems, and sidecar absence, then writes sibling temporary files with exclusive creation (no-clobber — never overwrites existing sidecars).
 - **Manual MCP `set_caption`** reads `FIZGIG_DATASETS_ROOT` (default `/datasets`), enforces path confinement and the 65,536-byte UTF-8 limit, refuses symlink targets, and intentionally replaces one approved `.txt` sidecar atomically via a `.caption-*` sibling temporary file and `os.replace`.
 
 ### 5.3 Offline Catalog Hydration (`podling.domains.catalog.catalog`; `fizgig_local.catalog` shim)

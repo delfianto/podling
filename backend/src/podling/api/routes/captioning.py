@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from podling.caption_jobs import ApplyJob, CaptionJobError, StartJob
+from podling.domains.captioning.models import ApplyJob, CaptionJobError, StartJob
 
 from ..dependencies import GatewayDependencies
 from ..middleware.session import TOKEN_META_RE, forwarded_headers, send_stateless
