@@ -59,6 +59,7 @@ const test = base.extend<{ workerApi: Worker }>({
           ],
         },
         "/api/captions": { items: entries },
+        "/api/v1/datasets/entries": { items: entries },
         "/api/dataset-captioner/options": { presets: [] },
         "/api/dataset-captioner/latest": { job: null },
         "/api/v1/captioning/options": { presets: [] },
@@ -180,7 +181,7 @@ test("caption drafts survive row recycling and save to their original file", asy
   page,
   workerApi,
 }) => {
-  await page.goto("/datasets?tab=captions");
+  await page.goto("/datasets?tab=captions&dataset=studies");
   const grid = page.locator(".virtual-grid");
   const first = grid.locator("textarea").first();
   await first.fill("new draft");
@@ -220,7 +221,7 @@ test("image prep invalidates confirmation when the overwrite option changes", as
   page,
   workerApi,
 }) => {
-  await page.goto("/datasets?tab=prep");
+  await page.goto("/datasets?tab=prep&dataset=studies");
   const run = page.getByRole("button", { name: "Run Image Prep" });
   const confirm = page.getByRole("button", { name: "Confirm & Start" });
   await run.click();
@@ -349,7 +350,7 @@ test("a failed prep job leaves the UI ready for a new review", async ({ page, wo
         : { running: false },
     }),
   );
-  await page.goto("/datasets?tab=prep");
+  await page.goto("/datasets?tab=prep&dataset=studies");
   const run = page.getByRole("button", { name: "Run Image Prep" });
   await run.click();
   await page.getByRole("button", { name: "Confirm & Start" }).click();
@@ -424,7 +425,7 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
     return route.fulfill({ json: { written: 1, skipped: 0 } });
   });
 
-  await page.goto("/datasets?tab=captions");
+  await page.goto("/datasets?tab=captions&dataset=studies");
   await page.getByRole("button", { name: "Auto-Caption" }).click();
   await page.getByRole("button", { name: "Generate" }).click();
   const apply = page.getByRole("button", { name: "Apply to Dataset" });
@@ -518,7 +519,7 @@ test("image prep exposes detector/identity controls and tests face detection on 
     }),
   );
 
-  await page.goto("/datasets?tab=prep");
+  await page.goto("/datasets?tab=prep&dataset=studies");
   await page.getByLabel("Face Finder").selectOption("yolo");
   await expect.poll(() => workerApi.writes.length).toBe(1);
   expect(workerApi.writes[0]).toEqual({
@@ -531,25 +532,25 @@ test("image prep exposes detector/identity controls and tests face detection on 
 });
 
 test("caption studio shot balance panel filters framing buckets", async ({ page }) => {
-  await page.route("**/api/captions*", (route) =>
-    route.fulfill({
-      json: {
-        items: [
-          {
-            name: "close_01.jpg",
-            path: `${folder}/close_01.jpg`,
-            caption: "close-up portrait, front view, smiling",
-          },
-          {
-            name: "full_01.jpg",
-            path: `${folder}/full_01.jpg`,
-            caption: "full-body shot, from behind, walking",
-          },
-        ],
-      },
-    }),
+  const shotBalanceItems = [
+    {
+      name: "close_01.jpg",
+      path: `${folder}/close_01.jpg`,
+      caption: "close-up portrait, front view, smiling",
+    },
+    {
+      name: "full_01.jpg",
+      path: `${folder}/full_01.jpg`,
+      caption: "full-body shot, from behind, walking",
+    },
+  ];
+  await page.route("**/api/v1/datasets/entries*", (route) =>
+    route.fulfill({ json: { items: shotBalanceItems } }),
   );
-  await page.goto("/datasets?tab=captions");
+  await page.route("**/api/captions*", (route) =>
+    route.fulfill({ json: { items: shotBalanceItems } }),
+  );
+  await page.goto("/datasets?tab=captions&dataset=studies");
   await page.getByRole("button", { name: "Shot Balance" }).click();
   await expect(page.getByText("50% close-ups")).toBeVisible();
   await page.getByRole("button", { name: /Close-up \/ Portrait/ }).click();

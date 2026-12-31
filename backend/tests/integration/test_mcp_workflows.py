@@ -407,7 +407,15 @@ class McpWorkflowsTests(unittest.IsolatedAsyncioTestCase):
             return types.ElicitResult(action="decline")
 
         with (
-            patch.dict(os.environ, {"FIZGIG_CAPTION_URL": "http://llama.invalid"}),
+            patch.dict(
+                os.environ,
+                {
+                    "FIZGIG_CAPTION_URL": "http://llama.invalid",
+                    "FIZGIG_DATASETS_ROOT": str(self.datasets),
+                    "FIZGIG_OUTPUT_ROOT": str(self.output),
+                    "FIZGIG_MODELS_ROOT": str(self.models),
+                },
+            ),
             patch(
                 "podling.integrations.fizgig.client.yield_daemon_vram",
                 side_effect=mock_yield,
