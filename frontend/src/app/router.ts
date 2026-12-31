@@ -1,0 +1,20 @@
+import { createRouter, createWebHistory, type Router } from "vue-router";
+import CockpitPage from "@/pages/CockpitPage.vue";
+
+export function createAppRouter(): Router {
+  return createRouter({
+    history: createWebHistory(),
+    routes: [
+      { path: "/", redirect: "/cockpit" },
+      { path: "/cockpit", name: "cockpit", component: CockpitPage },
+      { path: "/composer", name: "composer", component: () => import("@/pages/ComposerPage.vue") },
+      { path: "/datasets", name: "datasets", component: () => import("@/pages/DatasetsPage.vue") },
+      {
+        path: "/workbench",
+        name: "workbench",
+        component: () => import("@/pages/WorkbenchPage.vue"),
+      },
+      { path: "/system", name: "system", component: () => import("@/pages/SystemPage.vue") },
+    ],
+  });
+}

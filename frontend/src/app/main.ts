@@ -1,0 +1,15 @@
+import { createApp } from "vue";
+import { createPinia } from "pinia";
+import App from "./App.vue";
+import { createAppRouter } from "./router";
+import "@/app.css";
+
+const router = createAppRouter();
+const pinia = createPinia();
+const app = createApp(App);
+app.use(pinia);
+app.use(router);
+if (import.meta.env.DEV) {
+  (window as unknown as { devPinia: unknown }).devPinia = pinia;
+}
+app.mount("#app");

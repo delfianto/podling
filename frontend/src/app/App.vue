@@ -3,8 +3,8 @@ import { onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
 import { ApiError, apiGet, setUnauthorizedHandler } from "@/api/client";
-import AppHeader from "@/components/shell/AppHeader.vue";
-import LoginGateScreen from "@/components/shell/LoginGateScreen.vue";
+import AppHeader from "./AppHeader.vue";
+import LoginGateScreen from "./LoginGateScreen.vue";
 
 import PlanOverlayPopup from "@/components/common/PlanOverlayPopup.vue";
 import { useSchemaStore } from "@/stores/schema";
