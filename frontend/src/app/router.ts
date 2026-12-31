@@ -7,7 +7,11 @@ export function createAppRouter(): Router {
     routes: [
       { path: "/", redirect: "/cockpit" },
       { path: "/cockpit", name: "cockpit", component: CockpitPage },
-      { path: "/composer", name: "composer", component: () => import("@/pages/ComposerPage.vue") },
+      {
+        path: "/composer",
+        name: "composer",
+        component: () => import("@/features/composer/ComposerPage.vue"),
+      },
       {
         path: "/datasets",
         name: "datasets",

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { formatLearnRate } from "@/shared/utils/format";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 
-import { useRecipe } from "@/composables/use-recipe";
+import { useRecipe } from "../submission/use-recipe";
 const { parsedRecipe, currentPresetNote } = useRecipe();
 const composerStore = useComposerStore();
 </script>

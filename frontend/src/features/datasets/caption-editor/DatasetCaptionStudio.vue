@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import { AlertTriangle, Plus, Replace, Save, Search, Sparkles, Wand2 } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "@/features/composer";
 import VirtualDatasetGrid from "../shared/VirtualDatasetGrid.vue";
 import CaptionEditorRow from "./CaptionEditorRow.vue";
 import CaptionUtilityDrawer from "./CaptionUtilityDrawer.vue";

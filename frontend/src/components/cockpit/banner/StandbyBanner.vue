@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
-import { useSchemaStore } from "@/stores/schema";
+import { DATASETS_LIST_KEY } from "@/shared/navigation/workspace-bridges";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
 import { type HistoricalRun } from "@/shared/types";
 import RecentRuns from "../RecentRuns.vue";
@@ -23,15 +23,18 @@ const emit = defineEmits<{
   (e: "view-history"): void;
 }>();
 const run = useRunStore();
-const schema = useSchemaStore();
+const datasets = inject(
+  DATASETS_LIST_KEY,
+  computed(() => []),
+);
 const gpus = computed(() => resolveAvailableGpus(run.stats));
 // A single small collection has room for a representative contact sheet.
 // Larger libraries use the existing summaries without fetching a caption list.
 const showImages = useLocalStorage("fizgig.ui.overviewImages", true);
 const preview = ref<string[]>([]);
 const previewFolder = computed(() => {
-  const ds = schema.datasets[0];
-  return showImages.value && ds && schema.datasets.length === 1 && ds.count > 4 && ds.count <= 1000
+  const ds = datasets.value[0];
+  return showImages.value && ds && datasets.value.length === 1 && ds.count > 4 && ds.count <= 1000
     ? ds.path
     : "";
 });
@@ -91,7 +94,7 @@ watch(
       <section class="panel overflow-hidden">
         <div class="flex items-center justify-between px-4 py-3 border-b border-hairline">
           <h2 class="panel-title">
-            Datasets <span class="text-muted font-normal">{{ schema.datasets.length }}</span>
+            Datasets <span class="text-muted font-normal">{{ datasets.length }}</span>
           </h2>
           <div class="flex items-center gap-1">
             <BaseButton
@@ -110,7 +113,7 @@ watch(
         </div>
         <div class="divide-y divide-hairline px-4">
           <router-link
-            v-for="ds in schema.datasets.slice(0, 6)"
+            v-for="ds in datasets.slice(0, 6)"
             :key="ds.path"
             :to="{ path: '/datasets', query: { dataset: ds.name } }"
             class="block py-4 space-y-3 group"
@@ -153,7 +156,7 @@ watch(
               />
             </div>
           </router-link>
-          <p v-if="!schema.datasets.length" class="text-xs text-muted py-6">
+          <p v-if="!datasets.length" class="text-xs text-muted py-6">
             Add training images to your datasets directory to begin.
           </p>
         </div>

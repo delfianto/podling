@@ -1,6 +1,6 @@
 import { computed } from "vue";
-import { useComposerStore } from "@/stores/composer";
-import { useSchemaStore } from "@/stores/schema";
+import { useComposerStore } from "../store/composer";
+import { useSchemaStore } from "../store/schema";
 
 export function useTrainingDataset() {
   const schema = useSchemaStore();

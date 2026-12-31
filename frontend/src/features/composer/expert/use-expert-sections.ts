@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue";
 import { type SchemaRow, type SchemaSection } from "@/shared/types";
-import { useComposerStore } from "@/stores/composer";
-import { SUPPRESSED_KEYS } from "@/stores/schema";
+import { useComposerStore } from "../store/composer";
+import { SUPPRESSED_KEYS } from "../store/schema";
 export function useExpertSections() {
   const composerStore = useComposerStore();
 

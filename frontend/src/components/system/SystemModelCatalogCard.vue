@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useRouter } from "vue-router";
+import { computed, inject } from "vue";
 import { ArrowRight, CheckCircle2, FolderGit2, Package, RefreshCw } from "@lucide/vue";
-import { toast } from "vue-sonner";
+import { OPEN_BUNDLE_IN_COMPOSER_KEY } from "@/shared/navigation/workspace-bridges";
 import { BaseBadge, BaseButton, BaseCard } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
 import { useSystemStore } from "@/stores/system";
 
-const router = useRouter();
 const systemStore = useSystemStore();
-const composerStore = useComposerStore();
+const openBundle = inject(OPEN_BUNDLE_IN_COMPOSER_KEY, async () => {});
 
 const bundleEntries = computed(() => {
   const bundles = systemStore.localBundles?.bundles ?? {};
@@ -33,9 +30,7 @@ function resolveSpecLabel(spec: unknown): string {
 }
 
 async function openBundleInComposer(family: string, bundleKey: string): Promise<void> {
-  await composerStore.selectFamily(family);
-  toast.success(`Selected ${bundleKey} (${family}) in Composer`);
-  void router.push("/composer");
+  await openBundle(family, bundleKey);
 }
 </script>
 

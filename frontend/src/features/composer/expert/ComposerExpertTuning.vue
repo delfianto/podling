@@ -2,10 +2,10 @@
 import { ref, watch } from "vue";
 import { Search } from "@lucide/vue";
 import { BaseInput, BaseButton } from "@/shared/ui";
-import SchemaField from "@/components/schema/SchemaField.vue";
-import { useExpertSections } from "@/composables/use-expert-sections";
+import SchemaField from "../schema/SchemaField.vue";
+import { useExpertSections } from "./use-expert-sections";
 import { type SchemaRow } from "@/shared/types";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 
 const composer = useComposerStore();
 const {

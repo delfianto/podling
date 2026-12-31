@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { apiGet } from "@/shared/api/client";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "@/features/composer";
 import {
   buildBlockLayout,
   type StudioLayoutResponse,

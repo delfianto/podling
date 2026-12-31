@@ -14,7 +14,7 @@ import {
 import { BaseButton } from "@/shared/ui";
 import TopTelemetryBar from "./TopTelemetryBar.vue";
 import { apiPost, hasContainerCsrfToken } from "@/shared/api/client";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "@/features/composer";
 import { useRunStore } from "@/stores/run";
 import { useSystemStore } from "@/stores/system";
 

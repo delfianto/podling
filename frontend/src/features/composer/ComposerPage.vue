@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
-import ComposerActions from "@/components/composer/ComposerActions.vue";
+import ComposerActions from "./submission/ComposerActions.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
-import { useTrainingActions } from "@/composables/use-training-actions";
-import ComposerEssentialStudio from "@/components/composer/ComposerEssentialStudio.vue";
-import ComposerExpertTuning from "@/components/composer/ComposerExpertTuning.vue";
-import ComposerHeaderBar from "@/components/composer/ComposerHeaderBar.vue";
-import SubmitQueueModal from "@/components/composer/SubmitQueueModal.vue";
-import { useComposerStore } from "@/stores/composer";
-import { useSchemaStore } from "@/stores/schema";
+import { useTrainingActions } from "./submission/use-training-actions";
+import ComposerEssentialStudio from "./essential/ComposerEssentialStudio.vue";
+import ComposerExpertTuning from "./expert/ComposerExpertTuning.vue";
+import ComposerHeaderBar from "./ComposerHeaderBar.vue";
+import SubmitQueueModal from "./submission/SubmitQueueModal.vue";
+import { useComposerStore } from "./store/composer";
+import { useSchemaStore } from "./store/schema";
 import { useSystemStore } from "@/stores/system";
 
 const composerMode = useWorkspaceTab("mode", ["essential", "expert"]);

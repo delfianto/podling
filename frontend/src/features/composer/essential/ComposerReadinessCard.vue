@@ -2,8 +2,8 @@
 import { computed, onMounted } from "vue";
 import { AlertTriangle, Cpu } from "@lucide/vue";
 import { BaseSelect } from "@/shared/ui";
-import { useTrainingDevice } from "@/composables/use-training-device";
-import { useComposerStore } from "@/stores/composer";
+import { useTrainingDevice } from "../submission/use-training-device";
+import { useComposerStore } from "../store/composer";
 
 import { useSystemStore } from "@/stores/system";
 

@@ -6,9 +6,9 @@ import { type FormStateResponse, type PlanValidationResponse } from "./composer-
 import { apiGet, apiPost } from "@/shared/api/client";
 import { toPrimitiveString } from "@/shared/utils/format";
 import { estimateVramGb } from "@/shared/utils/hardware";
-import { useRunStore } from "./run";
+import { useRunStore } from "@/stores/run";
 import { useSchemaStore } from "./schema";
-import { useSystemStore } from "./system";
+import { useSystemStore } from "@/stores/system";
 
 const planSchema = z.looseObject({
   ok: z.boolean().optional(),

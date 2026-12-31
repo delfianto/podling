@@ -2,10 +2,10 @@
 import { CheckCircle2, Clock, Cpu, Database, ListPlus, Loader2, Sparkles } from "@lucide/vue";
 import { BaseButton, BaseModal } from "@/shared/ui";
 
-import { useRecipe } from "@/composables/use-recipe";
-import { useTrainingDataset } from "@/composables/use-training-dataset";
-import { useTrainingDevice } from "@/composables/use-training-device";
-import { useComposerStore } from "@/stores/composer";
+import { useRecipe } from "./use-recipe";
+import { useTrainingDataset } from "./use-training-dataset";
+import { useTrainingDevice } from "./use-training-device";
+import { useComposerStore } from "../store/composer";
 
 defineProps<{ open: boolean; isSubmitting: boolean }>();
 const composer = useComposerStore();

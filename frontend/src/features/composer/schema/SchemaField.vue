@@ -2,13 +2,15 @@
 import { computed } from "vue";
 import { type SchemaRow } from "@/shared/types";
 import { Info } from "@lucide/vue";
-import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
+import { BaseInput, BaseToggle } from "@/shared/ui";
 import SchemaFieldActions from "./SchemaFieldActions.vue";
 import SchemaCadence from "./SchemaCadence.vue";
 import SchemaBlocks from "./SchemaBlocks.vue";
 import SchemaChoice from "./SchemaChoice.vue";
+import SchemaSplitControl from "./SchemaSplitControl.vue";
+import { isCheckboxValueChecked, isNumericFieldRow, shortenToggleLabel } from "./schema-field-meta";
 import { formatDecimal } from "@/shared/utils/format";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 import { useSystemStore } from "@/stores/system";
 
 const props = defineProps<{
@@ -28,92 +30,12 @@ const isDisabled = computed(() => composerStore.formState.disabled?.includes(pro
 
 const dynamicNote = computed(() => composerStore.formState.notes?.[props.row.key] ?? "");
 
-const isCheckboxChecked = computed(() => {
-  const val = currentValue.value;
-  if (typeof val === "boolean") return val;
-  if (val === "true" || val === "1" || val === 1) return true;
-  return false;
-});
+const isCheckboxChecked = computed(() => isCheckboxValueChecked(currentValue.value));
 
-const isNumericLike = computed(() => {
-  if (typeof props.row.default === "number") return true;
-  const k = props.row.key;
-  return (
-    k.includes("DIM") ||
-    k.includes("ALPHA") ||
-    k.includes("EPOCHS") ||
-    k.includes("LR") ||
-    k.includes("RATE") ||
-    k.includes("SEED") ||
-    k.includes("STEPS") ||
-    k.includes("BATCH") ||
-    k.includes("ACCUM") ||
-    k.includes("NORM") ||
-    k.includes("STRENGTH") ||
-    k.includes("FACTOR") ||
-    k.includes("CFG") ||
-    k.includes("WIDTH") ||
-    k.includes("HEIGHT") ||
-    k.includes("MEGAPIXELS") ||
-    k.includes("TIMESTEP") ||
-    k.includes("STATES")
-  );
-});
+const isNumericLike = computed(() => isNumericFieldRow(props.row));
 
 function updateValue(val: unknown): void {
   composerStore.setFieldValue(props.row.key, val);
-}
-
-function shortenToggleLabel(row: SchemaRow): string {
-  const overrides: Record<string, string> = {
-    TRAIN_SUBFOLDERS: "Train Sub-folders",
-    ADAPTIVE_LR: "Adaptive LR",
-    KREA2_LOSS_WATCH: "Per-Image Loss Tracking",
-    KREA2_PER_IMAGE_LR: "Per-Image Adaptive LR",
-    KREA2_WARMUP_LOOK: "Warm-Up Look Outliers",
-    KREA2_AUTO_RECAPTION: "Auto-Recaption Stuck",
-    FAMILY_FT_FUSED: "Fused Backward Gradients",
-    SAVE_STATE: "Save Checkpoint State",
-    SAVE_STATE_ON_TRAIN_END: "Save Final State",
-    ENABLE_BUCKET: "Enable Bucketing",
-    BUCKET_NO_UPSCALE: "No Upscale (Native Size)",
-    ENABLE_CACHE: "Pre-Cache Latents",
-    MASKED_TRAINING: "Masked Training",
-    FAMILY_MP_MANUAL: "Raw Captions As-Is",
-    FAMILY_MP_FACECROPS_FIRST: "Face Crops First",
-    FAMILY_SUBJECT_FIX: "Fix Subject Triggers",
-    FAMILY_CONCEPT_BALANCE: "Balance Subjects",
-    SAMPLE_ENABLED: "Live Previews",
-    __SAMPLE_LIVE: "Live Run Overrides",
-    SAMPLE_AT_FIRST: "Preview Before Start",
-    SAMPLE_CHECKPOINT: "Distilled Sample Model",
-    H3_TREAD: "TREAD Token Routing",
-    H3_CLIP_STILL: "Train Clip Still Frame",
-    H3_DISTILL: "Reference Distillation",
-    H3_TRAIN_REFINER: "Train Text Refiner",
-    FAMILY_SLIDER_ULTRA: "Ultra Mode",
-    FAMILY_FAST_ID: "Fast Identity Mode",
-    FAMILY_TRAINING_ADAPTER: "Training Adapter",
-    SAMPLE_STRENGTHS: "Preview at 0.5× Strength",
-    MOSS_LORA_SFT: "Train Attention Only",
-    FAMILY_PREVIEW_LOOK: "Base Previews SFT Look",
-    FAMILY_TURBO_ON: "Turbo LoRA Previews",
-  };
-  if (overrides[row.key]) return overrides[row.key];
-
-  let lbl = row.label || row.key;
-  const parenIdx = lbl.indexOf("(");
-  if (parenIdx > 0) {
-    lbl = lbl.substring(0, parenIdx).trim();
-  }
-  const dashIdx = lbl.indexOf("—");
-  if (dashIdx > 0) {
-    lbl = lbl.substring(0, dashIdx).trim();
-  }
-  if (lbl.startsWith("Also ")) {
-    lbl = lbl.substring(5).trim();
-  }
-  return lbl;
 }
 
 const displayToggleLabel = computed(() => shortenToggleLabel(props.row));
@@ -192,48 +114,12 @@ const displayToggleLabel = computed(() => shortenToggleLabel(props.row));
       :current-value="currentValue"
       @change="updateValue"
     />
-    <!-- 4. Split / Slide Schedule Row (e.g. MOSS_LOWNOISE_PCT) -->
-    <template v-else-if="row.kind === 'split'">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-1">
-          <BaseButton
-            size="xs"
-            :variant="String(currentValue) === '' ? 'primary' : 'ghost'"
-            :active="String(currentValue) === ''"
-            @click="updateValue('')"
-          >
-            Auto
-          </BaseButton>
-          <BaseButton
-            v-if="row.single"
-            size="xs"
-            :variant="String(currentValue) === row.single ? 'primary' : 'ghost'"
-            :active="String(currentValue) === row.single"
-            @click="updateValue(row.single)"
-          >
-            Fixed ({{ row.single }}%)
-          </BaseButton>
-          <BaseButton
-            v-if="typeof row.default === 'string' && row.default.includes(':')"
-            size="xs"
-            :variant="String(currentValue) === row.default ? 'primary' : 'ghost'"
-            :active="String(currentValue) === row.default"
-            @click="updateValue(row.default)"
-          >
-            Slide ({{ row.default }})
-          </BaseButton>
-        </div>
-
-        <div class="flex-1 min-w-48">
-          <BaseInput
-            :model-value="String(currentValue)"
-            placeholder="Empty = model default (or e.g. 30:7:60:8:3)"
-            mono
-            @update:model-value="updateValue($event)"
-          />
-        </div>
-      </div>
-    </template>
+    <SchemaSplitControl
+      v-else-if="row.kind === 'split'"
+      :row="row"
+      :current-value="currentValue"
+      @change="updateValue"
+    />
 
     <!-- 6. Read-Only Shown Status /Synced Folder Row -->
     <template v-else-if="row.kind === 'shown'">

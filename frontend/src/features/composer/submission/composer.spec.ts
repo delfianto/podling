@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useComposerStore } from "@/stores/composer";
-import { useSchemaStore } from "@/stores/schema";
-import { useExpertSections } from "./use-expert-sections";
+import { useComposerStore } from "../store/composer";
+import { useSchemaStore } from "../store/schema";
+import { useExpertSections } from "../expert/use-expert-sections";
 import { useTrainingDataset } from "./use-training-dataset";
 
 beforeEach(() => {

@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { ArrowDown, ArrowRight, ArrowUp, Pause, Play, Trash2 } from "@lucide/vue";
+import { COMPOSER_DRAFT_SUMMARY_KEY } from "@/shared/navigation/workspace-bridges";
 import { BaseButton } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 
 const runStore = useRunStore();
-const composer = useComposerStore();
+const draft = inject(
+  COMPOSER_DRAFT_SUMMARY_KEY,
+  computed(() => ({
+    loraName: "",
+    imageFolder: "",
+    modelLabel: "—",
+    family: "",
+    presetName: "",
+    epochs: "—",
+    gpuIndex: 0,
+  })),
+);
 const queue = computed(() => runStore.run?.web_queue);
 const busyQueue = computed(() => (queue.value?.items.length ?? 0) > 3);
 const progress = computed(() => runStore.run?.progress);
@@ -140,36 +151,30 @@ const progress = computed(() => runStore.run?.progress);
         /></BaseButton>
       </header>
       <div v-if="!busyQueue" class="space-y-3 p-4 text-xs">
-        <h3
-          v-if="composer.draftValues.LORA_NAME"
-          class="truncate font-semibold"
-          :title="String(composer.draftValues.LORA_NAME)"
-        >
-          {{ composer.draftValues.LORA_NAME }}
+        <h3 v-if="draft.loraName" class="truncate font-semibold" :title="draft.loraName">
+          {{ draft.loraName }}
         </h3>
         <dl
           class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 [&>dt]:text-muted [&>dd]:truncate"
         >
           <dt>Dataset</dt>
-          <dd :title="composer.imageFolder">
-            {{ composer.imageFolder.split("/").filter(Boolean).at(-1) || "Choose a dataset" }}
+          <dd :title="draft.imageFolder">
+            {{ draft.imageFolder.split("/").filter(Boolean).at(-1) || "Choose a dataset" }}
           </dd>
           <dt>Model</dt>
-          <dd>{{ composer.currentFamilyDesc?.display_name || composer.family || "—" }}</dd>
-          <template v-if="composer.presetName"
+          <dd>{{ draft.modelLabel }}</dd>
+          <template v-if="draft.presetName"
             ><dt>Preset</dt>
-            <dd :title="composer.presetName">{{ composer.presetName }}</dd></template
+            <dd :title="draft.presetName">{{ draft.presetName }}</dd></template
           >
           <dt>Epochs</dt>
-          <dd class="font-mono">{{ composer.draftValues.MAX_TRAIN_EPOCHS ?? "—" }}</dd>
+          <dd class="font-mono">{{ draft.epochs }}</dd>
           <dt>Device</dt>
-          <dd class="font-mono">GPU {{ composer.selectedGpuIndex }}</dd>
+          <dd class="font-mono">GPU {{ draft.gpuIndex }}</dd>
         </dl>
       </div>
       <p v-else class="truncate px-4 py-3 text-xs text-muted">
-        {{ composer.draftValues.LORA_NAME || composer.family }} ·
-        {{ composer.draftValues.MAX_TRAIN_EPOCHS ?? "—" }} epochs · GPU
-        {{ composer.selectedGpuIndex }}
+        {{ draft.loraName || draft.family }} · {{ draft.epochs }} epochs · GPU {{ draft.gpuIndex }}
       </p>
     </section>
   </div>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import ComposerDatasetCard from "@/components/composer/essential/ComposerDatasetCard.vue";
-import ComposerPromptsCard from "@/components/composer/essential/ComposerPromptsCard.vue";
-import ComposerReadinessCard from "@/components/composer/essential/ComposerReadinessCard.vue";
-import ComposerRecipeCard from "@/components/composer/essential/ComposerRecipeCard.vue";
-import ComposerScheduleCard from "@/components/composer/essential/ComposerScheduleCard.vue";
+import ComposerDatasetCard from "./ComposerDatasetCard.vue";
+import ComposerPromptsCard from "./ComposerPromptsCard.vue";
+import ComposerReadinessCard from "./ComposerReadinessCard.vue";
+import ComposerRecipeCard from "./ComposerRecipeCard.vue";
+import ComposerScheduleCard from "./ComposerScheduleCard.vue";
 </script>
 <template>
   <div class="flex-1 overflow-y-auto">

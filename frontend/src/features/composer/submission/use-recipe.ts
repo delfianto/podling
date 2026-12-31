@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 
 export function useRecipe() {
   const composerStore = useComposerStore();

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { type SchemaRow } from "@/shared/types";
 import { BaseInput, BaseToggle } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 import { formatDecimal } from "@/shared/utils/format";
 const composerStore = useComposerStore();
 const props = defineProps<{ row: SchemaRow; currentValue: unknown }>();

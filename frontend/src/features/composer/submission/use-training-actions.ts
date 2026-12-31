@@ -2,7 +2,7 @@ import { toPrimitiveString } from "@/shared/utils/format";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 import { usePlanOverlayStore } from "@/app/overlay";
 import { useRunStore } from "@/stores/run";
 import { useTrainingDataset } from "./use-training-dataset";

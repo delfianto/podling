@@ -3,7 +3,7 @@ import { toast } from "vue-sonner";
 import { type CaptionEntry } from "@/shared/types";
 import { apiGet, apiPost } from "@/shared/api/client";
 import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
-import { useSchemaStore } from "@/stores/schema";
+import { useSchemaStore } from "@/features/composer";
 
 export function useDatasetCaptions(selectedFolder: Ref<string>) {
   const schemaStore = useSchemaStore();

@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, provide, ref } from "vue";
 import { RouterView, useRouter } from "vue-router";
-import { Toaster } from "vue-sonner";
+import { Toaster, toast } from "vue-sonner";
 import { ApiError, apiGet, setUnauthorizedHandler } from "@/shared/api/client";
+import {
+  CLONE_RUN_TO_COMPOSER_KEY,
+  COMPOSER_DRAFT_SUMMARY_KEY,
+  DATASETS_LIST_KEY,
+  OPEN_BUNDLE_IN_COMPOSER_KEY,
+} from "@/shared/navigation/workspace-bridges";
 import AppHeader from "./AppHeader.vue";
 import LoginGateScreen from "./LoginGateScreen.vue";
 
 import { PlanOverlayPopup } from "@/shared/ui";
 import { usePlanOverlayStore } from "./overlay";
-import { useSchemaStore } from "@/stores/schema";
+import { useComposerStore, useSchemaStore } from "@/features/composer";
 import { useRunStore } from "@/stores/run";
-import { useComposerStore } from "@/stores/composer";
 import { useSystemStore } from "@/stores/system";
 
 const router = useRouter();
@@ -19,6 +24,33 @@ const runStore = useRunStore();
 const composerStore = useComposerStore();
 const systemStore = useSystemStore();
 const overlayStore = usePlanOverlayStore();
+
+provide(
+  DATASETS_LIST_KEY,
+  computed(() => schemaStore.datasets),
+);
+provide(
+  COMPOSER_DRAFT_SUMMARY_KEY,
+  computed(() => ({
+    loraName: String(composerStore.draftValues.LORA_NAME ?? ""),
+    imageFolder: composerStore.imageFolder,
+    modelLabel: composerStore.currentFamilyDesc?.display_name || composerStore.family || "—",
+    family: composerStore.family,
+    presetName: composerStore.presetName,
+    epochs: String(composerStore.draftValues.MAX_TRAIN_EPOCHS ?? "—"),
+    gpuIndex: composerStore.selectedGpuIndex,
+  })),
+);
+provide(CLONE_RUN_TO_COMPOSER_KEY, (item) => {
+  composerStore.loadFromHistoricalRun(item);
+  toast.success(`Loaded settings from "${item.lora}" into Composer`);
+  void router.push("/composer");
+});
+provide(OPEN_BUNDLE_IN_COMPOSER_KEY, async (family, bundleKey) => {
+  await composerStore.selectFamily(family);
+  toast.success(`Selected ${bundleKey} (${family}) in Composer`);
+  void router.push("/composer");
+});
 
 const requiresAuth = ref(false);
 const authChecked = ref(false);

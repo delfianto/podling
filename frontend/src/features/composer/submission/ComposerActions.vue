@@ -2,10 +2,10 @@
 import { computed } from "vue";
 import { AlertTriangle, Cpu, Info, ListPlus, Play, ShieldCheck } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 import { useRunStore } from "@/stores/run";
-import { useTrainingDevice } from "@/composables/use-training-device";
-import { useTrainingDataset } from "@/composables/use-training-dataset";
+import { useTrainingDevice } from "./use-training-device";
+import { useTrainingDataset } from "./use-training-dataset";
 
 defineProps<{ submitting: boolean }>();
 const emit = defineEmits<{ "validate-plan": []; "queue-run": []; "start-run": [] }>();

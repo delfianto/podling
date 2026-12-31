@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { RotateCcw, Sliders, Settings2 } from "@lucide/vue";
 import { BaseButton, BasePillGroup, BaseSelect } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
-import { useSchemaStore } from "@/stores/schema";
+import { useComposerStore } from "./store/composer";
+import { useSchemaStore } from "./store/schema";
 
 const mode = defineModel<"essential" | "expert">("mode", { required: true });
 const composerStore = useComposerStore();

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import { splitSamplePrompts } from "@/shared/utils/format";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 
 const composerStore = useComposerStore();
 

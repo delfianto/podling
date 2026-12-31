@@ -5,7 +5,7 @@ import { ChevronDown } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal, PopoverAnchor } from "reka-ui";
 import { BaseButton, BaseInput, BaseSelect } from "@/shared/ui";
 import { formatDecimal } from "@/shared/utils/format";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 const composerStore = useComposerStore();
 const showComboMenu = ref(false);
 const props = defineProps<{ row: SchemaRow; currentValue: unknown; isNumericLike: boolean }>();

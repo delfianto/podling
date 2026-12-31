@@ -5,7 +5,7 @@ import { HelpCircle, RotateCcw, X } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent, PopoverClose } from "reka-ui";
 import { BaseButton } from "@/shared/ui";
 import { formatDecimal } from "@/shared/utils/format";
-import { useComposerStore } from "@/stores/composer";
+import { useComposerStore } from "../store/composer";
 const props = defineProps<{ row: SchemaRow; note: string }>();
 const composerStore = useComposerStore();
 const isModified = computed(() => {

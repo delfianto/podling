@@ -10,11 +10,11 @@ import {
   Sparkles,
   Wand2,
 } from "@lucide/vue";
-import { useTrainingDataset } from "@/composables/use-training-dataset";
+import { useTrainingDataset } from "../submission/use-training-dataset";
 import { thumbUrl } from "@/shared/api/client";
 import { BaseButton, BaseInput } from "@/shared/ui";
-import { useComposerStore } from "@/stores/composer";
-import { useSchemaStore } from "@/stores/schema";
+import { useComposerStore } from "../store/composer";
+import { useSchemaStore } from "../store/schema";
 
 const { dataset: selectedDatasetInfo, ready: isSelectedDatasetReady } = useTrainingDataset();
 const router = useRouter();
