@@ -1,0 +1,83 @@
+name: podling-local
+
+# Local Compose example for Podling with an external Fizgig upstream.
+#
+# Usage (synthetic or authorized target only; supply secrets at runtime):
+#   FIZGIG_PASSWORD_FILE=/path/to/secret \
+#   PODLING_DATASETS_DIR=/path/to/datasets \
+#   PODLING_OUTPUT_DIR=/path/to/outputs \
+#   PODLING_USER_DATA_DIR=/path/to/user_data \
+#   docker compose -f compose.yaml up -d
+#
+# Networking note:
+#   Inside the `podling` container, `127.0.0.1` is Podling's own loopback —
+#   it CANNOT reach a sibling container. Point FIZGIG_UPSTREAM_URL at either
+#   a sibling service DNS name on a shared Docker network (e.g.
+#   http://fizgig:8081) or http://host.docker.internal:<port> with
+#   `extra_hosts: ["host.docker.internal:host-gateway"]`.
+
+services:
+  podling:
+    build: .
+    image: ${PODLING_IMAGE:-podling:local}
+    ports:
+      # Loopback-only host bindings; default to 18082/18083 to avoid colliding
+      # with an existing host mapping on 8082/8083.
+      - "127.0.0.1:${PODLING_WEBUI_PORT:-18082}:8081"
+      - "127.0.0.1:${PODLING_MCP_PORT:-18083}:8083"
+    environment:
+      FIZGIG_UPSTREAM_URL: ${FIZGIG_UPSTREAM_URL:-http://fizgig:8081}
+      # MCP calls the HTTP gateway inside this same container over loopback.
+      FIZGIG_API_URL: http://127.0.0.1:8081
+      FIZGIG_AUTH_FILE: /run/secrets/fizgig_password
+      FIZGIG_MCP_ALLOWED_HOSTS: ${FIZGIG_MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*,podling:*,fizgig:*}
+      FIZGIG_DATASET_ROOT: /datasets
+      FIZGIG_DATASETS_ROOT: /datasets
+      FIZGIG_OUTPUT_ROOT: /workspace/output_loras
+      FIZGIG_USER_DATA: /workspace/user_data
+      FIZGIG_MODEL_CATALOG: /etc/fizgig/models.json
+      FIZGIG_MANIFEST_ROOT: /catalog
+      FIZGIG_MODELS_ROOT: /models
+      FIZGIG_OFFLINE: ${FIZGIG_OFFLINE:-1}
+      FIZGIG_CAPTION_CONFIG: ${FIZGIG_CAPTION_CONFIG:-}
+      FIZGIG_CAPTION_URL: ${FIZGIG_CAPTION_URL:-}
+      FIZGIG_CAPTION_STATE: /workspace/user_data/caption-jobs
+    secrets:
+      - fizgig_password
+    volumes:
+      - "${PODLING_DATASETS_DIR:?Set PODLING_DATASETS_DIR}:/datasets"
+      - "${PODLING_OUTPUT_DIR:?Set PODLING_OUTPUT_DIR}:/workspace/output_loras"
+      - "${PODLING_USER_DATA_DIR:?Set PODLING_USER_DATA_DIR}:/workspace/user_data"
+      # Optional read-only mounts for local model catalog & captioning configs:
+      - "${PODLING_CAPTION_CONFIG_DIR:-./examples}:/etc/podling/captioning:ro"
+      # - /path/to/models.json:/etc/fizgig/models.json:ro
+      # - /path/to/catalog:/catalog:ro
+      # - /path/to/models:/models:ro
+    networks:
+      - fizgig_net
+    restart: unless-stopped
+
+  # Optional external llama.rs captioning daemon. Enable with `--profile captioning`
+  # and set:
+  #   FIZGIG_CAPTION_CONFIG=/etc/podling/captioning/presets.yaml
+  #   FIZGIG_CAPTION_URL=http://captioner:8094
+  captioner:
+    profiles: ["captioning"]
+    image: ${LLAMA_RS_IMAGE:-local/llama-rs:latest}
+    command: ["llama", "daemon", "--config", "/etc/podling/captioning/daemon.yaml"]
+    volumes:
+      - "${PODLING_CAPTION_CONFIG_DIR:-./examples}:/etc/podling/captioning:ro"
+      - "${PODLING_CAPTION_MODELS_DIR:-/srv/models}:/srv/models:ro"
+    networks:
+      - fizgig_net
+    restart: unless-stopped
+
+secrets:
+  fizgig_password:
+    file: ${FIZGIG_PASSWORD_FILE:?Set FIZGIG_PASSWORD_FILE to a runtime password secret file}
+
+networks:
+  # Set `external: true` and `name: <existing-fizgig-network>` to join an
+  # already-running Fizgig network instead of creating an isolated bridge.
+  fizgig_net:
+    driver: bridge

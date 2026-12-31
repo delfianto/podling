@@ -49,6 +49,26 @@ Expected image invariants:
 | `FIZGIG_CAPTION_RUNNER` | `llama` | Captioning | Local `llama.rs` executable when spawning a private loopback daemon. |
 | `FIZGIG_CAPTION_URL` | unset | Captioning | Optional external `llama.rs` HTTP endpoint instead of spawning a local daemon. |
 
+## Local Compose example
+
+[`compose.yaml`](../../compose.yaml) defines a project-scoped (`podling-local`) stack with loopback-only host bindings (defaulting to `127.0.0.1:18082->8081` and `127.0.0.1:18083->8083` to avoid colliding with an existing host mapping on `8082`/`8083`), runtime secret mounting via `/run/secrets/fizgig_password`, required data mounts, and an optional `captioning` profile for an external `llama.rs` HTTP daemon.
+
+Inside Docker, `127.0.0.1` inside the `podling` container is its own loopback namespace — it never reaches a sibling container. Point `FIZGIG_UPSTREAM_URL` at a sibling service name on a shared Docker network (e.g., `http://fizgig:8081`), or use `host.docker.internal` with `extra_hosts: ["host.docker.internal:host-gateway"]` for a host-bound upstream.
+
+Validate the rendered config with synthetic paths and secret:
+
+```sh
+tmp=$(mktemp -d)
+printf 'synthetic-check-only\n' > "$tmp/pw"
+mkdir -p "$tmp/datasets" "$tmp/outputs" "$tmp/user_data"
+FIZGIG_PASSWORD_FILE="$tmp/pw" \
+PODLING_DATASETS_DIR="$tmp/datasets" \
+PODLING_OUTPUT_DIR="$tmp/outputs" \
+PODLING_USER_DATA_DIR="$tmp/user_data" \
+docker compose --env-file /dev/null -p podling-cfg-test -f compose.yaml config --quiet
+rm -rf "$tmp"
+```
+
 ## Read-only smoke checks (authorized targets only)
 
 Only run smoke probes against an explicitly authorized deployment URL and secret file. Never print secret values.

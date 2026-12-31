@@ -76,7 +76,7 @@ bun run dev --host 127.0.0.1 --port 5173 --strictPort
 bun run build && bun run preview --host 127.0.0.1 --port 8084 --strictPort
 ```
 
-Build the production container image:
+Build the production container image (or review [`compose.yaml`](compose.yaml) for a loopback-bound local Compose example with runtime secrets and mounts):
 
 ```sh
 docker build --tag podling:local .
