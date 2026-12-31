@@ -3,7 +3,14 @@ name = "podling"
 version = "0.1.0"
 description = "Podling — Fizgig WebUI gateway, MCP companion, and dataset captioning backend"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "httpx2>=2.18.1",
+    "pillow>=11",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.3",
+    "starlette>=1.10.0",
+    "uvicorn>=0.57.0",
+]
 
 [project.optional-dependencies]
 mcp = ["mcp==2.3.0", "pillow>=11", "pyyaml>=6.0.3"]
