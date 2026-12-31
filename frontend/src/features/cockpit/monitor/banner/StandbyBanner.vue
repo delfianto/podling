@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from "vue";
 import { useLocalStorage } from "@vueuse/core";
-import { ArrowRight, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/vue";
-import { BaseButton } from "@/shared/ui";
+import { ArrowRight, Plus, Cpu, Images, Eye, EyeOff, Search } from "@lucide/vue";
+import { BaseButton, BaseInput } from "@/shared/ui";
 import { useRunStore } from "../../store/run";
 import { DATASETS_LIST_KEY, ACTIVE_CAPTION_JOB_KEY } from "@/shared/navigation/workspace-bridges";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
@@ -45,6 +45,13 @@ function draftedPct(ds: { name: string; path: string; count: number }): number {
   return Math.min(100, (job.generated / Math.max(ds.count, 1)) * 100);
 }
 const gpus = computed(() => resolveAvailableGpus(run.stats));
+const datasetFilter = ref("");
+const isDenseLibrary = computed(() => datasets.value.length > 4);
+const filteredDatasets = computed(() => {
+  const term = datasetFilter.value.trim().toLowerCase();
+  if (!term) return datasets.value;
+  return datasets.value.filter((ds) => ds.name.toLowerCase().includes(term));
+});
 // A single small collection has room for a representative contact sheet.
 // Larger libraries use the existing summaries without fetching a caption list.
 const showImages = useLocalStorage("fizgig.ui.overviewImages", true);
@@ -101,13 +108,22 @@ watch(
         >
       </div>
     </div>
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] items-start gap-4">
-      <section class="panel overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-hairline">
+    <div
+      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(22rem,1fr)] items-start gap-4"
+    >
+      <section class="panel flex min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-12rem)]">
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-hairline shrink-0"
+        >
           <h2 class="panel-title">
             Datasets <span class="text-muted font-normal">{{ datasets.length }}</span>
           </h2>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1.5">
+            <div v-if="datasets.length > 8" class="w-40 min-w-0">
+              <BaseInput v-model="datasetFilter" size="compact" placeholder="Filter datasets…">
+                <template #prefix><Search class="size-3.5" /></template>
+              </BaseInput>
+            </div>
             <BaseButton
               variant="bare"
               size="square-compact"
@@ -122,25 +138,80 @@ watch(
             /></BaseButton>
           </div>
         </div>
-        <div class="divide-y divide-hairline px-4">
+        <div
+          class="min-h-0 flex-1 overflow-y-auto px-4"
+          :class="
+            isDenseLibrary
+              ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5 py-3 content-start'
+              : 'divide-y divide-hairline'
+          "
+        >
           <router-link
-            v-for="ds in datasets.slice(0, 6)"
+            v-for="ds in filteredDatasets"
             :key="ds.path"
             :to="{ path: '/datasets', query: { dataset: ds.name } }"
-            class="block py-4 space-y-3 group"
+            class="block group"
+            :class="
+              isDenseLibrary
+                ? 'rounded-lg border border-hairline bg-base-200/35 p-3 hover:border-primary/50 hover:bg-surface-hover transition-colors'
+                : 'py-4 space-y-3'
+            "
           >
-            <div class="flex gap-3 items-center">
-              <Images v-if="!ds.thumbs?.length" class="text-muted size-5" />
+            <div class="flex gap-3 items-center min-w-0">
+              <img
+                v-if="isDenseLibrary && showImages && ds.thumbs?.length"
+                :src="thumbUrl(ds.thumbs[0]!, 128)"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                class="size-11 shrink-0 rounded-md object-cover bg-base-300"
+              />
+              <div
+                v-else-if="isDenseLibrary || !ds.thumbs?.length"
+                class="flex size-11 shrink-0 items-center justify-center rounded-md bg-base-300/60"
+              >
+                <Images class="text-muted size-4" />
+              </div>
               <div class="min-w-0 flex-1">
                 <h3
-                  class="truncate font-semibold text-base group-hover:text-primary"
+                  class="truncate font-semibold group-hover:text-primary"
+                  :class="isDenseLibrary ? 'text-xs' : 'text-base'"
                   :title="ds.path"
                 >
                   {{ ds.name }}
                 </h3>
                 <p class="text-muted text-caption">{{ ds.count }} images</p>
+                <div v-if="isDenseLibrary" class="mt-1.5 flex items-center gap-2">
+                  <div class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-hairline">
+                    <div
+                      v-if="captionJobFor(ds)"
+                      class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
+                      :style="{ width: draftedPct(ds) + '%' }"
+                    />
+                    <div
+                      class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
+                      :style="{ width: savedPct(ds) + '%' }"
+                    />
+                  </div>
+                  <span
+                    class="shrink-0 font-mono-num text-caption"
+                    :class="
+                      captionJobFor(ds)
+                        ? 'text-primary'
+                        : (ds.captioned ?? 0) < ds.count
+                          ? 'text-warning'
+                          : 'text-success'
+                    "
+                  >
+                    {{
+                      captionJobFor(ds)
+                        ? `${captionJobFor(ds)!.generated}/${ds.count}`
+                        : `${ds.captioned ?? 0}/${ds.count}`
+                    }}
+                  </span>
+                </div>
               </div>
-              <div class="text-right text-xs">
+              <div v-if="!isDenseLibrary" class="text-right text-xs">
                 <template v-if="captionJobFor(ds)">
                   <div class="flex flex-wrap items-center justify-end gap-1.5">
                     <span class="font-mono-num text-muted">{{ ds.captioned ?? 0 }} saved</span>
@@ -178,7 +249,7 @@ watch(
               </div>
             </div>
             <div
-              v-if="showImages && (preview.length || ds.thumbs?.length)"
+              v-if="!isDenseLibrary && showImages && (preview.length || ds.thumbs?.length)"
               class="grid grid-cols-4 gap-2.5"
             >
               <img
@@ -192,12 +263,20 @@ watch(
               />
             </div>
           </router-link>
-          <p v-if="!datasets.length" class="text-xs text-muted py-6">
-            Add training images to your datasets directory to begin.
+          <p
+            v-if="!filteredDatasets.length"
+            class="text-xs text-muted py-6"
+            :class="{ 'xl:col-span-2': isDenseLibrary }"
+          >
+            {{
+              datasets.length
+                ? "No datasets match this filter."
+                : "Add training images to your datasets directory to begin."
+            }}
           </p>
         </div>
       </section>
-      <div class="space-y-4 min-w-0">
+      <div class="space-y-4 min-w-0 lg:sticky lg:top-0">
         <RecentRuns
           :runs="run.historicalRuns"
           @history="emit('view-history')"
