@@ -20,7 +20,10 @@ from podling.domains.telemetry.collector import TelemetryCollector
 from .dependencies import GatewayDependencies
 from .routes.captioning import build_caption_api_handler
 from .routes.catalog import build_local_bundles_handler
-from .routes.datasets import build_dataset_inspect_handler
+from .routes.datasets import (
+    build_dataset_entries_handler,
+    build_dataset_inspect_handler,
+)
 from .routes.proxy import build_proxy_api_handler
 from .routes.spa import build_spa_handler
 
@@ -69,12 +72,14 @@ def create_webui_app(
     caption_api = build_caption_api_handler(deps)
     local_bundles = build_local_bundles_handler(deps)
     dataset_inspect = build_dataset_inspect_handler(deps)
+    dataset_entries = build_dataset_entries_handler(deps)
     proxy_api = build_proxy_api_handler(deps)
     return Starlette(
         lifespan=lifespan,
         routes=[
             Route("/api/v1/system/bundles", local_bundles, methods=["GET"]),
             Route("/api/v1/datasets/inspect", dataset_inspect, methods=["GET"]),
+            Route("/api/v1/datasets/entries", dataset_entries, methods=["GET"]),
             Route("/api/v1/training/plan", proxy_api, methods=["POST"]),
             Route(
                 "/api/v1/captioning/options",

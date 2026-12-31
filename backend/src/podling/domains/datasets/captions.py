@@ -12,6 +12,7 @@ from .models import CaptionReadResult, DatasetDomainError, DatasetInspection
 from .paths import (
     MAX_DATASET_INSPECTION_IMAGES,
     TRAINING_IMAGE_SUFFIXES,
+    normalize_dataset_input,
     paired_sidecar_path,
     resolve_dataset_dir,
     resolve_training_image,
@@ -43,6 +44,50 @@ def inspect_dataset_folder(datasets_root: Path, dataset: str) -> DatasetInspecti
         images=tuple(images),
         captioned=captioned,
     )
+
+
+def list_dataset_entries(datasets_root: Path, dataset: str) -> list[dict[str, str]]:
+    """Fast gallery listing using a single ``os.scandir`` pass without opening image headers."""
+    rel = normalize_dataset_input(datasets_root, dataset)
+    folder = resolve_dataset_dir(datasets_root, dataset)
+    images: list[tuple[str, str]] = []
+    txt_stems: set[str] = set()
+    with os.scandir(folder) as it:
+        for entry in it:
+            if not entry.is_file(follow_symlinks=False):
+                continue
+            name = entry.name
+            dot = name.rfind(".")
+            if dot <= 0:
+                continue
+            suffix = name[dot:].lower()
+            if suffix in TRAINING_IMAGE_SUFFIXES:
+                images.append((name, name[:dot]))
+                if len(images) > MAX_DATASET_INSPECTION_IMAGES:
+                    raise DatasetDomainError(
+                        "Dataset exceeds the 10000 image inspection limit"
+                    )
+            elif suffix == ".txt":
+                txt_stems.add(name[:dot])
+    images.sort(key=lambda pair: pair[0])
+    items: list[dict[str, str]] = []
+    for name, stem in images:
+        caption = ""
+        if stem in txt_stems:
+            sidecar = folder / f"{stem}.txt"
+            try:
+                if sidecar.stat().st_size <= MAX_CAPTION_UTF8_BYTES:
+                    caption = sidecar.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                caption = ""
+        items.append(
+            {
+                "name": name,
+                "path": f"/datasets/{rel}/{name}",
+                "caption": caption,
+            }
+        )
+    return items
 
 
 def read_paired_caption(

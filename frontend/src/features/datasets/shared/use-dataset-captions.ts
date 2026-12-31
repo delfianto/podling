@@ -7,6 +7,8 @@ import { useSchemaStore } from "@/features/composer";
 
 export const CAPTION_SAVE_BATCH_SIZE = 8;
 
+const entriesCache = new Map<string, CaptionEntry[]>();
+
 export function useDatasetCaptions(selectedFolder: Ref<string>) {
   const schemaStore = useSchemaStore();
   const loadingCaptions = ref(false);
@@ -19,18 +21,39 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
   onScopeDispose(() => request?.abort());
   async function loadDatasetCaptions(folderPath: string): Promise<void> {
     request?.abort();
-    loadingCaptions.value = Boolean(folderPath);
-    if (!folderPath) return;
+    if (!folderPath) {
+      loadingCaptions.value = false;
+      return;
+    }
+    const cached = entriesCache.get(folderPath);
+    if (cached) {
+      entries.value = cached;
+      loadingCaptions.value = false;
+    } else {
+      loadingCaptions.value = true;
+    }
     request = new AbortController();
     const { signal } = request;
     try {
-      const res = await apiGet<unknown>("/api/captions", { folder: folderPath }, { signal });
+      let res: unknown;
+      try {
+        res = await apiGet<unknown>("/api/v1/datasets/entries", { folder: folderPath }, { signal });
+      } catch (fastErr) {
+        if (signal.aborted) return;
+        const msg = fastErr instanceof Error ? fastErr.message : "";
+        if (!msg.includes("404") && !msg.includes("Not Found")) {
+          throw fastErr;
+        }
+        res = await apiGet<unknown>("/api/captions", { folder: folderPath }, { signal });
+      }
       if (signal.aborted) return;
-      entries.value = parseCaptionEntriesResponse(res);
+      const parsed = parseCaptionEntriesResponse(res);
+      entriesCache.set(folderPath, parsed);
+      entries.value = parsed;
       editedCaptions.value = {};
       dirtyPaths.value = new Set();
     } catch (err) {
-      if (!signal.aborted)
+      if (!signal.aborted && !cached)
         toast.error(err instanceof Error ? err.message : "Failed to load dataset captions");
     } finally {
       if (!signal.aborted) loadingCaptions.value = false;
@@ -112,7 +135,7 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
   watch(
     selectedFolder,
     (folder) => {
-      entries.value = [];
+      entries.value = entriesCache.get(folder) ?? [];
       editedCaptions.value = {};
       dirtyPaths.value.clear();
       void loadDatasetCaptions(folder);
