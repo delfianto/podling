@@ -103,6 +103,12 @@ class FizgigAPI:
                         await self.login()
                         continue
                     if response.status_code != 200:
+                        if (
+                            body is not None
+                            and route in MUTATING_TRAINING_ROUTES
+                            and response.status_code in {502, 504}
+                        ):
+                            raise FizgigClientError(UNCERTAIN_MUTATION_MESSAGE)
                         raise FizgigClientError(
                             f"Fizgig API {route} returned HTTP {response.status_code}"
                         )
@@ -156,6 +162,61 @@ class FizgigAPI:
         except TrainingDomainError as exc:
             raise FizgigClientError(str(exc)) from None
         return normalized.to_mcp_dict(req, resolved_folder=str(folder), submitted=False)
+
+    async def list_queue(self) -> dict[str, Any]:
+        try:
+            return await self.training.list_queue()
+        except TrainingDomainError as exc:
+            raise FizgigClientError(str(exc)) from None
+
+    async def start_training(
+        self, family: str, values: Json, image_folder: str
+    ) -> dict[str, Any]:
+        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+        output_root = Path(
+            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
+        )
+        req = TrainingPlanRequest(
+            family=family, values=values, image_folder=image_folder
+        )
+        async with self.mutation_lock:
+            try:
+                return await self.training.start_training(
+                    req,
+                    datasets_root=datasets,
+                    output_root=output_root,
+                    secret=self.password,
+                    allow_warning_override=False,
+                )
+            except TrainingDomainError as exc:
+                raise FizgigClientError(str(exc)) from None
+
+    async def queue_training(
+        self,
+        family: str,
+        values: Json,
+        image_folder: str,
+        allow_dispatch: bool = False,
+    ) -> dict[str, Any]:
+        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+        output_root = Path(
+            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
+        )
+        req = TrainingPlanRequest(
+            family=family, values=values, image_folder=image_folder
+        )
+        async with self.mutation_lock:
+            try:
+                return await self.training.queue_training(
+                    req,
+                    datasets_root=datasets,
+                    output_root=output_root,
+                    secret=self.password,
+                    allow_dispatch=allow_dispatch,
+                    allow_warning_override=False,
+                )
+            except TrainingDomainError as exc:
+                raise FizgigClientError(str(exc)) from None
 
 
 async def proxy_sse_stream(

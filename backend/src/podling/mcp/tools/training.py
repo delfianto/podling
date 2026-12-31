@@ -20,7 +20,7 @@ def register_training_tools(
     @server.tool(annotations=read)
     async def list_queue() -> Json:
         """Read pending jobs and whether the shared queue is held."""
-        return (await api.request("run"))["web_queue"]
+        return await api.list_queue()
 
     @server.tool(annotations=read)
     async def get_queue_item(item_id: str) -> Json:
@@ -55,38 +55,16 @@ def register_training_tools(
     @server.tool(annotations=write)
     async def start_training(family: str, values: Json, image_folder: str) -> Json:
         """START training now. Requires explicit user authorization. Runs preflight and returns upstream warnings without bypassing them. Never retry a timeout without reading status."""
-        async with api.mutation_lock:
-            plan = await api.plan(family, values, image_folder)
-            if plan.get("problems") or plan.get("warnings"):
-                return plan
-            return await api.request(
-                "start",
-                {"family": family, "values": values, "image_folder": image_folder},
-            )
+        return await api.start_training(family, values, image_folder)
 
     @server.tool(annotations=write)
     async def queue_training(
         family: str, values: Json, image_folder: str, allow_dispatch: bool = False
     ) -> Json:
         """Add a checked run to the shared queue. If unheld, it MAY START immediately; allow_dispatch must explicitly authorize that. An empty queue cannot be held upstream. Never retries uncertain submissions."""
-        async with api.mutation_lock:
-            queue = await list_queue()
-            if queue.get("held") is not True and not allow_dispatch:
-                raise ToolError(
-                    "Queue dispatch is enabled; adding could start training. Explicit allow_dispatch is required."
-                )
-            plan = await api.plan(family, values, image_folder)
-            if plan.get("problems") or plan.get("warnings"):
-                return plan
-            # The shared queue can be released by another client during preflight.
-            if not allow_dispatch and (await list_queue()).get("held") is not True:
-                raise ToolError(
-                    "Queue was released during validation. Explicit allow_dispatch is required."
-                )
-            return await api.request(
-                "queue/add",
-                {"family": family, "values": values, "image_folder": image_folder},
-            )
+        return await api.queue_training(
+            family, values, image_folder, allow_dispatch=allow_dispatch
+        )
 
     @server.tool(annotations=write)
     async def start_queue() -> Json:

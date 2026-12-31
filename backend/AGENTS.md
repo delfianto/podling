@@ -38,7 +38,9 @@ backend/
 │   │   ├── domains/
 │   │   │   ├── captioning/              # Strict models, SQLite repository, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/                 # Manifest-backed models.json v1 validator & atomic prefs.json applier
-│   │   │   └── telemetry/               # Single-flight telemetry cache & physical GPU index selection
+│   │   │   ├── datasets/                # Shared dataset path confinement, inspection, and atomic UTF-8 caption I/O
+│   │   │   ├── telemetry/               # Single-flight telemetry cache & physical GPU index selection
+│   │   │   └── training/                # Shared plan normalization, draft/schema validation, mutation outcome classification & TrainingDomainService
 │   │   ├── integrations/
 │   │   │   ├── fizgig/                  # Stateless browser forwarding vs loopback FizgigServiceAuth, HTTP client, schemas
 │   │   │   ├── hardware/                # nvidia-smi & Linux CPU/hwmon probes
@@ -49,8 +51,8 @@ backend/
 │   └── fizgig_local/                    # Compatibility shims (catalog, offline, __main__)
 ├── tests/
 │   ├── __init__.py
-│   ├── unit/                            # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client, test_captioning_{models_repo,images,pipeline,publishing,service}, test_llama_integration, test_manual_caption_separation
-│   ├── integration/                     # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle, test_captioning_gateway
+│   ├── unit/                            # test_core_config, test_catalog, test_runtime, test_telemetry, test_fizgig_client, test_captioning_*, test_llama_integration, test_manual_caption_separation, test_training_*, test_mutation_outcomes, test_datasets_domain
+│   ├── integration/                     # test_webui, test_mcp, test_caption_jobs, test_caption_lifecycle, test_captioning_gateway, test_cross_interface_parity
 │   └── contracts/                       # test_gateway_contracts, test_compatibility_surfaces
 └── tools/
     ├── __init__.py

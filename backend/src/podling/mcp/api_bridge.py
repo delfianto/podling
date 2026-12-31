@@ -44,3 +44,29 @@ class McpApiBridge:
             return await self._api.plan(family, values, image_folder)
         except FizgigClientError as exc:
             raise ToolError(str(exc)) from None
+
+    async def list_queue(self) -> Any:
+        try:
+            return await self._api.list_queue()
+        except FizgigClientError as exc:
+            raise ToolError(str(exc)) from None
+
+    async def start_training(self, family: str, values: Json, image_folder: str) -> Any:
+        try:
+            return await self._api.start_training(family, values, image_folder)
+        except FizgigClientError as exc:
+            raise ToolError(str(exc)) from None
+
+    async def queue_training(
+        self,
+        family: str,
+        values: Json,
+        image_folder: str,
+        allow_dispatch: bool = False,
+    ) -> Any:
+        try:
+            return await self._api.queue_training(
+                family, values, image_folder, allow_dispatch=allow_dispatch
+            )
+        except FizgigClientError as exc:
+            raise ToolError(str(exc)) from None
