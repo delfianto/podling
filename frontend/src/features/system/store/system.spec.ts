@@ -100,4 +100,22 @@ describe("workspace appearance and system preferences", () => {
     expect(system.prefs).toEqual({ cuda_device: "0", keep_me: "yes" });
     expect(resolveAvailableGpus(null, system.prefs)).toEqual([]);
   });
+
+  it("fetches and validates local bundles from /api/v1/system/bundles", async () => {
+    installDomMocks("dark");
+    setActivePinia(createPinia());
+    const system = useSystemStore();
+
+    const calls = intercept(() =>
+      Response.json({
+        available: true,
+        catalogPath: "/etc/fizgig/models.json",
+        active: ["sdxl-base"],
+        bundles: { "sdxl-base": { family: "sdxl", preferences: {} } },
+      }),
+    );
+    await system.fetchLocalBundles();
+    expect(calls[0].url.pathname).toBe("/api/v1/system/bundles");
+    expect(system.localBundles?.active).toEqual(["sdxl-base"]);
+  });
 });

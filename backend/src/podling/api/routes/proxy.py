@@ -30,8 +30,12 @@ def build_proxy_api_handler(
     deps: GatewayDependencies,
 ) -> Callable[[Request], Awaitable[Response]]:
     async def proxy_api(request: Request) -> Response:
-        subpath = request.path_params.get("rest", "")
-        target_path = f"/api/{subpath}"
+        if request.url.path == "/api/v1/training/plan":
+            subpath = "plan"
+            target_path = "/api/plan"
+        else:
+            subpath = request.path_params.get("rest", "")
+            target_path = f"/api/{subpath}"
         target_url = (
             f"{target_path}?{request.url.query}" if request.url.query else target_path
         )

@@ -1,6 +1,7 @@
 import { ref, watch } from "vue";
 import { defineStore } from "pinia";
 import { type LocalBundlesResponse } from "@/shared/types";
+import { parseLocalBundlesResponse } from "@/contracts/runtime";
 import { apiGet, apiPost } from "@/shared/api/client";
 
 export type Appearance = "light" | "dark";
@@ -77,7 +78,8 @@ export const useSystemStore = defineStore("system", () => {
 
   async function fetchLocalBundles(): Promise<void> {
     try {
-      localBundles.value = await apiGet<LocalBundlesResponse>("/ui-api/local/bundles");
+      const raw = await apiGet<unknown>("/api/v1/system/bundles");
+      localBundles.value = parseLocalBundlesResponse(raw);
     } catch {
       localBundles.value = null;
     }

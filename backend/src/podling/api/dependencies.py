@@ -20,3 +20,4 @@ class GatewayDependencies:
     catalog_path: Path
     telemetry: TelemetryCollector
     caption_jobs: CaptionJobs | None
+    datasets_root: Path | None = None

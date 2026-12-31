@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx2 as httpx
 import uvicorn
 from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Route
 
 from podling.core.config import GatewayConfig
@@ -18,8 +20,19 @@ from podling.domains.telemetry.collector import TelemetryCollector
 from .dependencies import GatewayDependencies
 from .routes.captioning import build_caption_api_handler
 from .routes.catalog import build_local_bundles_handler
+from .routes.datasets import build_dataset_inspect_handler
 from .routes.proxy import build_proxy_api_handler
 from .routes.spa import build_spa_handler
+
+
+def _build_v1_caption_action(
+    handler: Callable[[Request], Awaitable[Response]], action: str
+) -> Callable[[Request], Awaitable[Response]]:
+    async def wrapped(request: Request) -> Response:
+        request.scope["path_params"] = {**request.path_params, "action": action}
+        return await handler(request)
+
+    return wrapped
 
 
 def create_webui_app(
@@ -28,6 +41,7 @@ def create_webui_app(
     catalog_path: Path,
     telemetry: TelemetryCollector | None = None,
     caption_jobs: CaptionJobs | None = None,
+    datasets_root: Path | None = None,
 ) -> Starlette:
     resolved_dist = dist_dir.resolve()
     deps = GatewayDependencies(
@@ -38,6 +52,7 @@ def create_webui_app(
         catalog_path=catalog_path,
         telemetry=telemetry or TelemetryCollector(),
         caption_jobs=caption_jobs,
+        datasets_root=datasets_root,
     )
 
     @asynccontextmanager
@@ -52,12 +67,48 @@ def create_webui_app(
                     await deps.caption_jobs.close()
 
     caption_api = build_caption_api_handler(deps)
+    local_bundles = build_local_bundles_handler(deps)
+    dataset_inspect = build_dataset_inspect_handler(deps)
+    proxy_api = build_proxy_api_handler(deps)
     return Starlette(
         lifespan=lifespan,
         routes=[
+            Route("/api/v1/system/bundles", local_bundles, methods=["GET"]),
+            Route("/api/v1/datasets/inspect", dataset_inspect, methods=["GET"]),
+            Route("/api/v1/training/plan", proxy_api, methods=["POST"]),
+            Route(
+                "/api/v1/captioning/options",
+                _build_v1_caption_action(caption_api, "options"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/captioning/jobs/latest",
+                _build_v1_caption_action(caption_api, "latest"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/captioning/jobs",
+                _build_v1_caption_action(caption_api, "start"),
+                methods=["POST"],
+            ),
+            Route(
+                "/api/v1/captioning/jobs/{job}",
+                _build_v1_caption_action(caption_api, "status"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/captioning/jobs/{job}/cancel",
+                _build_v1_caption_action(caption_api, "cancel"),
+                methods=["POST"],
+            ),
+            Route(
+                "/api/v1/captioning/jobs/{job}/apply",
+                _build_v1_caption_action(caption_api, "apply"),
+                methods=["POST"],
+            ),
             Route(
                 "/ui-api/local/bundles",
-                build_local_bundles_handler(deps),
+                local_bundles,
                 methods=["GET"],
             ),
             Route(
@@ -72,7 +123,7 @@ def create_webui_app(
             ),
             Route(
                 "/api/{rest:path}",
-                build_proxy_api_handler(deps),
+                proxy_api,
                 methods=["GET", "POST", "PUT", "DELETE", "HEAD"],
             ),
             Route("/{rest:path}", build_spa_handler(deps), methods=["GET", "HEAD"]),

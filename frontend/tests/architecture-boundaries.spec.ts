@@ -11,6 +11,8 @@ const IMPORT_RE = /\b(?:import|export)\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']/
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
 const FORBIDDEN_SHARED_ENDPOINTS = [
   "/api/dataset-captioner",
+  "/api/v1/captioning",
+  "/api/v1/training",
   "/api/studio",
   "/api/start",
   "/api/queue",

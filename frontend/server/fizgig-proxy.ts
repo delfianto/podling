@@ -275,8 +275,11 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
       pathname = rawUrl.split("?")[0] ?? "/";
     }
 
-    // Local manifest catalog inspection endpoint
-    if (pathname === "/ui-api/local/bundles" && req.method === "GET") {
+    // Local manifest catalog inspection endpoint (legacy + /api/v1 alias)
+    if (
+      (pathname === "/ui-api/local/bundles" || pathname === "/api/v1/system/bundles") &&
+      req.method === "GET"
+    ) {
       try {
         if (!catalogPath || !existsSync(catalogPath)) {
           res.writeHead(200, { "Content-Type": "application/json" });
@@ -345,7 +348,11 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
           headers["Last-Event-ID"] = lastEventId;
         }
 
-        const upstreamRes = await fetch(`${baseUrl}${rawUrl}`, {
+        const upstreamPath =
+          rawUrl === "/api/v1/training/plan" || pathname === "/api/v1/training/plan"
+            ? rawUrl.replace("/api/v1/training/plan", "/api/plan")
+            : rawUrl;
+        const upstreamRes = await fetch(`${baseUrl}${upstreamPath}`, {
           method,
           headers,
           body: bodyBuf && bodyBuf.length > 0 ? new Uint8Array(bodyBuf) : undefined,

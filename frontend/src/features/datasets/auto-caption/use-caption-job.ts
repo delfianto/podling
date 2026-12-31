@@ -20,7 +20,7 @@ export type CaptionPreset = CaptionPresetDescriptor;
 export type CaptionPreviewResult = CaptionPreviewItem;
 export type CaptionJob = CaptionJobStatusResponse;
 
-const CAPTIONER_ROUTE = "/api/dataset-captioner";
+const CAPTIONER_ROUTE = "/api/v1/captioning";
 
 export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   const presets = ref<CaptionPreset[]>([]);
@@ -74,7 +74,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     const id = job.value.id;
     const currentFolder = folder.value;
     try {
-      const raw = await apiGet<unknown>(`${CAPTIONER_ROUTE}/${id}/status`);
+      const raw = await apiGet<unknown>(`${CAPTIONER_ROUTE}/jobs/${id}`);
       const result = parseCaptionJobStatusResponse(raw);
       if (job.value?.id === id && folder.value === currentFolder) {
         job.value = result;
@@ -116,7 +116,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
           preset.value = presets.value[0]?.id ?? "";
         }
         const rawLatest = await apiGet<unknown>(
-          `${CAPTIONER_ROUTE}/latest`,
+          `${CAPTIONER_ROUTE}/jobs/latest`,
           { folder: nextFolder },
           { signal: controller.signal },
         );
@@ -142,7 +142,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     error.value = "";
     try {
       if (action === "start") {
-        const rawStarted = await apiPost<unknown>(`${CAPTIONER_ROUTE}/start`, {
+        const rawStarted = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs`, {
           folder: activeFolder,
           preset: preset.value,
           limit: Number(limit.value),
@@ -151,9 +151,9 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
         const started = parseCaptionJobStatusResponse(rawStarted);
         if (activeFolder === folder.value) job.value = started;
       } else if (action === "cancel") {
-        await apiPost(`${CAPTIONER_ROUTE}/${id}/cancel`);
+        await apiPost(`${CAPTIONER_ROUTE}/jobs/${id}/cancel`);
       } else {
-        const rawApplied = await apiPost<unknown>(`${CAPTIONER_ROUTE}/${id}/apply`, {
+        const rawApplied = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs/${id}/apply`, {
           variant: variant.value,
         });
         const result = parseCaptionApplyResponse(rawApplied);

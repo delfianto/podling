@@ -81,12 +81,12 @@ describe("useCaptionJob", () => {
       if (url.pathname.endsWith("/latest")) {
         return Response.json({ job: null });
       }
-      if (url.pathname.endsWith("/start")) {
+      if (url.pathname === "/api/v1/captioning/jobs") {
         return Response.json(
           makeJob({ id: "run-1", status: "running", stage: "witness", generated: 1, failed: 0 }),
         );
       }
-      if (url.pathname.endsWith("/status")) {
+      if (url.pathname === "/api/v1/captioning/jobs/run-1") {
         statusCalls++;
         return Response.json(makeJob({ id: "run-1", status: "complete", generated: 4, failed: 0 }));
       }
@@ -120,7 +120,7 @@ describe("useCaptionJob", () => {
     await applying;
 
     expect(applied).not.toHaveBeenCalled();
-    expect(calls.some((c) => c.url.pathname.endsWith("/start"))).toBe(true);
+    expect(calls.some((c) => c.url.pathname === "/api/v1/captioning/jobs")).toBe(true);
   });
 
   it("ignores a failed start response after switching folders", async () => {
@@ -133,7 +133,7 @@ describe("useCaptionJob", () => {
         });
       }
       if (url.pathname.endsWith("/latest")) return Response.json({ job: null });
-      if (url.pathname.endsWith("/start")) return gate.pending;
+      if (url.pathname === "/api/v1/captioning/jobs") return gate.pending;
       return Response.json({ ok: true });
     });
 

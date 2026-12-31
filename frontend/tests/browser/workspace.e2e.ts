@@ -61,6 +61,8 @@ const test = base.extend<{ workerApi: Worker }>({
         "/api/captions": { items: entries },
         "/api/dataset-captioner/options": { presets: [] },
         "/api/dataset-captioner/latest": { job: null },
+        "/api/v1/captioning/options": { presets: [] },
+        "/api/v1/captioning/jobs/latest": { job: null },
         "/api/prep/summary": { count: size, lines: ["Prepare copies"] },
         "/api/prep/status": { running: false },
         "/api/form/state": { hidden: [], disabled: [], notes: {}, placeholders: {} },
@@ -361,21 +363,23 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
   workerApi,
 }) => {
   let polled = 0;
-  await page.route("**/api/dataset-captioner/options*", (route) =>
+  await page.route("**/api/v1/captioning/options*", (route) =>
     route.fulfill({
       json: { presets: [{ id: "detailed", label: "Detailed", variants: ["long", "short"] }] },
     }),
   );
-  await page.route("**/api/dataset-captioner/start", (route) => {
+  await page.route("**/api/v1/captioning/jobs", (route) => {
     workerApi.writes.push({
-      path: "/api/dataset-captioner/start",
+      path: "/api/v1/captioning/jobs",
       body: route.request().postDataJSON(),
     });
     return route.fulfill({
       status: 202,
       json: {
         id: "cap-1",
+        folder: "studies",
         preset: "detailed",
+        trigger: "",
         status: "running",
         stage: "witness",
         failure: null,
@@ -386,25 +390,35 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
       },
     });
   });
-  await page.route("**/api/dataset-captioner/cap-1/status*", (route) => {
+  await page.route("**/api/v1/captioning/jobs/cap-1", (route) => {
     polled++;
     return route.fulfill({
       json: {
         id: "cap-1",
+        folder: "studies",
         preset: "detailed",
+        trigger: "",
         status: "complete",
         stage: "done",
         failure: null,
         total: 1,
         generated: 1,
         failed: 0,
-        preview: [{ name: entries[0].name, error: null, long: "golden hills", short: "hills" }],
+        preview: [
+          {
+            name: entries[0].name,
+            error: null,
+            long: "golden hills",
+            short: "hills",
+            taggy: null,
+          },
+        ],
       },
     });
   });
-  await page.route("**/api/dataset-captioner/cap-1/apply", (route) => {
+  await page.route("**/api/v1/captioning/jobs/cap-1/apply", (route) => {
     workerApi.writes.push({
-      path: "/api/dataset-captioner/cap-1/apply",
+      path: "/api/v1/captioning/jobs/cap-1/apply",
       body: route.request().postDataJSON(),
     });
     return route.fulfill({ json: { written: 1, skipped: 0 } });
@@ -430,7 +444,7 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
   await apply.click();
   await expect.poll(() => workerApi.writes.length).toBe(3);
   expect(workerApi.writes[2]).toEqual({
-    path: "/api/dataset-captioner/cap-1/apply",
+    path: "/api/v1/captioning/jobs/cap-1/apply",
     body: { variant: "long" },
   });
 });

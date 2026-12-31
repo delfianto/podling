@@ -148,6 +148,15 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     _route_summary(gw.routes),
                     [
+                        ("/api/v1/system/bundles", ["GET", "HEAD"]),
+                        ("/api/v1/datasets/inspect", ["GET", "HEAD"]),
+                        ("/api/v1/training/plan", ["POST"]),
+                        ("/api/v1/captioning/options", ["GET", "HEAD"]),
+                        ("/api/v1/captioning/jobs/latest", ["GET", "HEAD"]),
+                        ("/api/v1/captioning/jobs", ["POST"]),
+                        ("/api/v1/captioning/jobs/{job}", ["GET", "HEAD"]),
+                        ("/api/v1/captioning/jobs/{job}/cancel", ["POST"]),
+                        ("/api/v1/captioning/jobs/{job}/apply", ["POST"]),
                         ("/ui-api/local/bundles", ["GET", "HEAD"]),
                         ("/api/dataset-captioner/{action}", ["GET", "HEAD", "POST"]),
                         (
