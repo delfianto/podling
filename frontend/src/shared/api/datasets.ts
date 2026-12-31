@@ -21,17 +21,21 @@ const DatasetsEnvelopeSchema = z.object({
 export function parseDatasetsResponse(raw: unknown): DatasetSummary[] {
   const parsed = DatasetsEnvelopeSchema.safeParse(raw);
   if (!parsed.success) return [];
-  return parsed.data.datasets.map((d) => ({
-    name: d.name,
-    path: d.path,
-    count: d.count ?? d.pictures ?? 0,
-    pictures: d.pictures ?? d.count ?? 0,
-    captioned: d.captioned ?? 0,
-    mtime: d.mtime ?? d.time,
-    size: d.size,
-    media: d.media,
-    thumbs: d.thumbs,
-  }));
+  return parsed.data.datasets
+    .map((d) => ({
+      name: d.name,
+      path: d.path,
+      count: d.count ?? d.pictures ?? 0,
+      pictures: d.pictures ?? d.count ?? 0,
+      captioned: d.captioned ?? 0,
+      mtime: d.mtime ?? d.time,
+      size: d.size,
+      media: d.media,
+      thumbs: d.thumbs,
+    }))
+    .toSorted((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+    );
 }
 
 const CaptionEntrySchema = z.looseObject({
