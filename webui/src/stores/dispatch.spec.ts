@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { deferredResponse, intercept } from "@/testing/http";
+import { useComposerStore } from "./composer";
+
+const plan = { ok: true, problems: [], warnings: [] };
+const payload = {
+  family: "krea2",
+  image_folder: "/datasets/one",
+  values: { LORA_NAME: "sky", BLOCKS: { a: 1 } },
+};
+beforeEach(() => {
+  setActivePinia(createPinia());
+  const composer = useComposerStore();
+  composer.family = payload.family;
+  composer.imageFolder = payload.image_folder;
+  composer.draftValues = structuredClone(payload.values);
+  composer.selectedGpuIndex = 2;
+});
+for (const action of ["submitQueueTraining", "submitStartTraining"] as const) {
+  const path = action === "submitQueueTraining" ? "/api/queue/add" : "/api/start";
+  describe(path, () => {
+    it("limits confirmation to the exact warning and reviewed configuration", async () => {
+      const composer = useComposerStore();
+      let warning = "large";
+      const calls = intercept(({ url }) =>
+        Response.json(
+          url.pathname === "/api/plan" ? { ...plan, warnings: [warning] } : { ok: true },
+        ),
+      );
+      await composer[action]();
+      warning = "disk nearly full";
+      await expect(composer[action](true)).rejects.toThrow(/changed/i);
+      await composer[action]();
+      composer.selectedGpuIndex = 1;
+      await expect(composer[action](true)).rejects.toThrow(/changed/i);
+      await composer[action]();
+      await composer[action](true);
+      await expect(composer[action](true)).rejects.toThrow();
+      expect(calls.filter((c) => c.url.pathname === path).map((c) => c.body)).toEqual([
+        { ...payload, cuda_device: "1" },
+      ]);
+    });
+    it("validates before sending exactly one job with the selected device", async () => {
+      const calls = intercept(({ url }) =>
+        Response.json(url.pathname === "/api/plan" ? plan : { ok: true }),
+      );
+      await useComposerStore()[action]();
+      expect(calls.map((c) => [c.method, c.url.pathname, c.body])).toEqual([
+        ["POST", "/api/plan", payload],
+        ["POST", path, { ...payload, cuda_device: "2" }],
+      ]);
+    });
+    it("never dispatches on a missing, malformed or rejected preflight", async () => {
+      for (const response of [
+        {},
+        { ...plan, ok: false },
+        { ...plan, problems: null },
+        { ...plan, warnings: [42] },
+      ]) {
+        const calls = intercept(() => Response.json(response));
+        await expect(useComposerStore()[action]()).rejects.toThrow();
+        expect(calls.map((c) => c.url.pathname)).toEqual(["/api/plan"]);
+        expect(useComposerStore().validatingPlan).toBe(false);
+      }
+    });
+    it("requires warning review and never overrides hard problems", async () => {
+      const composer = useComposerStore();
+      const calls = intercept(() => Response.json({ ...plan, warnings: ["large"] }));
+      expect((await composer[action]()).warnings).toEqual(["large"]);
+      expect(calls).toHaveLength(1);
+      const hard = intercept(() =>
+        Response.json({ ...plan, ok: false, problems: ["missing images"] }),
+      );
+      expect((await composer[action](true)).problems).toEqual(["missing images"]);
+      expect(hard).toHaveLength(1);
+    });
+    it("requires a fresh submission after a nested edit while validation is pending", async () => {
+      const composer = useComposerStore();
+      const { pending, respond } = deferredResponse();
+      const calls = intercept(() => pending);
+      const sending = composer[action]();
+      (composer.draftValues.BLOCKS as { a: number }).a = 0.2;
+      respond(Response.json(plan));
+      await expect(sending).rejects.toThrow(/changed/i);
+      expect(calls).toHaveLength(1);
+      expect(composer.planResult).toBeNull();
+    });
+    it("surfaces a declined mutation even on a successful HTTP response", async () => {
+      const calls = intercept(({ url }) =>
+        Response.json(url.pathname === "/api/plan" ? plan : { ok: false }),
+      );
+      await expect(useComposerStore()[action]()).rejects.toThrow(/rejected/i);
+      expect(calls.map((c) => c.url.pathname)).toEqual(["/api/plan", path]);
+    });
+    it("never silently retries a submission when the worker disconnects", async () => {
+      const calls = intercept(({ url }) => {
+        if (url.pathname === "/api/plan") return Response.json(plan);
+        throw new Error("disconnected");
+      });
+      await expect(useComposerStore()[action]()).rejects.toThrow("disconnected");
+      expect(calls.map((c) => c.url.pathname)).toEqual(["/api/plan", path]);
+    });
+  });
+}
+it("never treats a failure to apply a preset as a reset to defaults", async () => {
+  const composer = useComposerStore();
+  composer.presetName = "current";
+  composer.baselineValues = { LORA_NAME: "old" };
+  intercept(() => Response.json({ error: "preset unavailable" }, { status: 503 }));
+  await composer.applyPreset("other");
+  expect(composer.draftValues).toEqual(payload.values);
+  expect(composer.baselineValues).toEqual({ LORA_NAME: "old" });
+  expect(composer.presetName).toBe("current");
+});

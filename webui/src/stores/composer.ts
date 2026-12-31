@@ -1,4 +1,5 @@
 import { computed, ref, toRaw } from "vue";
+import { z } from "zod";
 import { defineStore } from "pinia";
 import { useDebounceFn } from "@vueuse/core";
 import { type FormStateResponse, type PlanValidationResponse } from "@shared/types";
@@ -7,6 +8,13 @@ import { estimateVramGb, toPrimitiveString } from "@/utils";
 import { useRunStore } from "./run";
 import { useSchemaStore } from "./schema";
 import { useSystemStore } from "./system";
+
+const planSchema = z.looseObject({
+  ok: z.boolean().optional(),
+  problems: z.array(z.string()),
+  warnings: z.array(z.string()),
+  summary: z.record(z.string(), z.unknown()).optional(),
+});
 
 export function deepClone<T>(obj: T): T {
   if (obj === null || typeof obj !== "object") {
@@ -151,19 +159,22 @@ export const useComposerStore = defineStore("composer", () => {
     }
   }, 220);
 
-  async function fetchPresetsList(famKey: string): Promise<void> {
+  let selection = 0;
+  async function fetchPresetsList(famKey: string): Promise<string[]> {
     try {
       const res = await apiGet<{ builtin?: string[]; user?: string[] }>("/api/presets", {
         family: famKey,
       });
-      userPresets.value = res.user ?? [];
+      return res.user ?? [];
     } catch {
-      userPresets.value = [];
+      return [];
     }
   }
 
   async function selectFamily(famKey: string): Promise<void> {
+    const id = ++selection;
     await schemaStore.fetchSchema();
+    if (selection !== id) return;
     const desc = schemaStore.getFamily(famKey);
     if (!desc) return;
     const prevFamily = family.value;
@@ -172,11 +183,14 @@ export const useComposerStore = defineStore("composer", () => {
     planResult.value = null;
 
     const defaults = schemaStore.buildDefaults(famKey);
-    await fetchPresetsList(famKey);
+    userPresets.value = [];
+    const presets = await fetchPresetsList(famKey);
+    if (selection !== id) return;
+    userPresets.value = presets;
 
     const firstPreset = desc.form.presets[0] ?? desc.presets[0];
     if (firstPreset) {
-      await applyPreset(firstPreset.name, defaults);
+      await loadPreset(firstPreset.name, id, defaults);
     } else {
       baselineValues.value = deepClone(defaults);
       draftValues.value = deepClone(defaults);
@@ -184,6 +198,7 @@ export const useComposerStore = defineStore("composer", () => {
       await refreshFormState();
     }
 
+    if (selection !== id) return;
     const curName = toPrimitiveString(draftValues.value.LORA_NAME);
     if (
       imageFolder.value &&
@@ -195,7 +210,15 @@ export const useComposerStore = defineStore("composer", () => {
     }
   }
 
-  async function applyPreset(name: string, seedDefaults?: Record<string, unknown>): Promise<void> {
+  function applyPreset(name: string) {
+    return loadPreset(name, ++selection);
+  }
+
+  async function loadPreset(
+    name: string,
+    id: number,
+    seedDefaults?: Record<string, unknown>,
+  ): Promise<void> {
     const base = seedDefaults ?? schemaStore.buildDefaults(family.value);
     try {
       const res = await apiPost<{ values: Record<string, unknown> }>("/api/preset", {
@@ -203,6 +226,7 @@ export const useComposerStore = defineStore("composer", () => {
         name,
         values: base,
       });
+      if (selection !== id) return;
       // Preserve user's LoRA name if already typed
       const existingLoraName = draftValues.value.LORA_NAME;
       const merged = {
@@ -221,8 +245,12 @@ export const useComposerStore = defineStore("composer", () => {
       draftValues.value = deepClone(merged);
       await refreshFormState();
     } catch {
-      baselineValues.value = deepClone(base);
-      draftValues.value = deepClone(base);
+      // Only fall back to defaults when initializing a new family.
+      if (selection === id && seedDefaults) {
+        baselineValues.value = deepClone(base);
+        draftValues.value = deepClone(base);
+        presetName.value = "";
+      }
     }
   }
 
@@ -284,53 +312,73 @@ export const useComposerStore = defineStore("composer", () => {
     }
   }
 
-  async function validatePlan(): Promise<PlanValidationResponse> {
+  function submission() {
+    return {
+      family: family.value,
+      values: draftValues.value,
+      image_folder: imageFolder.value,
+      cuda_device: String(selectedGpuIndex.value),
+    };
+  }
+
+  let validationId = 0;
+  async function checkPlan(
+    snapshot: ReturnType<typeof submission>,
+  ): Promise<PlanValidationResponse> {
+    const id = ++validationId;
     validatingPlan.value = true;
+    planResult.value = null;
     try {
-      const res = await apiPost<PlanValidationResponse>("/api/plan", {
-        family: family.value,
-        values: draftValues.value,
-        image_folder: imageFolder.value,
+      const res = await apiPost<unknown>("/api/plan", {
+        family: snapshot.family,
+        values: snapshot.values,
+        image_folder: snapshot.image_folder,
       });
-      planResult.value = res;
-      return res;
+      if (id !== validationId || !isValueEqual(snapshot, submission())) {
+        throw new Error("Training settings changed during validation. Review the plan again.");
+      }
+      const parsed = planSchema.safeParse(res);
+      if (!parsed.success || (parsed.data.ok === false && !parsed.data.problems.length)) {
+        throw new Error("The planner did not return a valid training plan.");
+      }
+      planResult.value = parsed.data;
+      return parsed.data;
     } finally {
-      validatingPlan.value = false;
+      if (id === validationId) validatingPlan.value = false;
     }
   }
 
-  async function submitStartTraining(forceIgnoreWarnings = false): Promise<PlanValidationResponse> {
-    const plan = await validatePlan();
-    if (plan.problems && plan.problems.length > 0) {
+  function validatePlan() {
+    return checkPlan(deepClone(submission()));
+  }
+
+  // An override is valid only for the exact submission and warnings previously shown.
+  let review: string | undefined;
+  async function dispatch(path: string, confirmed: boolean) {
+    const snapshot = deepClone(submission());
+    const previous = review;
+    review = undefined;
+    const plan = await checkPlan(snapshot);
+    if (plan.problems?.length) return plan;
+    const signature = canonicalizeJson({ path, snapshot, warnings: plan.warnings });
+    if (confirmed && signature !== previous) {
+      throw new Error("Training settings or warnings changed. Review the plan again.");
+    }
+    if (!confirmed && plan.warnings?.length) {
+      review = signature;
       return plan;
     }
-    if (!forceIgnoreWarnings && plan.warnings && plan.warnings.length > 0) {
-      return plan;
-    }
-    await apiPost("/api/start", {
-      family: family.value,
-      values: draftValues.value,
-      image_folder: imageFolder.value,
-      cuda_device: String(selectedGpuIndex.value),
-    });
+    const result = await apiPost<{ ok?: boolean }>(path, snapshot);
+    if (result.ok === false) throw new Error("Training request rejected by the worker.");
     return plan;
   }
 
-  async function submitQueueTraining(forceIgnoreWarnings = false): Promise<PlanValidationResponse> {
-    const plan = await validatePlan();
-    if (plan.problems && plan.problems.length > 0) {
-      return plan;
-    }
-    if (!forceIgnoreWarnings && plan.warnings && plan.warnings.length > 0) {
-      return plan;
-    }
-    await apiPost("/api/queue/add", {
-      family: family.value,
-      values: draftValues.value,
-      image_folder: imageFolder.value,
-      cuda_device: String(selectedGpuIndex.value),
-    });
-    return plan;
+  function submitStartTraining(confirmed = false) {
+    return dispatch("/api/start", confirmed);
+  }
+
+  function submitQueueTraining(confirmed = false) {
+    return dispatch("/api/queue/add", confirmed);
   }
 
   const estimatedVramGb = computed<number>(() => {
@@ -402,6 +450,7 @@ export const useComposerStore = defineStore("composer", () => {
     values?: Record<string, unknown>;
     lora: string;
   }): void {
+    selection++;
     family.value = run.family;
     imageFolder.value = run.image_folder || imageFolder.value;
     const defaults = schemaStore.buildDefaults(run.family);
