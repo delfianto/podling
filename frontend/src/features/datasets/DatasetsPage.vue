@@ -7,7 +7,8 @@ import { type DatasetSummary } from "@/shared/types";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useDatasetCaptions } from "./shared/use-dataset-captions";
-import { BaseButton, BaseSelect, BasePillGroup } from "@/shared/ui";
+import DatasetPicker from "./shared/DatasetPicker.vue";
+import { BaseButton, BasePillGroup } from "@/shared/ui";
 import { useComposerStore, useSchemaStore } from "@/features/composer";
 import DatasetCaptionStudio from "./caption-editor/DatasetCaptionStudio.vue";
 import DatasetImagePrep from "./image-prep/DatasetImagePrep.vue";
@@ -72,25 +73,11 @@ onMounted(async () => {
         ]"
       />
       <div class="flex min-w-0 items-center gap-2">
-        <BaseSelect
+        <DatasetPicker
           :model-value="selectedFolder"
-          @update:model-value="selectFolder(String($event))"
-          aria-label="Dataset folder"
-          class="max-w-xs min-w-0 font-semibold"
-          :title="selectedFolder"
-        >
-          <option v-if="!selectedFolder" value="" disabled>
-            {{ schemaStore.datasets.length ? "Select dataset" : "No datasets" }}
-          </option>
-          <option
-            v-for="ds in schemaStore.datasets"
-            :key="ds.path"
-            :value="ds.path"
-            :title="ds.path"
-          >
-            {{ ds.name }} · {{ ds.count }} images
-          </option>
-        </BaseSelect>
+          :datasets="schemaStore.datasets"
+          @update:model-value="selectFolder($event)"
+        />
         <BaseButton
           variant="bare"
           size="square-compact"

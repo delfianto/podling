@@ -48,7 +48,7 @@ function handleChange(event: Event): void {
   <select
     :value="modelValue"
     :disabled="disabled"
-    class="select border-hairline-strong bg-base-100 transition focus:border-primary focus:outline-none disabled:opacity-50"
+    class="select border-hairline-strong bg-base-100 text-base-content transition focus:border-primary focus:outline-none disabled:opacity-50"
     :class="[sizeClasses, mono ? 'font-mono' : 'font-sans', selectClass]"
     @change="handleChange"
   >
@@ -58,6 +58,7 @@ function handleChange(event: Event): void {
         :key="String(opt.value)"
         :value="opt.value"
         :disabled="opt.disabled"
+        class="bg-base-200 text-base-content"
       >
         {{ opt.label }}
       </option>

@@ -262,6 +262,12 @@ body {
   background: color-mix(in srgb, var(--badge-color) 11%, transparent);
   border-color: transparent;
 }
+/* Keep native select popup options readable in both dark and light themes on Linux browsers. */
+select option,
+select optgroup {
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
