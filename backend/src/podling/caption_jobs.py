@@ -1,21 +1,25 @@
 """Dataset caption jobs, backed by an on-demand llama.rs daemon."""
 
 import asyncio
-import base64
 import contextlib
-import io
 import json
 import os
 import sqlite3
 import tempfile
-from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
 import httpx2 as httpx
-from PIL import Image, ImageOps
 
+from podling.domains.captioning.images import (
+    IMAGE_SUFFIXES,
+    count_unique_image_stems,
+    encode_image_data_url,
+    resolve_dataset_folder,
+    select_eligible_images,
+    source_stamp,
+)
 from podling.domains.captioning.models import (
     ApplyJob,
     CaptionJobError,
@@ -29,8 +33,6 @@ from podling.domains.captioning.models import (
     load_caption_settings,
 )
 from podling.domains.captioning.repository import CaptionRepository
-
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 
 __all__ = [
     "IMAGE_SUFFIXES",
@@ -87,28 +89,11 @@ class CaptionJobs:
         return format_preset_options(settings)
 
     def folder(self, name: str) -> Path:
-        path = Path(name)
-        if path.is_absolute():
-            # Fizgig's API uses container-visible paths even when the dev gateway runs on the host.
-            if path.is_relative_to("/datasets"):
-                path = path.relative_to("/datasets")
-            elif path.is_relative_to(self.root):
-                path = path.relative_to(self.root)
-            else:
-                raise CaptionJobError("Select a folder inside the dataset root")
-        folder = (self.root / path).resolve()
-        if (
-            folder == self.root
-            or not folder.is_relative_to(self.root)
-            or not folder.is_dir()
-        ):
-            raise CaptionJobError("Select a folder inside the dataset root")
-        return folder
+        return resolve_dataset_folder(self.root, name)
 
     @staticmethod
     def stamp(path: Path) -> str:
-        stat = path.stat()
-        return f"{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}"
+        return source_stamp(path)
 
     def start(self, data: StartJob):
         if self.task and not self.task.done():
@@ -118,23 +103,7 @@ class CaptionJobs:
         if preset is None:
             raise CaptionJobError("Unknown caption preset")
         folder = self.folder(data.folder)
-        images = sorted(
-            path
-            for path in folder.iterdir()
-            if not path.name.startswith(".")
-            and path.suffix.lower() in IMAGE_SUFFIXES
-            and not path.is_symlink()
-            and path.is_file()
-        )
-        stems = Counter(path.stem.casefold() for path in images)
-        eligible = [
-            path
-            for path in images
-            if stems[path.stem.casefold()] == 1
-            and not os.path.lexists(path.with_suffix(".txt"))
-        ]
-        if data.limit:
-            eligible = eligible[: data.limit]
+        eligible = select_eligible_images(folder, data.limit)
         if not eligible:
             raise CaptionJobError(
                 "No uncaptioned images with unique sidecar names were found"
@@ -229,13 +198,7 @@ class CaptionJobs:
 
     @staticmethod
     def image_url(path: Path, max_side: int) -> str:
-        with Image.open(path) as source, io.BytesIO() as output:
-            image = ImageOps.exif_transpose(source).convert("RGB")
-            image.thumbnail((max_side, max_side))
-            image.save(output, "JPEG", quality=90)
-            return "data:image/jpeg;base64," + base64.b64encode(
-                output.getvalue()
-            ).decode("ascii")
+        return encode_image_data_url(path, max_side)
 
     async def generate(
         self, client: httpx.AsyncClient, stage: Stage, context: str, image: str | None
@@ -368,14 +331,7 @@ class CaptionJobs:
         if status["status"] != "complete":
             raise CaptionJobError("Wait for caption generation to complete", 409)
         folder = self.folder(status["folder"])
-        stems = Counter(
-            path.stem.casefold()
-            for path in folder.iterdir()
-            if path.suffix.lower() in IMAGE_SUFFIXES
-            and not path.name.startswith(".")
-            and not path.is_symlink()
-            and path.is_file()
-        )
+        stems = count_unique_image_stems(folder)
         rows = self.repo.list_succeeded_images(job)
         written, skipped = 0, 0
         for row in rows:
