@@ -1,0 +1,23 @@
+"""Dependency container for HTTP gateway route handlers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx2 as httpx
+
+from podling.caption_jobs import CaptionJobs
+
+from ._telemetry import TelemetryCollector
+
+
+@dataclass(frozen=True)
+class GatewayDependencies:
+    upstream_http: httpx.AsyncClient
+    dist_dir: Path
+    resolved_dist: Path
+    index_file: Path
+    catalog_path: Path
+    telemetry: TelemetryCollector
+    caption_jobs: CaptionJobs | None
