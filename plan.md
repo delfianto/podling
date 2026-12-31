@@ -127,7 +127,7 @@ MCP client → bearer auth → MCP tools ─┘
 **Starting point** — current directory names and runtime entry points. This phase can ship without changing application behavior.
 
 - [x] **P1.1** Expand the root README. Include purpose, relationship to Fizgig and llama, architecture diagram, supported workspaces, quick start, prerequisites, local versus container ports, browser and MCP access, test commands, data ownership and pointers to the active guides.
-- [ ] **P1.2** Add a root `AGENTS.md` with cross-workspace ownership, command locations, deployment invariants, local commit policy, handling of dirty work and explicit rules for tests that may touch a real service. Link the two scoped guides. Keep UI-specific styling instructions in the frontend guide.
+- [x] **P1.2** Add a root `AGENTS.md` with cross-workspace ownership, command locations, deployment invariants, local commit policy, handling of dirty work and explicit rules for tests that may touch a real service. Link the two scoped guides. Keep UI-specific styling instructions in the frontend guide.
 - [ ] **P1.3** Audit `mcp/AGENTS.md` and `mcp/README.md` against actual tool discovery and source. Correct stale tool names, runtime paths, dependencies, catalog guarantees and descriptions of unavailable scripts. Distinguish the HTTP gateway from the MCP companion.
 - [ ] **P1.4** Create `docs/architecture/overview.md` and `docs/decisions/0001-modular-monorepo.md`. Document process ownership, the data flow above, why one Python project suffices and what evidence would justify a future separate worker.
 - [ ] **P1.5** Organize development, deployment and feature guides. Preserve numbered design audits and review assets together under `docs/archive/` once current information has been extracted. Repair relative image, HTML and Markdown links. Label older palettes, rail layouts and prototype features historical.
@@ -410,6 +410,7 @@ A running deployment may still contain the previous build. Record the tested ima
 | P0.1–P0.2 | `d04f39d` and baseline commits above | Inventory, 96 WebUI specs, 47 Python tests, 9 Chromium scenarios, read-only MCP smoke and six negative controls | Re-establish current baseline when implementation starts. |
 | P0.3–P0.4 | Planning documents on top of `d04f39d` | Clean index export passed B and C, including 96 TypeScript tests, 9 Chromium scenarios and 47 Python tests. Checked 33 local links, tracker IDs, shell syntax and diff whitespace. | Begin P1.1. All architecture changes remain open. Packaging and live smoke were outside this documentation change. |
 | P1.1 | Expanded root `README.md` (baseline `3df0876`; pre-existing unstaged edits kept intact in `KpiMetricsStrip.vue`, `DatasetCaptionJobs.vue`, `DatasetCaptionStudio.vue`). | Local link checker (`LINK_CHECK_OK`) and `git diff --check` passed. | Proceed to P1.2. |
+| P1.2 | Added root `AGENTS.md` and linked it from `README.md` (after `132e116`). | Link checker confirmed zero new broken links (only pre-existing `docs/05` and `docs/07` links scheduled for P1.5); `git diff --cached --check` passed. | Proceed to P1.3. |
 
 Copy this block for each implementation handoff.
 

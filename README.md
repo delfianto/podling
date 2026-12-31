@@ -141,6 +141,7 @@ All automated suites run hermetically against temporary directories, fake HTTP w
 ## Active guides
 
 - [Migration plan and compatibility register](plan.md)
+- [Repository engineering guide](AGENTS.md)
 - [WebUI engineering guide](webui/AGENTS.md) and [WebUI README](webui/README.md)
 - [Python & MCP engineering guide](mcp/AGENTS.md) and [Python README](mcp/README.md)
 - [Documentation index](docs/README.md)
