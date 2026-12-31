@@ -145,7 +145,7 @@ MCP client → bearer auth → MCP tools ─┘
 - [x] **P2.3** Move `mcp/` to `backend/` with its guide, tests, smoke tools, pyproject and lockfile. Update Docker COPY sources, uv cache/CI paths, wrappers and docs. Retain `fizgig_mcp`, `fizgig_local` and `--extra mcp` through this phase. The public `/mcp` route must remain intact.
 - [x] **P2.4** Recreate ignored dependencies and generated output from lockfiles in an isolated clean checkout. Verify no hidden dependency on a prior `.venv`, `node_modules`, local dist, host model catalog or credentials. Check build context exclusions for local state, secrets and caches.
 - [x] **P2.5** Repeat the reference search. Document intentional remaining names such as container paths, historical docs or compatibility flags. Inspect `git diff --cached --summary` to check rename detection and confirm unrelated files have not moved.
-- [ ] **P2.exit** Run both language gates, build the image, inspect its entry point and assets, verify workflow paths and smoke the isolated package. Update the command section to the new real paths. No route, UI, tool schema or persistence changes are expected.
+- [x] **P2.exit** Run both language gates, build the image, inspect its entry point and assets, verify workflow paths and smoke the isolated package. Update the command section to the new real paths. No route, UI, tool schema or persistence changes are expected.
 
 ### P2.1 Reference classification
 
@@ -327,7 +327,7 @@ Run the remaining checks inside the chosen checkout. Avoid broad cleanup command
 ```sh
 (
   set -e
-  if [ -d frontend ]; then cd frontend; else cd webui; fi
+  cd frontend
   bun install --frozen-lockfile
   bun run format
   bun run check
@@ -356,7 +356,7 @@ Use `bunx playwright install --with-deps --only-shell chromium` in a clean CI en
 ```sh
 (
   set -e
-  if [ -d backend ]; then cd backend; else cd mcp; fi
+  cd backend
   uv sync --locked --extra mcp
   uv run --locked --extra mcp ruff check
   uv run --locked --extra mcp basedpyright
@@ -435,6 +435,7 @@ A running deployment may still contain the previous build. Record the tested ima
 | P2.3 | Moved `mcp/` to `backend/` via `git mv`, rebuilt `backend/.venv` via `uv sync --locked --extra mcp`, and updated `Dockerfile`, `.github/workflows/ci.yml`, `justfile`, `backend/{AGENTS,README}.md`, root docs, `docs/`, and active `plan.md` link (after `d688deb`). Retained `fizgig_mcp`, `fizgig_local`, `--extra mcp`, `/mcp`, and supervisor CMD unchanged. | `ruff format --check`, `ruff check`, `basedpyright`, and `unittest discover` passed (**48 Python tests**, 0 errors/warnings); link checker reported `LINK_CHECK_OK`. | Proceed to P2.4. |
 | P2.4 | Added `.dockerignore` excluding `.git`, `.github`, virtualenvs, `node_modules`, `dist`, caches, `.env*`, `*.local`, `*.sqlite3*`, and `docs` (after `f15e121`). | Completely isolated clean export (no symlinks, unset credentials, nonexistent `FIZGIG_MODEL_CATALOG`, no `webui/` or `mcp/`) passed `just setup`, `just check`, `just test` (**96 TS**, **48 Python**), and `just test-browser` (**9 Chromium**). | Proceed to P2.5. |
 | P2.5 | Audited post-rename references and rename detection across `d688deb` and `f15e121` (after `ea0a0e6`). | Zero stale active `webui/` or `mcp/` directory paths; `136` renames in P2.2 (`R100` on 3 dirty `.vue` files) and `24` renames in P2.3; link check and `git diff --cached --check` passed. | Proceed to P2.exit. |
+| P2.exit | Updated Validation Playbook Sections B and C to `cd frontend` / `cd backend`; built `podling:migration-check` from clean staged index export (`docker build` 950.8 kB context) and ran disposable fake-upstream container smoke test (after `ef44c16`). | Image CMD `["python","-m","fizgig_mcp.supervise"]`, ports `8081/tcp` & `8083/tcp`, `ASSETS_AND_NO_NODE_OK`, `fizgig_local --help` OK, `/health` `{"status":"ok"}`, anon `/mcp` `401`, `/composer` CSRF meta OK, `tools/smoke.py` PASS, `docker stop` exit code `0`, cleaned up temp containers/network/image; live `podling` and `fizgig` untouched. Combined with clean lockfile suites from P2.4 (**96 TS + 48 Python + 9 Chromium = 153 tests**). | Hand back for Phase P3 detailed planning. |
 
 Copy this block for each implementation handoff.
 
