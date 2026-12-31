@@ -26,6 +26,13 @@ const deletePreview = ref<{
   bytes?: number;
 } | null>(null);
 
+const hasDuplicateLoraName = computed(() => {
+  const cur = selected.value?.run;
+  if (!cur) return false;
+  const target = cur.lora.toLowerCase();
+  return props.historicalRuns.filter((r) => r.lora.toLowerCase() === target).length > 1;
+});
+
 watch(selectedId, () => {
   confirmDelete.value = false;
   deleteFiles.value = false;
@@ -34,7 +41,9 @@ watch(selectedId, () => {
 
 async function openDeleteConfirm(run: HistoricalRun): Promise<void> {
   confirmDelete.value = true;
+  deleteFiles.value = false;
   deletePreview.value = null;
+  if (hasDuplicateLoraName.value) return;
   try {
     deletePreview.value = await apiPost<{
       checkpoints?: number;
@@ -49,16 +58,15 @@ async function openDeleteConfirm(run: HistoricalRun): Promise<void> {
 
 async function deleteSelectedRun(run: HistoricalRun): Promise<void> {
   if (deleting.value) return;
+  const removeFiles = deleteFiles.value && !hasDuplicateLoraName.value;
   deleting.value = true;
   try {
     await apiPost(
       "/api/runs/delete",
-      deleteFiles.value
-        ? { id: run.id, confirm: true }
-        : { id: run.id, keep: "all", confirm: true },
+      removeFiles ? { id: run.id, confirm: true } : { id: run.id, keep: "all", confirm: true },
     );
     toast.success(
-      deleteFiles.value
+      removeFiles
         ? `Deleted "${run.lora}" and its output files`
         : `Removed "${run.lora}" from run history (files kept)`,
     );
@@ -265,7 +273,16 @@ const selected = computed(
             run history. Your checkpoints and previews stay on disk unless you enable the option
             below.
           </p>
+          <p
+            v-if="hasDuplicateLoraName"
+            class="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning"
+          >
+            Another run in history shares the name <code>{{ selected.run.lora }}</code>. Fizgig
+            deletes output files by name rather than run ID, so file deletion is disabled here to
+            protect the other run's checkpoints. Only this history row will be removed.
+          </p>
           <BaseToggle
+            v-else
             v-model="deleteFiles"
             size="compact"
             variant="warning"
