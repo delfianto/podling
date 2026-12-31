@@ -69,40 +69,41 @@ vp preview --host 0.0.0.0 --port 8084
 frontend/
 ├── package.json
 ├── tsconfig.json
+├── tsconfig.node.json
 ├── vite.config.ts
 ├── .oxlintrc.json
 ├── .oxfmtrc.json
-├── shared/
-│   └── types.ts            # Shared TypeScript contracts and schema interfaces
 ├── server/
-│   └── fizgig-proxy.ts     # Authenticated BFF proxy & local catalog resolver
+│   └── fizgig-proxy.ts     # Loopback-only Vite dev proxy & local catalog resolver
+├── tests/
+│   ├── architecture-boundaries.spec.ts
+│   └── browser/
+│       └── workspace.e2e.ts
 └── src/
-    ├── main.ts             # Vue 3 + Pinia + Vue Router initialization
-    ├── App.vue             # Shell layout with horizontal workspace navigation
-    ├── styles/index.css    # Tailwind v4 + DaisyUI 5 theme
-    ├── api/
-    │   └── client.ts       # Typed fetch wrapper and media URL builders
-    ├── stores/
-    │   ├── composer.ts     # Reactive draft hyperparameters and validation
-    │   ├── run.ts          # Active run telemetry, loss curve, samples, and queue
-    │   ├── schema.ts       # Upstream family schemas, presets, and datasets
-    │   └── system.ts       # Local bundles catalog, UI density, and preferences
-    ├── components/
-    │   ├── schema/
-    │   │   └── SchemaField.vue         # Polymorphic input renderer for all 13 Fizgig kinds
-    │   ├── shell/
-    │   │   ├── AppHeader.vue           # Navigation and appearance switch
-    │   │   └── TopTelemetryBar.vue     # Hardware usage popover
-    │   └── telemetry/
-    │       ├── LivePreviewDrawer.vue   # Isolated drawer for live sample overrides
-    │       ├── LossChartCanvas.vue     # Canvas loss curve with EMA smoothing
-    │       └── SampleMatrixGrid.vue    # Multi-epoch sample preview grid & A/B crossfader
-    └── pages/
-        ├── CockpitPage.vue             # Live Cockpit, Queue, and Run History
-        ├── ComposerPage.vue            # Two-column training draft and launch footer
-        ├── DatasetsPage.vue            # Caption Studio & Image Prep
-        ├── WorkbenchPage.vue           # Block Studio Equalizer & LoRA Royale
-        └── SystemPage.vue              # Hardware status & models.json bundles
+    ├── app/
+    │   ├── main.ts         # Vue 3 + Pinia + Vue Router bootstrap
+    │   ├── router.ts       # Lazy-loaded route definitions
+    │   ├── App.vue         # Shell layout, workspace bridges, auth gate & polling
+    │   ├── AppHeader.vue   # Navigation and appearance switch
+    │   ├── TopTelemetryBar.vue
+    │   ├── LoginGateScreen.vue
+    │   └── overlay.ts      # Global plan/warning overlay state
+    ├── styles/
+    │   └── index.css       # Tailwind v4 + DaisyUI 5 theme & local IBM Plex fonts
+    ├── shared/
+    │   ├── api/            # Typed fetch wrapper, media URLs & shared dataset parsers
+    │   ├── layout/         # WorkspaceLayout
+    │   ├── navigation/     # useWorkspaceTab & typed workspace injection bridges
+    │   ├── testing/        # Hermetic HTTP intercept & deferred-response helpers
+    │   ├── types/          # Shared TypeScript contracts
+    │   ├── ui/             # Store-independent Base* primitives & PlanOverlayPopup
+    │   └── utils/          # Formatting and hardware helpers
+    └── features/
+        ├── cockpit/        # Monitor, queue, history, telemetry splits & run store
+        ├── composer/       # Essentials, expert, schema controls, submission & draft/schema stores
+        ├── datasets/       # Review, caption-editor, auto-caption, image-prep & shared grid
+        ├── workbench/      # Block Studio, Profiler, LoRA Royale & Metadata inspector
+        └── system/         # Display ergonomics, model catalog, telemetry & system store
 ```
 
 ## Correctness tests

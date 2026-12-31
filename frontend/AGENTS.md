@@ -8,7 +8,7 @@ This guide applies to the entire `frontend/` workspace, including browser tests 
 
 1. Read the request, inspect `git status -sb` and the relevant staged and unstaged diffs. Preserve edits already in the workspace, even in a file you need to change.
 2. Follow the interaction from the page through its components, reactive state, API client and response parser. Find the nearest tests. For a bug, reproduce it before changing the implementation.
-3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/shared/layout/WorkspaceLayout.vue), [shared controls](src/shared/ui/index.ts), [theme](src/styles/index.css) and [system store](src/stores/system.ts) before styling a page.
+3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/shared/layout/WorkspaceLayout.vue), [shared controls](src/shared/ui/index.ts), [theme](src/styles/index.css) and [system store](src/features/system/store/system.ts) before styling a page.
 4. Work in small, independently testable changes. Keep file moves separate from behavior changes. Leave unrelated formatting, configuration and local work alone.
 5. Run the checks below, inspect the result in the browser for UI changes, and report what you actually verified.
 
@@ -27,7 +27,7 @@ Podling is a desktop-first workspace for reviewing datasets, preparing and monit
 
 ### Layout and scroll ownership
 
-`src/App.vue` owns the viewport and global header. `src/components/shell/AppHeader.vue` owns horizontal navigation, telemetry access, appearance and account actions. Keep the main viewport bounded to `h-dvh`. Avoid an extra viewport-height element inside it.
+`src/app/App.vue` owns the viewport and global header. `src/app/AppHeader.vue` owns horizontal navigation, telemetry access, appearance and account actions. Keep the main viewport bounded to `h-dvh`. Avoid an extra viewport-height element inside it.
 
 | Area                  | Existing convention                                                                                                                                                                                   |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,7 +52,7 @@ Desktop and laptop authoring take priority. At phone widths preserve navigation,
 
 ## Theme and typography
 
-- The first paint is set in `index.html` via `fizgig.ui.theme`, with the OS preference as fallback. `src/stores/system.ts` maintains appearance, density, font scale and explanation preference. Preserve stored keys and tolerate unavailable storage. Check sign-in, loading, dialogs, menus, toasts and teleported content in both themes.
+- The first paint is set in `index.html` via `fizgig.ui.theme`, with the OS preference as fallback. `src/features/system/store/system.ts` maintains appearance, density, font scale and explanation preference. Preserve stored keys and tolerate unavailable storage. Check sign-in, loading, dialogs, menus, toasts and teleported content in both themes.
 - `src/styles/index.css` loads Tailwind v4, local IBM Plex fonts and DaisyUI 5. Its dark theme and `@theme` tokens are paired with `:root[data-theme="light"]` overrides. Add new semantic tokens for both appearances, with foreground/content colors where needed. Keep the theme on the document root.
 - Primary teal currently resolves to `#5ad9bd` in dark and `#006f60` in light. These are reference values. Use the tokens in components. Avoid new hardcoded application colors or duplicated `dark:` palettes. A fixed neutral image matte or legible overlay on user media is a valid local exception.
 - Use IBM Plex Sans Variable for UI text. Use IBM Plex Mono with `tabular-nums` or `.font-mono-num` for changing numbers, IDs, filenames, paths and code. Avoid monospacing ordinary prose.
@@ -98,7 +98,7 @@ Use canonical Tailwind v4 utilities. Check the installed Tailwind version, theme
 
 ## Components, accessibility and interaction
 
-Use primitives from `@/components/common`. Extend the smallest suitable primitive when a state or variant is missing. Keep disabled, focus, loading and error behavior consistent.
+Use primitives from `@/shared/ui`. Extend the smallest suitable primitive when a state or variant is missing. Keep disabled, focus, loading and error behavior consistent.
 
 | Primitive                       | Use                                                                                                                                                                                                                                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -116,26 +116,22 @@ Use primitives from `@/components/common`. Extend the smallest suitable primitiv
 
 ## Code ownership, clarity and hygiene
 
-The workspace uses Vue 3 Composition API, strict TypeScript, Pinia, Vue Router, VueUse, Zod, Vite Plus, Bun, Oxlint, Oxfmt and Playwright. Read `package.json` and `bun.lock` for versions. The current map below remains valid until the corresponding move in `plan.md`.
+The workspace uses Vue 3 Composition API, strict TypeScript, Pinia, Vue Router, VueUse, Zod, Vite Plus, Bun, Oxlint, Oxfmt and Playwright. Read `package.json` and `bun.lock` for versions.
 
-| Location                                                       | Owns                                                                                                                                         |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/App.vue`, `src/components/shell/`          | Router, bootstrap, authentication gate, visibility-aware polling, shared navigation and layout                                               |
-| `src/pages/`                                                   | Route-level composition, query state and coordination between regions                                                                        |
-| `src/components/<workspace>/`                                  | Rendering, props, typed events and local interactions                                                                                        |
-| `src/composables/`                                             | Reactive behavior, request lifecycle, selection, input gestures and workspace actions                                                        |
-| `src/stores/`                                                  | Cross-component or persistent session state. Composer drafts, live runs, schema, system preferences and plan overlays have different owners. |
-| `src/api/client.ts`, `src/api/schemas.ts`, `shared/types.ts`   | HTTP behavior, runtime validation, normalization and TypeScript contracts                                                                    |
-| `src/utils/`                                                   | Pure calculations, layout, formatting and data transformations                                                                               |
-| `src/shared/testing/`, colocated `*.spec.ts`, `tests/browser/` | Network test helpers, unit and integration tests, isolated production-browser workflows                                                      |
-| `server/`                                                      | Vite proxy and optional standalone HTTP server. The Docker image serves built assets through the Python gateway.                             |
+| Location                                                             | Owns                                                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                           | Router (`router.ts`), bootstrap (`main.ts`), authentication gate, shell, global header, telemetry popover, and plan overlay state       |
+| `src/features/{cockpit,composer,datasets,workbench,system}/`         | Vertical feature modules owning pages, components, composables, feature stores, pure helpers, narrow `index.ts` exports, and specs      |
+| `src/shared/{ui,layout,navigation,api,types,utils,testing}/`         | Store-independent primitives, `WorkspaceLayout`, tab/bridge contracts, HTTP transport, shared types, formatting/hardware helpers, mocks |
+| `src/styles/index.css`                                               | Single global Tailwind v4 + DaisyUI 5 stylesheet, local IBM Plex fonts, tokens, and both light/dark theme definitions                   |
+| `tests/architecture-boundaries.spec.ts`, `tests/browser/`, `server/` | Automated boundary checks, isolated production-browser workflows, and the loopback Vite development proxy                               |
 
 - Use `<script setup lang="ts">`, typed props, emits and models. Prefer derived `computed` state. Use watchers for effects and explicit resets. Keep one owner per piece of state. Avoid redundant watchers copying props to stores and back.
 - Give each module one reason to change. Separate file/network I/O, reactive orchestration, pure math and rendering. Extract a component for an independently meaningful region, a composable for lifecycle-bound behavior and a plain function for deterministic logic. Keep related code near the feature. Avoid oversized stores, catch-all utilities and one-line wrappers with no purpose.
 - Shared controls stay independent of feature stores and endpoints. Use narrow public interfaces across features. Avoid circular imports, shared mutable singletons and direct access to another component’s DOM internals.
-- Use PascalCase for Vue component files, kebab-case for TypeScript modules, `use-*.ts` for composables, and inline type imports such as `import { type CaptionEntry } from "@shared/types"`. Prefer `@/` and `@shared/` for non-local imports. Keep import aliases aligned across Vite, TypeScript and tests.
+- Use PascalCase for Vue component files, kebab-case for TypeScript modules, `use-*.ts` for composables, and inline type imports such as `import { type CaptionEntry } from "@/shared/types"`. Prefer `@/` for non-local imports and keep import aliases aligned across Vite, TypeScript and tests.
 - Treat external data as `unknown` until checked. A generic HTTP type argument cannot validate a response. Normalize legacy variants near the boundary. Preserve valid zeroes, false and empty captions. Reject non-finite numerical edits. Avoid `any`, unchecked assertions and blanket lint suppressions.
-- Use `formatDecimal`, `formatLearnRate` and `formatLoss` from `src/utils/format.ts` for displayed values. Preserve the original precision and types in API payloads. Do not feed rounded labels back into training values.
+- Use `formatDecimal`, `formatLearnRate` and `formatLoss` from `src/shared/utils/format.ts` for displayed values. Preserve the original precision and types in API payloads. Do not feed rounded labels back into training values.
 - Prefer descriptive names, short control flow, early returns and comments explaining a constraint or failure mode. Remove dead code and debug output. Keep runtime dependencies justified. Do not edit generated output or hand-edit lockfiles.
 - Use `useWorkspaceTab` for workspace query switches. Preserve unrelated query keys and hashes. Maintain `/cockpit?tab=history`, `/composer?mode=expert`, `/datasets?tab=captions`, `/datasets?tab=prep` and `/workbench?tool=metadata`, including reload and back navigation.
 
@@ -145,7 +141,7 @@ The workspace uses Vue 3 Composition API, strict TypeScript, Pinia, Vue Router, 
 2. **Training.** Keep Composer drafts isolated from active training and live sample overrides. Check dataset readiness, active runs and pending submission. Validate an immutable snapshot. Refuse malformed plans, hard problems, changes during validation and stale warning confirmation. Bind confirmation to the exact action, device, values, folder and warnings. Do not retry a mutation after an uncertain outcome. Reconcile status first.
 3. **Concurrent work.** Cancel superseded reads and guard late results even if transport ignores abort. Check identity after each asynchronous boundary, including selection changes away and back. A stale callback must not clear a newer loading state. Dispose timers, observers, streams, global listeners, pointer captures and object URLs on scope exit.
 4. **Cockpit.** Keep live and historical run identities distinct. Retain last good data only for the same selection. Clear unrelated charts, samples and checkpoints when switching context. Close old log streams, validate resume cursors, bound log memory and stop polling when inappropriate. Avoid reactive work on hidden views.
-5. **Dataset scale.** Reuse `VirtualDatasetGrid` and `src/utils/dataset-grid.ts`. Keep rows stable, overscan bounded and item identity tied to paths. Keep caption drafts outside recycled DOM. Lazy-load thumbnails and load an original only for the selected preview or viewer. Label thumbnail fallback. Preserve filtered navigation, bounds, zoom anchors, panning, fit, actual size, resize and keyboard focus. Check Left/Right, +/−, 0 for fit, 1 for actual size and Escape to close.
+5. **Dataset scale.** Reuse `VirtualDatasetGrid` and `src/features/datasets/shared/dataset-grid.ts`. Keep rows stable, overscan bounded and item identity tied to paths. Keep caption drafts outside recycled DOM. Lazy-load thumbnails and load an original only for the selected preview or viewer. Label thumbnail fallback. Preserve filtered navigation, bounds, zoom anchors, panning, fit, actual size, resize and keyboard focus. Check Left/Right, +/−, 0 for fit, 1 for actual size and Escape to close.
 6. **Editing and jobs.** Acknowledge only the caption version actually saved. Keep later edits, undo, blank captions and failed rows dirty as appropriate. Bound bulk writes. Stop old batches on folder change. Distinguish an unsuccessful job from temporary polling failure. Reconfirm when a destructive target or option changes. Keep caption generation, preview and explicit apply separate.
 7. **Workbench and hardware.** Keep source and destination distinct, reset overwrite consent on source change, preserve server block IDs and reject invalid weights. Respect real GPU indexes, acknowledge preference failures and distinguish VRAM estimates from measured usage. Do not infer training readiness from a single metric.
 
