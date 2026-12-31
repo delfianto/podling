@@ -10,7 +10,7 @@
     "start": "bun server/prod-server.ts",
     "preview": "vp preview",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "check": "vp fmt --check -c .oxfmtrc.json && vp lint --type-aware -c .oxlintrc.json",
+    "check": "vp fmt --check -c .oxfmtrc.json && vp lint --type-aware -c .oxlintrc.json && vp test run tests/tailwind-canonical.spec.ts",
     "check:fix": "vp fmt --write -c .oxfmtrc.json && vp lint --type-aware -c .oxlintrc.json --fix",
     "lint": "vp lint --type-aware -c .oxlintrc.json src server tests",
     "format": "vp fmt --write -c .oxfmtrc.json",
