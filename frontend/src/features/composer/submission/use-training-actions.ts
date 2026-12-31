@@ -30,8 +30,30 @@ export function useTrainingActions() {
     return false;
   }
 
+  function checkUniqueName() {
+    const raw = toPrimitiveString(composer.draftValues.LORA_NAME).trim();
+    if (!raw) return true;
+    const target = raw.toLowerCase();
+    const taken = new Set<string>();
+    for (const item of run.historicalRuns) {
+      if (item.lora) taken.add(item.lora.trim().toLowerCase());
+    }
+    if (run.run?.lora) taken.add(run.run.lora.trim().toLowerCase());
+    for (const queued of run.run?.web_queue?.items ?? []) {
+      if (queued.lora) taken.add(queued.lora.trim().toLowerCase());
+    }
+    if (!taken.has(target)) return true;
+    overlay.show({
+      status: "attention",
+      title: "LoRA name already exists",
+      message: `"${raw}" is already used by an existing, active, or queued run. Choose a unique LoRA name (e.g. "${raw}_v2") so checkpoints never collide or get deleted together.`,
+      duration: 8000,
+    });
+    return false;
+  }
+
   function openQueue() {
-    if (checkDataset()) showQueueModal.value = true;
+    if (checkDataset() && checkUniqueName()) showQueueModal.value = true;
   }
 
   async function submit(
@@ -40,7 +62,7 @@ export function useTrainingActions() {
   ): Promise<void> {
     const validate = action === "validate";
     const queue = action === "queue";
-    if (submitting.value || (!validate && !checkDataset())) return;
+    if (submitting.value || (!validate && (!checkDataset() || !checkUniqueName()))) return;
     submitting.value = true;
     try {
       const { problems = [], warnings = [] } = await (validate
