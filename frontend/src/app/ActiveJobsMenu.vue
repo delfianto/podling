@@ -2,7 +2,7 @@
 import { computed, inject } from "vue";
 import { useRouter } from "vue-router";
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka-ui";
-import { Activity, ChevronDown, Crop, Wand2 } from "@lucide/vue";
+import { Activity, Crop, Wand2 } from "@lucide/vue";
 import { BaseBadge, BaseButton } from "@/shared/ui";
 import { ACTIVE_CAPTION_JOB_KEY, ACTIVE_PREP_JOB_KEY } from "@/shared/navigation/workspace-bridges";
 import { useRunStore } from "@/features/cockpit";
@@ -48,41 +48,18 @@ function goTo(path: string, query?: Record<string, string>) {
   <PopoverRoot v-if="activeCount > 0">
     <PopoverTrigger as-child>
       <BaseButton
-        variant="outline"
-        size="compact"
-        class="border-primary/40 bg-primary/10 text-base-content hover:bg-primary/15"
+        variant="bare"
+        size="square-compact"
+        class="relative text-primary"
         :title="triggerSummary"
-        aria-label="Active background jobs"
+        :aria-label="triggerSummary"
       >
-        <span class="size-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-        <span class="font-medium">{{
-          activeCount > 1
-            ? `${activeCount} active`
-            : captionJob
-              ? "Captioning"
-              : prepJob
-                ? "Image Prep"
-                : "Training"
-        }}</span>
+        <Activity class="size-4.5" />
         <span
-          v-if="activeCount === 1 && captionJob"
-          class="hidden max-w-44 truncate font-mono-num text-caption text-subtle md:inline"
-        >
-          {{ captionJob.folder }} · {{ captionJob.generated }}/{{ captionJob.total }} ({{
-            captionProgressPct
-          }}%)
-        </span>
-        <span
-          v-if="activeCount === 1 && captionJob"
-          class="hidden h-1.5 w-12 overflow-hidden rounded-full bg-hairline-strong lg:block"
+          class="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-base-200"
           aria-hidden="true"
-        >
-          <span
-            class="block h-full bg-primary transition-all duration-300"
-            :style="{ width: `${captionProgressPct}%` }"
-          />
-        </span>
-        <ChevronDown class="size-3.5 text-subtle" />
+        />
+        <span v-if="activeCount > 1" class="sr-only">{{ activeCount }} jobs running</span>
       </BaseButton>
     </PopoverTrigger>
 
