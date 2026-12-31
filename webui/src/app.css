@@ -207,6 +207,9 @@ body {
 }
 
 @layer components {
+  .workspace-inset {
+    @apply px-3 sm:px-4 lg:px-6;
+  }
   .workspace-heading {
     font-size: 1.32rem;
     letter-spacing: -0.035em;

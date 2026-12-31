@@ -71,7 +71,7 @@ const navItems = computed(() => [
 
 <template>
   <header
-    class="flex shrink-0 items-center gap-2 sm:gap-4 xl:gap-8 px-2 sm:px-4 xl:px-6 h-14 border-b border-hairline bg-base-200"
+    class="flex shrink-0 items-center gap-2 sm:gap-4 xl:gap-8 workspace-inset h-14 border-b border-hairline bg-base-200"
   >
     <router-link to="/cockpit" class="flex items-center gap-2" aria-label="Fizgig home">
       <svg class="size-7 text-primary" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">

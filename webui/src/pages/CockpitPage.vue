@@ -1,36 +1,40 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useMediaQuery } from "@vueuse/core";
-import { useRoute, useRouter } from "vue-router";
+import { computed, ref, watch } from "vue";
+import { useMediaQuery, useLocalStorage } from "@vueuse/core";
+import { useRouter } from "vue-router";
 import { Activity, Eye, History, ListOrdered, RefreshCw } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type HistoricalRun } from "@shared/types";
 import CockpitHistorySubView from "@/components/cockpit/CockpitHistorySubView.vue";
 import CockpitQueueSubView from "@/components/cockpit/CockpitQueueSubView.vue";
 import DismissSessionModal from "@/components/cockpit/DismissSessionModal.vue";
-import InspectorTabsCard from "@/components/cockpit/InspectorTabsCard.vue";
-import KpiMetricsStrip from "@/components/cockpit/KpiMetricsStrip.vue";
-import LiveRunBanner from "@/components/cockpit/LiveRunBanner.vue";
-import LivePreviewDrawer from "@/components/telemetry/LivePreviewDrawer.vue";
-import LossChartCanvas from "@/components/telemetry/LossChartCanvas.vue";
-import SampleMatrixGrid from "@/components/telemetry/SampleMatrixGrid.vue";
 import { BaseButton, BasePillGroup } from "@/components/common";
-import { splitSamplePrompts } from "@/utils";
 import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 
-const route = useRoute();
+import WorkspaceLayout from "@/components/shell/WorkspaceLayout.vue";
+import CockpitMonitor from "@/components/cockpit/CockpitMonitor.vue";
+import { useWorkspaceTab } from "@/composables/use-workspace-tab";
+import { useCockpitSession } from "@/composables/use-cockpit-session";
+
 const router = useRouter();
 const runStore = useRunStore();
 const composerStore = useComposerStore();
-
-function parseCockpitTab(raw: unknown): "live" | "queue" | "history" {
-  if (raw === "queue" || raw === "history") return raw;
-  return "live";
-}
-
-const activeSubView = ref<"live" | "queue" | "history">(parseCockpitTab(route.query.tab));
-
+const activeSubView = useWorkspaceTab("tab", ["live", "queue", "history"]);
+const {
+  archive: inspectingHistoricalRun,
+  hasMonitor,
+  sessionDismissed,
+  dismiss,
+  restore,
+  inspect,
+  loadMonitor,
+} = useCockpitSession();
+const showDismissModal = ref(false);
+const previewPaneMode = useLocalStorage<"collapsed" | "split" | "wide">(
+  "fizgig_cockpit_preview_pane",
+  "split",
+);
 const combined = useMediaQuery("(min-width: 1280px)");
 const cockpitTabs = computed(() => {
   const monitor = { value: "live", label: "Monitor", icon: Activity };
@@ -48,86 +52,24 @@ const visibleTab = computed(() =>
   combined.value && activeSubView.value === "history" ? "queue" : activeSubView.value,
 );
 
-watch(
-  () => route.query.tab,
-  (qTab) => {
-    activeSubView.value = parseCockpitTab(qTab);
-  },
-);
-
 watch(activeSubView, (tab) => {
   if (tab !== "live") void runStore.fetchHistoricalRuns();
-  const currentQ = parseCockpitTab(route.query.tab);
-  if (currentQ !== tab) {
-    const nextQuery = { ...route.query };
-    if (tab === "live") {
-      delete nextQuery.tab;
-    } else {
-      nextQuery.tab = tab;
-    }
-    void router.replace({ query: nextQuery });
-  }
 });
-const highlightedEpoch = ref<number | null>(null);
-const overrideDrawerOpen = ref(false);
-const inspectingHistoricalRun = ref<HistoricalRun | null>(null);
 
-export type PreviewPaneMode = "collapsed" | "split" | "wide";
-const previewPaneMode = ref<PreviewPaneMode>(
-  (typeof window !== "undefined" &&
-    (localStorage.getItem("fizgig_cockpit_preview_pane") as PreviewPaneMode)) ||
-    "split",
-);
-
-function setPreviewPaneMode(mode: PreviewPaneMode): void {
-  previewPaneMode.value = mode;
-  try {
-    localStorage.setItem("fizgig_cockpit_preview_pane", mode);
-  } catch {
-    // Ignore storage write issues
-  }
+async function inspectRunSamplesAndLoss(item: HistoricalRun) {
+  await inspect(item);
+  activeSubView.value = "live";
 }
 
-const DISMISSED_SESSION_KEY = "fizgig_dismissed_session";
-
-function getInitialDismissedState(): boolean {
-  try {
-    const saved = localStorage.getItem(DISMISSED_SESSION_KEY);
-    return Boolean(saved);
-  } catch {
-    return false;
+async function refresh() {
+  await runStore.pollRun();
+  if (activeSubView.value !== "live") return runStore.fetchHistoricalRuns();
+  await runStore.pollStats();
+  if (hasMonitor.value) {
+    await loadMonitor();
+    void runStore.pollLog();
   }
 }
-
-const sessionDismissed = ref(getInitialDismissedState());
-const showDismissModal = ref(false);
-
-const isMonitorDismissed = computed(() => sessionDismissed.value && !inspectingHistoricalRun.value);
-
-const hasMonitor = computed(() =>
-  Boolean(
-    inspectingHistoricalRun.value ||
-    runStore.isActiveOrStarting ||
-    runStore.run?.resume ||
-    (runStore.isCompleted && !sessionDismissed.value),
-  ),
-);
-const progress = computed(() => {
-  if (isMonitorDismissed.value) return null;
-  return runStore.run?.progress ?? null;
-});
-
-const displayedRunPrompts = computed(() => {
-  if (isMonitorDismissed.value) return [];
-  if (runStore.samplePrompts.length > 0) return runStore.samplePrompts;
-  if (inspectingHistoricalRun.value) {
-    return splitSamplePrompts(inspectingHistoricalRun.value.values?.SAMPLE_PROMPT);
-  }
-  if (runStore.hasLiveSession) {
-    return splitSamplePrompts(runStore.run?.values?.SAMPLE_PROMPT);
-  }
-  return [];
-});
 
 function cloneRunToComposer(item: {
   family: string;
@@ -139,164 +81,18 @@ function cloneRunToComposer(item: {
   toast.success(`Loaded settings from "${item.lora}" into Composer`);
   void router.push("/composer");
 }
-
-function requestDismissSession(): void {
-  showDismissModal.value = true;
-}
-
-function confirmDismissSession(): void {
-  showDismissModal.value = false;
-  sessionDismissed.value = true;
-  try {
-    localStorage.setItem(
-      DISMISSED_SESSION_KEY,
-      runStore.run?.history_id || runStore.run?.lora || "true",
-    );
-  } catch {
-    // Ignore storage write issues
-  }
-  runStore.clearSessionState();
-  toast.success(`Cleared monitor session for "${runStore.run?.lora || "run"}"`);
-}
-
-async function restoreDismissedSession(): Promise<void> {
-  sessionDismissed.value = false;
-  try {
-    localStorage.removeItem(DISMISSED_SESSION_KEY);
-  } catch {
-    // Ignore storage issues
-  }
-  if (runStore.run) {
-    await Promise.all([
-      runStore.fetchLiveLoss(runStore.run.history_id || undefined),
-      runStore.fetchSamples(undefined, runStore.run.lora),
-      runStore.fetchCheckpoints(runStore.run.output_dir, runStore.run.lora),
-    ]);
-    toast.info(`Restored monitor view for "${runStore.run.lora}"`);
-  }
-}
-
-async function inspectRunSamplesAndLoss(item: HistoricalRun): Promise<void> {
-  inspectingHistoricalRun.value = item;
-  await Promise.all([
-    runStore.fetchLiveLoss(item.id),
-    runStore.fetchSamples(`${item.output_dir}/sample`, item.lora),
-    runStore.fetchCheckpoints(item.output_dir, item.lora),
-  ]);
-  activeSubView.value = "live";
-}
-
-async function switchBackToLiveRun(): Promise<void> {
-  inspectingHistoricalRun.value = null;
-  if (runStore.isActiveOrStarting) {
-    sessionDismissed.value = false;
-    try {
-      localStorage.removeItem(DISMISSED_SESSION_KEY);
-    } catch {
-      // Ignore
-    }
-    await Promise.all([
-      runStore.fetchLiveLoss(),
-      runStore.fetchSamples(),
-      runStore.fetchCheckpoints(),
-    ]);
-  } else if (runStore.isCompleted && runStore.run) {
-    if (!sessionDismissed.value) {
-      await Promise.all([
-        runStore.fetchLiveLoss(runStore.run.history_id || undefined),
-        runStore.fetchSamples(undefined, runStore.run.lora),
-        runStore.fetchCheckpoints(runStore.run.output_dir, runStore.run.lora),
-      ]);
-    } else {
-      runStore.clearSessionState();
-    }
-  } else {
-    runStore.clearSessionState();
-  }
-}
-
-watch(
-  () => runStore.run?.running,
-  (running, wasRunning) => {
-    if (wasRunning && !running) void runStore.fetchHistoricalRuns();
-    if (running) {
-      sessionDismissed.value = false;
-      try {
-        localStorage.removeItem(DISMISSED_SESSION_KEY);
-      } catch {
-        // Ignore
-      }
-      if (inspectingHistoricalRun.value) {
-        inspectingHistoricalRun.value = null;
-        void runStore.fetchLiveLoss();
-        void runStore.fetchSamples();
-      }
-    }
-  },
-);
-
-onMounted(async () => {
-  await Promise.all([
-    runStore.pollRun(),
-    runStore.fetchHistoricalRuns(),
-    runStore.fetchCheckpoints(),
-  ]);
-
-  if (runStore.isActiveOrStarting) {
-    sessionDismissed.value = false;
-    try {
-      localStorage.removeItem(DISMISSED_SESSION_KEY);
-    } catch {
-      // Ignore
-    }
-    inspectingHistoricalRun.value = null;
-    await Promise.all([runStore.fetchLiveLoss(), runStore.fetchSamples()]);
-  } else if (runStore.isCompleted && runStore.run) {
-    inspectingHistoricalRun.value = null;
-    const currentRunKey = runStore.run.history_id || runStore.run.lora;
-    let savedDismissed: string | null = null;
-    try {
-      savedDismissed = localStorage.getItem(DISMISSED_SESSION_KEY);
-    } catch {
-      // Ignore
-    }
-    if (savedDismissed && (savedDismissed === currentRunKey || savedDismissed === "true")) {
-      sessionDismissed.value = true;
-      runStore.clearSessionState();
-    } else {
-      sessionDismissed.value = false;
-      await Promise.all([
-        runStore.fetchLiveLoss(runStore.run.history_id || undefined),
-        runStore.fetchSamples(undefined, runStore.run.lora),
-        runStore.fetchCheckpoints(runStore.run.output_dir, runStore.run.lora),
-      ]);
-    }
-  } else {
-    runStore.clearSessionState();
-  }
-  if (!isMonitorDismissed.value && runStore.isActiveOrStarting) {
-    runStore.startLogStream();
-  }
-});
-
-onUnmounted(() => {
-  runStore.stopLogStream();
-});
 </script>
-
 <template>
-  <div class="flex h-full w-full flex-col overflow-hidden bg-canvas">
-    <!-- Sub-Navigation Header Bar -->
-    <div
-      class="flex shrink-0 flex-wrap gap-2 items-center justify-between border-b border-hairline bg-base-200 px-4 py-2"
-    >
+  <WorkspaceLayout>
+    <template #toolbar>
       <div class="flex flex-wrap min-w-0 items-center gap-2">
         <BasePillGroup
           :model-value="visibleTab"
           :options="cockpitTabs"
           @update:model-value="
             (val) => {
-              if (val !== visibleTab) activeSubView = parseCockpitTab(val);
+              if (val !== visibleTab)
+                activeSubView = val === 'history' || val === 'queue' ? val : 'live';
             }
           "
         />
@@ -304,19 +100,22 @@ onUnmounted(() => {
         <!-- Historical Inspection Indicator -->
         <div
           v-if="inspectingHistoricalRun"
-          class="flex h-8.5 items-center gap-2 rounded-lg border border-info/40 bg-info/10 px-3 text-xs text-info"
+          class="flex min-w-0 flex-wrap min-h-8.5 items-center gap-2 rounded-lg border border-info/40 bg-info/10 px-3 text-xs text-info"
         >
-          <span class="flex items-center gap-1">
+          <span class="flex min-w-0 items-center gap-1">
             <span class="text-subtle">Inspecting Archive:</span>
-            <strong class="font-mono text-base-content">{{ inspectingHistoricalRun.lora }}</strong>
+            <strong class="truncate font-mono text-base-content">{{
+              inspectingHistoricalRun.lora
+            }}</strong>
           </span>
-          <button
-            type="button"
+          <BaseButton
+            variant="bare"
+            size="compact"
             class="underline hover:text-base-content cursor-pointer text-xs"
-            @click="switchBackToLiveRun"
+            @click="inspect(null)"
           >
             {{ runStore.isActiveOrStarting ? "Return to active run" : "Close archive view" }}
-          </button>
+          </BaseButton>
         </div>
       </div>
 
@@ -326,7 +125,7 @@ onUnmounted(() => {
           v-if="activeSubView === 'live' && hasMonitor"
           :variant="previewPaneMode !== 'collapsed' ? 'ghost' : 'primary'"
           :title="previewPaneMode !== 'collapsed' ? 'Hide preview pane' : 'Show preview pane'"
-          @click="setPreviewPaneMode(previewPaneMode === 'collapsed' ? 'split' : 'collapsed')"
+          @click="previewPaneMode = previewPaneMode === 'collapsed' ? 'split' : 'collapsed'"
         >
           <template #icon-left><Eye class="h-3.5 w-3.5" /></template>
           <span class="hidden sm:inline">Preview</span>
@@ -340,141 +139,29 @@ onUnmounted(() => {
               ? 'Refresh telemetry, samples, and checkpoints'
               : 'Refresh queue and history'
           "
-          @click="
-            async () => {
-              await runStore.pollRun();
-              if (activeSubView !== 'live') {
-                await runStore.fetchHistoricalRuns();
-                return;
-              }
-              await runStore.pollStats();
-              if (inspectingHistoricalRun) {
-                runStore.fetchLiveLoss(inspectingHistoricalRun.id);
-                runStore.fetchSamples(
-                  `${inspectingHistoricalRun.output_dir}/sample`,
-                  inspectingHistoricalRun.lora,
-                );
-                runStore.fetchCheckpoints(
-                  inspectingHistoricalRun.output_dir,
-                  inspectingHistoricalRun.lora,
-                );
-                runStore.pollLog();
-              } else if (
-                !isMonitorDismissed &&
-                (runStore.isActiveOrStarting || (runStore.isCompleted && runStore.run))
-              ) {
-                runStore.fetchLiveLoss(runStore.run?.history_id || undefined);
-                runStore.fetchSamples(undefined, runStore.run?.lora);
-                runStore.fetchCheckpoints(runStore.run?.output_dir, runStore.run?.lora);
-                runStore.pollLog();
-              }
-            }
-          "
+          @click="refresh"
         >
           <template #icon-left><RefreshCw class="h-3.5 w-3.5" /></template>
           <span class="hidden sm:inline">Refresh</span>
         </BaseButton>
       </div>
-    </div>
-
-    <!-- SUB-VIEW 1: SPLIT-PANE LIVE COCKPIT (Left Telemetry + Right Sample Matrix) -->
-    <div
+    </template>
+    <CockpitMonitor
       v-if="activeSubView === 'live'"
-      class="relative grid w-full flex-1 grid-cols-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:grid-cols-12"
-    >
-      <!-- Left Column: Live Run Banner + KPI Strip + Loss Chart + Inspector Card -->
-      <div
-        class="flex flex-col min-w-0 gap-3 lg:overflow-y-auto p-3.5"
-        :class="
-          !hasMonitor || previewPaneMode === 'collapsed'
-            ? 'lg:col-span-12'
-            : previewPaneMode === 'wide'
-              ? 'lg:col-span-4'
-              : 'lg:col-span-7'
-        "
-      >
-        <!-- Live / Completed / Standby Run Status & Instant Controls -->
-        <LiveRunBanner
-          :inspecting-historical-run="inspectingHistoricalRun"
-          :session-dismissed="sessionDismissed"
-          @clone="cloneRunToComposer"
-          @dismiss="requestDismissSession"
-          @restore-session="restoreDismissedSession"
-          @inspect="inspectRunSamplesAndLoss"
-          @view-history="activeSubView = 'history'"
-          @return-to-live="switchBackToLiveRun"
-        />
-
-        <template v-if="hasMonitor">
-          <KpiMetricsStrip
-            :progress="progress"
-            :inspecting-historical-run="inspectingHistoricalRun"
-            :loss-points="isMonitorDismissed ? [] : runStore.lossPoints"
-            :lowest-loss-point="isMonitorDismissed ? null : runStore.lowestLossPoint"
-            :run-values="
-              isMonitorDismissed || (!runStore.hasLiveSession && !inspectingHistoricalRun)
-                ? undefined
-                : runStore.run?.values
-            "
-          />
-
-          <!-- Loss Chart Card -->
-          <div class="panel p-3.5">
-            <LossChartCanvas
-              :points="isMonitorDismissed ? [] : runStore.lossPoints"
-              :total-steps="progress?.total_steps"
-              :total-epochs="progress?.total_epochs"
-              @hover-epoch="(ep) => (highlightedEpoch = ep)"
-            />
-          </div>
-
-          <!-- Bottom Inspector Card: Checkpoints | Console Log | Active Spec -->
-          <InspectorTabsCard
-            :checkpoints="isMonitorDismissed ? [] : runStore.checkpoints"
-            :output-dir="
-              isMonitorDismissed
-                ? '—'
-                : inspectingHistoricalRun
-                  ? inspectingHistoricalRun.output_dir
-                  : runStore.hasLiveSession
-                    ? runStore.activeOutputDir
-                    : '—'
-            "
-            :console-log="isMonitorDismissed ? '' : runStore.consoleLog"
-            :inspecting-historical-run="inspectingHistoricalRun"
-            :active-lora="isMonitorDismissed ? null : runStore.activeLoraName || null"
-            :spec-values="
-              isMonitorDismissed
-                ? null
-                : (inspectingHistoricalRun?.values ??
-                  (runStore.hasLiveSession ? runStore.run?.values : null) ??
-                  null)
-            "
-          />
-        </template>
-      </div>
-
-      <!-- Right Column: Epoch × Prompt Sample Matrix / Carousel -->
-      <div
-        v-if="hasMonitor && previewPaneMode !== 'collapsed'"
-        class="flex h-[75dvh] lg:h-full min-w-0 flex-col overflow-hidden border-l border-hairline"
-        :class="previewPaneMode === 'wide' ? 'lg:col-span-8' : 'lg:col-span-5'"
-      >
-        <SampleMatrixGrid
-          :items="isMonitorDismissed ? [] : runStore.samples"
-          :prompts="displayedRunPrompts"
-          :highlighted-epoch="highlightedEpoch"
-          :mode-note="isMonitorDismissed ? '' : runStore.sampleModeNote"
-          :pane-mode="previewPaneMode"
-          @set-pane-mode="(mode) => setPreviewPaneMode(mode)"
-          @open-override-drawer="overrideDrawerOpen = true"
-        />
-      </div>
-    </div>
-
-    <main
+      v-model:pane-mode="previewPaneMode"
+      :has-monitor="hasMonitor"
+      :inspecting-historical-run="inspectingHistoricalRun"
+      :session-dismissed="sessionDismissed"
+      @clone="cloneRunToComposer"
+      @dismiss="showDismissModal = true"
+      @restore="restore"
+      @inspect="inspectRunSamplesAndLoss"
+      @history="activeSubView = 'history'"
+      @return="inspect(null)"
+    />
+    <div
       v-else
-      class="mx-auto grid min-h-0 w-full max-w-[1840px] flex-1 grid-rows-1 gap-5 p-3 sm:p-5 lg:px-6"
+      class="grid min-h-0 flex-1 grid-rows-1 gap-4"
       :class="combined ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.95fr)]' : 'grid-cols-1'"
     >
       <CockpitQueueSubView v-show="combined || activeSubView === 'queue'" />
@@ -484,17 +171,17 @@ onUnmounted(() => {
         @inspect="inspectRunSamplesAndLoss"
         @clone="cloneRunToComposer"
       />
-    </main>
-
-    <!-- Safe, Explicit Live Preview Override Drawer -->
-    <LivePreviewDrawer :open="overrideDrawerOpen" @close="overrideDrawerOpen = false" />
+    </div>
 
     <!-- Dismiss Session Confirmation Modal -->
     <DismissSessionModal
       :open="showDismissModal"
       :lora-name="runStore.run?.lora"
-      @confirm="confirmDismissSession"
+      @confirm="
+        showDismissModal = false;
+        dismiss();
+      "
       @close="showDismissModal = false"
     />
-  </div>
+  </WorkspaceLayout>
 </template>

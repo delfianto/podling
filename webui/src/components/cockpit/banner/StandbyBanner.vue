@@ -60,7 +60,7 @@ watch(
 </script>
 
 <template>
-  <main class="mx-auto max-w-[1840px] px-1 sm:px-4 py-3 lg:py-5 space-y-5">
+  <div class="space-y-4">
     <div class="flex flex-wrap justify-between items-center gap-3">
       <div>
         <h1 class="workspace-heading">Training overview</h1>
@@ -86,7 +86,7 @@ watch(
         >
       </div>
     </div>
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] items-start gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] items-start gap-4">
       <section class="panel overflow-hidden">
         <div class="flex items-center justify-between px-4 py-3 border-b border-hairline">
           <h2 class="panel-title">
@@ -157,7 +157,7 @@ watch(
           </p>
         </div>
       </section>
-      <div class="space-y-5 min-w-0">
+      <div class="space-y-4 min-w-0">
         <RecentRuns
           :runs="run.historicalRuns"
           @history="emit('view-history')"
@@ -209,7 +209,7 @@ watch(
         </section>
       </div>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
