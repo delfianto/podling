@@ -1,3 +1,6 @@
+> [!NOTE]
+> Historical document — initial schema-mapping proposal preserved for context. See [docs/features/workspaces-and-api.md](../features/workspaces-and-api.md) and [webui/AGENTS.md](../../webui/AGENTS.md) for current behavior.
+
 # 06 — Field-by-Field Schema Mapping & Curated Layout Rules
 
 ## 1. Why Upstream's Raw Section Order Must Be Re-Grouped

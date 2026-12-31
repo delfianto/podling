@@ -1,0 +1,87 @@
+# Local Development Setup
+
+This guide covers installing dependencies, running the WebUI and Python HTTP gateway locally without disrupting an active Fizgig trainer, and executing all automated quality gates.
+
+## Prerequisites
+
+- **Bun** `1.4.5+` and **Node.js** `26.15+` (Node runs the Vue content mapper during TypeScript builds)
+- **Python** `3.12+` and **[`uv`](https://docs.astral.sh/uv/)**
+- **Playwright Chromium** for browser tests (`bunx playwright install --only-shell chromium`; add `--with-deps` on minimal Linux hosts)
+- **Docker** and **Compose v2+** for container builds and Compose validation
+
+## Frozen installs
+
+```sh
+(cd webui && bun install --frozen-lockfile)
+(cd mcp && uv sync --locked --extra mcp)
+```
+
+`--extra mcp` is required for the Python gateway, MCP server, and tests because `[project] dependencies` in `mcp/pyproject.toml` is currently empty and `--extra mcp` provides `starlette`, `uvicorn`, `httpx2`, `pydantic`, `mcp`, `pillow`, and `pyyaml`.
+
+## Running locally without disrupting training
+
+Start the Python HTTP gateway pointed at an authorized Fizgig upstream (`FIZGIG_UPSTREAM_URL`):
+
+```sh
+cd mcp
+FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
+FIZGIG_WEBUI_DIST=../webui/dist \
+FIZGIG_WEBUI_HOST=127.0.0.1 \
+FIZGIG_WEBUI_PORT=8081 \
+uv run --locked --extra mcp python -m fizgig_mcp.webui
+```
+
+In a second terminal, run Vite dev (with HMR) or preview:
+
+```sh
+cd webui
+# Vite dev server (proxies /api/* to FIZGIG_API_URL, default http://127.0.0.1:8082)
+bun run dev --host 127.0.0.1 --port 5173 --strictPort
+
+# Or build and serve the production bundle via Vite preview
+bun run build && bun run preview --host 127.0.0.1 --port 8084 --strictPort
+```
+
+The Vite dev proxy (`webui/server/fizgig-proxy.ts`) is strictly for local loopback development. It reads credentials from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE` (with host fallbacks `/srv/appdata/secret/fizgig_password` and `/run/secrets/FIZGIG_PASSWORD`). It is not used inside the production Docker image.
+
+Never start, stop, queue, overwrite, or publish real training or captioning work during development verification.
+
+## Verification gates
+
+### WebUI gate (`webui/`)
+
+```sh
+cd webui
+bun run check
+bun run typecheck
+bun test
+bun run test
+bun run build
+bun run test:browser
+```
+
+- `bun test` and `bun run test` run the same specs under Bun and Vitest respectively. Run both for code changes.
+- Rebuild (`bun run build`) before `bun run test:browser`; Playwright loads `dist/` with intercepted synthetic services and requires no GPU, backend, or credentials.
+
+### Python gate (`mcp/`)
+
+```sh
+cd mcp
+uv run --locked --extra mcp ruff format --check src tests tools
+uv run --locked --extra mcp ruff check src tests tools
+uv run --locked --extra mcp basedpyright
+uv run --locked --extra mcp python -m unittest discover -s tests -v
+```
+
+### Checking staged work alongside dirty edits
+
+Do not run `bun run format` directly in a working tree that contains unrelated unstaged edits. Export the staged index to a temporary directory first:
+
+```sh
+check_dir=$(mktemp -d)
+git checkout-index --all --prefix="$check_dir/"
+```
+
+Run checks inside `$check_dir`, verify results, and remove `$check_dir` when finished.
+
+See [../architecture/overview.md](../architecture/overview.md), [../../webui/AGENTS.md](../../webui/AGENTS.md), and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for component-level contracts.

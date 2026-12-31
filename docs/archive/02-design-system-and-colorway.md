@@ -1,3 +1,6 @@
+> [!NOTE]
+> Historical document — the carbon-dark / `#5e6ad2` indigo palette and Inter / JetBrains Mono typography proposed here are superseded by the active teal + IBM Plex theme in [webui/AGENTS.md](../../webui/AGENTS.md). See [docs/README.md](../README.md).
+
 # 02 — Design System, Colorway & DaisyUI 5 Theme Specification
 
 ## 1. Aesthetic Philosophy & Style Anchor
