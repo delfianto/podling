@@ -63,8 +63,11 @@ presets:
       model: qwen3-vl-8b-instruct
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
-        Write concise training prose in short and comma-separated tags in taggy.
-        Use only facts from the supplied caption. Do not use Markdown.
+        Write a single concise sentence (15 to 25 words, strictly shorter than
+        the supplied caption) in short, keeping subject, pose, clothing, and
+        setting while dropping minor prop and lighting details. Write
+        comma-separated tags in taggy. Use only facts from the supplied caption.
+        Do not use Markdown.
   validated_dual:
     label: Validated Dual-GPU · JoyCaption + CapRL → Gemma 4 12B
     witnesses:
@@ -91,8 +94,11 @@ presets:
       model: gemma4-12b-heretic
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
-        Write concise training prose in short and comma-separated tags in taggy.
-        Use only facts from the supplied caption. Do not use Markdown.
+        Write a single concise sentence (15 to 25 words, strictly shorter than
+        the supplied caption) in short, keeping subject, pose, clothing, and
+        setting while dropping minor prop and lighting details. Write
+        comma-separated tags in taggy. Use only facts from the supplied caption.
+        Do not use Markdown.
   character_lora_dual:
     label: Character LoRA Dual-GPU · Framing & Angle → Gemma 4 12B
     witnesses:
@@ -144,8 +150,11 @@ presets:
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
         Keep the exact opening shot framing and camera/head angle in both.
-        Write concise training prose in short and comma-separated tags in taggy.
-        Use only facts from the supplied caption. Do not use Markdown.
+        Write a single concise sentence (15 to 25 words, strictly shorter than
+        the supplied caption) in short, keeping pose, expression if visible,
+        garments, and setting while dropping minor prop and lighting details.
+        Write comma-separated tags in taggy. Use only facts from the supplied
+        caption. Do not use Markdown.
   character_lora_anime:
     label: Character LoRA Anime · ToriiGate + CapRL + WD EVA02 Booru
     onnx_tagger: wd-eva02-v3
@@ -187,10 +196,13 @@ presets:
       model: gemma4-12b-heretic
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
-        Write concise training prose opening with framing and angle in short;
-        include a comma-separated tag summary in taggy (the pipeline preserves
-        canonical ONNX Danbooru tags separately when present). Use only facts
-        from the supplied caption. Do not use Markdown.
+        Write a single concise sentence (15 to 25 words, strictly shorter than
+        the supplied caption) opening with framing and angle in short, keeping
+        pose, expression if visible, outfit, and setting while dropping minor
+        prop and lighting details. Include a comma-separated tag summary in
+        taggy (the pipeline preserves canonical ONNX Danbooru tags separately
+        when present). Use only facts from the supplied caption. Do not use
+        Markdown.
   wd_eva02_tags:
     label: Danbooru Tags Only · WD EVA02 Large v3 (ONNX)
     onnx_tagger: wd-eva02-v3
