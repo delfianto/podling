@@ -14,7 +14,12 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from podling.core.errors import PodlingError
 from podling.core.redaction import redact
-from podling.domains.training.models import TrainingDomainError, TrainingPlanRequest
+from podling.domains.training.models import (
+    MUTATING_TRAINING_ROUTES,
+    UNCERTAIN_MUTATION_MESSAGE,
+    TrainingDomainError,
+    TrainingPlanRequest,
+)
 from podling.domains.training.service import TrainingDomainService
 
 from .authentication import (
@@ -106,15 +111,30 @@ class FizgigAPI:
                         content.extend(chunk)
                         if len(content) > MAX_BYTES:
                             raise FizgigClientError("Fizgig response exceeds 8 MiB")
-                    data = redact(json.loads(content), self.password)
+                    raw_bytes = bytes(content)
+                    parsed = json.loads(raw_bytes)
+                    if (
+                        body is not None
+                        and route in MUTATING_TRAINING_ROUTES
+                        and not isinstance(parsed, dict)
+                    ):
+                        raise FizgigClientError(UNCERTAIN_MUTATION_MESSAGE)
+                    data = redact(parsed, self.password)
             except httpx.HTTPError:
-                raise FizgigClientError(
-                    "Fizgig request failed or timed out; mutation outcome may be uncertain. Read status before retrying."
-                ) from None
+                raise FizgigClientError(UNCERTAIN_MUTATION_MESSAGE) from None
             except (ValueError, UnicodeError):
+                if body is not None and route in MUTATING_TRAINING_ROUTES:
+                    raise FizgigClientError(UNCERTAIN_MUTATION_MESSAGE) from None
                 raise FizgigClientError("Fizgig returned invalid JSON") from None
             if isinstance(data, dict) and data.get("error"):
                 raise FizgigClientError(str(data["error"]))
+            if (
+                body is not None
+                and route in MUTATING_TRAINING_ROUTES
+                and isinstance(data, dict)
+                and data.get("ok") is False
+            ):
+                raise FizgigClientError("Training request rejected by the worker.")
             return data
         raise FizgigClientError("Fizgig authentication failed")
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { defineStore } from "pinia";
 import { useDebounceFn } from "@vueuse/core";
 import { type FormStateResponse, type PlanValidationResponse } from "./composer-types";
-import { apiGet, apiPost } from "@/shared/api/client";
+import { ApiError, apiGet, apiPost } from "@/shared/api/client";
 import { toPrimitiveString } from "@/shared/utils/format";
 import { estimateVramGb } from "@/shared/utils/hardware";
 import { useRunStore } from "@/features/cockpit";
@@ -379,7 +379,24 @@ export const useComposerStore = defineStore("composer", () => {
       review = signature;
       return plan;
     }
-    const result = await apiPost<{ ok?: boolean }>(path, snapshot);
+    let result: { ok?: boolean };
+    try {
+      result = await apiPost<{ ok?: boolean }>(path, snapshot);
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 502 ||
+          err.status === 504 ||
+          err.message.startsWith("Invalid JSON response")) &&
+        !/uncertain/i.test(err.message)
+      ) {
+        throw new ApiError(
+          `${err.message}. Outcome is uncertain; check run and queue status before submitting again.`,
+          err.status,
+        );
+      }
+      throw err;
+    }
     if (result.ok === false) throw new Error("Training request rejected by the worker.");
     return plan;
   }

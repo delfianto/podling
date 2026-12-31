@@ -10,8 +10,16 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from podling.domains.telemetry.collector import extract_accepted_cuda_device
-from podling.domains.training.models import TrainingValidationError
-from podling.domains.training.validation import normalize_plan_response
+from podling.domains.training.models import (
+    MUTATING_TRAINING_ROUTES,
+    UNCERTAIN_MUTATION_MESSAGE,
+    MutationOutcomeKind,
+    TrainingValidationError,
+)
+from podling.domains.training.validation import (
+    classify_mutation_response,
+    normalize_plan_response,
+)
 from podling.integrations.fizgig.client import proxy_http_exchange, proxy_sse_stream
 
 from ..dependencies import GatewayDependencies
@@ -40,10 +48,16 @@ def build_proxy_api_handler(
                 deps.upstream_http, target_url, forwarded_headers(request)
             )
 
+        is_mutating_training = method == "POST" and subpath in MUTATING_TRAINING_ROUTES
         upstream_res = await proxy_http_exchange(
             deps.upstream_http, method, target_url, forwarded_headers(request), body
         )
         if upstream_res is None:
+            if is_mutating_training:
+                return JSONResponse(
+                    {"error": UNCERTAIN_MUTATION_MESSAGE, "outcome": "uncertain"},
+                    status_code=502,
+                )
             return JSONResponse(
                 {"error": "Upstream Fizgig unavailable"}, status_code=502
             )
@@ -54,6 +68,16 @@ def build_proxy_api_handler(
             h_val = upstream_res.headers.get(h_name)
             if h_val:
                 res_headers[h_name] = h_val
+
+        if is_mutating_training and upstream_res.status_code == 200:
+            outcome = classify_mutation_response(
+                status_code=200, raw_body=content_bytes
+            )
+            if outcome.kind == MutationOutcomeKind.UNCERTAIN:
+                return JSONResponse(
+                    {"error": UNCERTAIN_MUTATION_MESSAGE, "outcome": "uncertain"},
+                    status_code=502,
+                )
 
         if target_path == "/api/prefs" and upstream_res.status_code == 200:
             saved_cuda = extract_accepted_cuda_device(content_bytes, body, method)

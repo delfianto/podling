@@ -9,7 +9,14 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any
 
-from .models import NormalizedPlanResult, TrainingPlanRequest, TrainingValidationError
+from .models import (
+    UNCERTAIN_MUTATION_MESSAGE,
+    MutationOutcome,
+    MutationOutcomeKind,
+    NormalizedPlanResult,
+    TrainingPlanRequest,
+    TrainingValidationError,
+)
 
 LORA_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 
@@ -136,3 +143,69 @@ def validate_training_draft(
     validate_no_internal_controls(request.values)
     validate_no_credentials(request.values, secret)
     return folder
+
+
+def classify_mutation_response(
+    *,
+    status_code: int | None,
+    raw_body: bytes | None = None,
+    transport_failed: bool = False,
+) -> MutationOutcome:
+    """Classify a post-dispatch mutation response as success, rejection, or uncertain."""
+    if transport_failed or status_code is None or status_code in {502, 504}:
+        return MutationOutcome(
+            kind=MutationOutcomeKind.UNCERTAIN,
+            message=UNCERTAIN_MUTATION_MESSAGE,
+            http_status=status_code or 502,
+        )
+
+    parsed: Any = None
+    valid_json_dict = False
+    if raw_body:
+        try:
+            parsed = json.loads(raw_body)
+            valid_json_dict = isinstance(parsed, dict)
+        except (ValueError, UnicodeError):
+            valid_json_dict = False
+
+    if status_code == 200:
+        if not valid_json_dict:
+            return MutationOutcome(
+                kind=MutationOutcomeKind.UNCERTAIN,
+                message=UNCERTAIN_MUTATION_MESSAGE,
+                http_status=502,
+            )
+        if parsed.get("error") or parsed.get("ok") is False:
+            return MutationOutcome(
+                kind=MutationOutcomeKind.REJECTION,
+                payload=parsed,
+                message=str(
+                    parsed.get("error") or "Training request rejected by the worker."
+                ),
+                http_status=200,
+            )
+        return MutationOutcome(
+            kind=MutationOutcomeKind.SUCCESS,
+            payload=parsed,
+            http_status=200,
+        )
+
+    if valid_json_dict and parsed.get("error"):
+        return MutationOutcome(
+            kind=MutationOutcomeKind.REJECTION,
+            payload=parsed,
+            message=str(parsed["error"]),
+            http_status=status_code,
+        )
+    if 400 <= status_code < 500:
+        return MutationOutcome(
+            kind=MutationOutcomeKind.REJECTION,
+            payload=parsed if valid_json_dict else None,
+            message=f"HTTP {status_code}",
+            http_status=status_code,
+        )
+    return MutationOutcome(
+        kind=MutationOutcomeKind.UNCERTAIN,
+        message=UNCERTAIN_MUTATION_MESSAGE,
+        http_status=status_code,
+    )

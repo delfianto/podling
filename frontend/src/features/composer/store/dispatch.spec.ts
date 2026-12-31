@@ -146,3 +146,16 @@ it("keeps warning confirmation isolated per action and strips internal __* contr
     values: { LORA_NAME: "clean" },
   });
 });
+
+it("adds uncertain-outcome guidance on 502 or malformed mutation responses without retrying", async () => {
+  for (const responseFactory of [
+    () => Response.json({ error: "Upstream unavailable" }, { status: 502 }),
+    () => new Response("{truncated", { status: 200 }),
+  ]) {
+    const calls = intercept(({ url }) =>
+      url.pathname === "/api/plan" ? Response.json(plan) : responseFactory(),
+    );
+    await expect(useComposerStore().submitStartTraining()).rejects.toThrow(/uncertain/i);
+    expect(calls.map((c) => c.url.pathname)).toEqual(["/api/plan", "/api/start"]);
+  }
+});
