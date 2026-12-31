@@ -205,8 +205,10 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
   let activeCudaDeviceIndex = 0;
 
   async function ensureAuthenticated(force = false): Promise<void> {
-    if (sessionToken && !force) return;
     if (loginPromise) return loginPromise;
+    if (sessionToken && !force) return;
+    sessionToken = "";
+    sessionCookie = "";
 
     loginPromise = (async () => {
       try {
@@ -221,14 +223,14 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
         if (!match?.[1]) {
           throw new Error("Upstream HTML does not contain fizgig-token meta tag");
         }
-        sessionToken = match[1];
+        const token = match[1];
 
         if (password) {
           const loginRes = await fetch(`${baseUrl}/api/login`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-Fizgig-Token": sessionToken,
+              "X-Fizgig-Token": token,
             },
             body: JSON.stringify({ password }),
           });
@@ -251,6 +253,7 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
             }
           }
         }
+        sessionToken = token;
       } finally {
         loginPromise = null;
       }
@@ -322,21 +325,6 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
       const method = req.method ?? "GET";
       const bodyBuf = method !== "GET" && method !== "HEAD" ? await readRequestBody(req) : null;
 
-      // Track cuda_device preference updates when posted
-      if (pathname === "/api/prefs" && method === "POST" && bodyBuf && bodyBuf.length > 0) {
-        try {
-          const parsedBody = JSON.parse(bodyBuf.toString("utf8")) as {
-            changes?: Record<string, unknown>;
-          };
-          const nextCuda = Number(parsedBody.changes?.cuda_device);
-          if (Number.isFinite(nextCuda) && nextCuda >= 0) {
-            activeCudaDeviceIndex = nextCuda;
-          }
-        } catch {
-          // Ignore malformed body
-        }
-      }
-
       for (let attempt = 0; attempt < 2; attempt++) {
         const headers: Record<string, string> = {
           "X-Fizgig-Token": sessionToken,
@@ -364,7 +352,11 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
         });
 
         if ((upstreamRes.status === 401 || upstreamRes.status === 403) && attempt === 0) {
-          await ensureAuthenticated(true);
+          await upstreamRes.body?.cancel();
+          // Another request may already have refreshed this session.
+          const sameSession =
+            headers["X-Fizgig-Token"] === sessionToken && (headers.Cookie ?? "") === sessionCookie;
+          await ensureAuthenticated(sameSession);
           continue;
         }
 
@@ -425,8 +417,17 @@ export function createFizgigRequestHandler(options: ProxyOptions = {}) {
               string,
               unknown
             >;
-            const savedCuda = Number(prefsJson.cuda_device);
-            if (Number.isFinite(savedCuda) && savedCuda >= 0) {
+            const requestedDevice =
+              method === "POST" && bodyBuf && !prefsJson.error && prefsJson.ok !== false
+                ? JSON.parse(bodyBuf.toString("utf8")).changes?.cuda_device
+                : undefined;
+            const savedCuda = Number(prefsJson.cuda_device ?? requestedDevice);
+            if (
+              !prefsJson.error &&
+              prefsJson.ok !== false &&
+              Number.isInteger(savedCuda) &&
+              savedCuda >= 0
+            ) {
               activeCudaDeviceIndex = savedCuda;
             }
           } catch {

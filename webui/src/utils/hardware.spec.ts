@@ -78,3 +78,26 @@ describe("hardware utilities", () => {
     expect(oom.headroomGb).toBe(-2);
   });
 });
+
+describe("hardware fallbacks", () => {
+  it("preserves explicit GPU indexes and clamps free memory for inconsistent readings", () => {
+    const devices = resolveAvailableGpus(null, {
+      gpus: [
+        { index: 3, name: "NVIDIA RTX 6000", total_gb: 24, used_gb: 25 },
+        { index: 0, name: "NVIDIA RTX 5000", total_gb: 16, used_gb: -1 },
+      ],
+    });
+    expect(devices.map((d) => [d.index, d.vramFreeGb, d.vramFreeBytes])).toEqual([
+      [3, 0, 0],
+      [0, 16, 16 * 1024 ** 3],
+    ]);
+    expect(resolveAvailableGpus(null)).toEqual([]);
+  });
+  it("distinguishes temporary contention from a model that cannot fit even when idle", () => {
+    const device = { vramTotalGb: 16, vramFreeGb: 10 };
+    expect(evaluateVramHeadroom(device, 10).ok).toBe(true);
+    expect(evaluateVramHeadroom(device, 11)).toMatchObject({ isOomRisk: true, isSevereOom: false });
+    expect(evaluateVramHeadroom(device, 15.2).isSevereOom).toBe(false);
+    expect(evaluateVramHeadroom(device, 15.3).isSevereOom).toBe(true);
+  });
+});

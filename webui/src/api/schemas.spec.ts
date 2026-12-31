@@ -5,6 +5,8 @@ import {
   parseCheckpointsResponse,
   parseDatasetsResponse,
   parseLossResponse,
+  parseSamplesResponse,
+  parseHistoricalRunsResponse,
 } from "./schemas";
 
 describe("API Zod normalization schemas", () => {
@@ -70,5 +72,51 @@ describe("API Zod normalization schemas", () => {
       { step: 5, loss: 0.12, lr: 0.0002 },
       { step: 10, loss: 0.09, lr: 0.0001 },
     ]);
+  });
+});
+
+describe("telemetry compatibility", () => {
+  it("retains zero values and supports both archived and live sample fields", () => {
+    const samples = parseSamplesResponse({
+      items: [
+        { name: "a", path: "a", idx: 3, time: 10, seed: 0, style: 0, likeness: null },
+        { name: "b", path: "b", prompt_index: 0, mtime: 0 },
+      ],
+      mode: "grid",
+      prompts: ["a", "b"],
+    });
+    expect(samples.items[0]).toMatchObject({
+      idx: 3,
+      prompt_index: 3,
+      mtime: 10,
+      seed: 0,
+      style: 0,
+      likeness: null,
+    });
+    expect(samples.items[1]).toMatchObject({ idx: 0, time: 0 });
+    expect(samples.prompts).toEqual(["a", "b"]);
+  });
+  it("normalizes history result aliases and permits unfinished runs", () => {
+    const values = { LORA_NAME: "test", nested: { a: false } };
+    const rows = parseHistoricalRunsResponse({
+      runs: [
+        { id: "1", lora: "test", family: "krea2", status: "failed", finished_at: 45, values },
+        { id: "2", lora: "other", family: "krea2", result: "running", ended_at: null },
+      ],
+    });
+    expect(rows[0]).toMatchObject({ result: "failed", ended_at: 45, values });
+    expect(rows[1]).toMatchObject({ status: "running", values: {} });
+    expect(rows[1]?.finished_at).toBeUndefined();
+  });
+  it("pairs parallel series by index, skipping bad values without shifting learning rates", () => {
+    expect(
+      parseLossResponse({ steps: [0, 1, 2, 3], losses: [0, null, 0.2], lr: [0, 1, 2] }),
+    ).toEqual([
+      { step: 0, loss: 0, lr: 0 },
+      { step: 2, loss: 0.2, lr: 2 },
+    ]);
+    expect(
+      parseLossResponse({ points: [null, {}, [3, 1], { step: 4, loss: 0, epoch: 0, lr: 0 }] }),
+    ).toEqual([{ step: 4, loss: 0, epoch: 0, lr: 0 }]);
   });
 });

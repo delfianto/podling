@@ -27,6 +27,38 @@ export function hasContainerCsrfToken(): boolean {
 export interface ApiRequestOptions {
   signal?: AbortSignal;
   skipAuthRedirect?: boolean;
+  /** Status endpoints can report job errors in an otherwise successful response. */
+  errorIsStatus?: boolean;
+}
+
+async function readResponse<T>(
+  response: Response,
+  path: string,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  if (response.status === 401 && !options?.skipAuthRedirect) {
+    unauthorizedHandler?.();
+  }
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  if (!data || typeof data !== "object") {
+    throw new ApiError(
+      response.ok ? `Invalid JSON response on ${path}` : `HTTP ${response.status} on ${path}`,
+      response.status,
+    );
+  }
+  const message = "error" in data ? data.error : undefined;
+  if (!response.ok || (!options?.errorIsStatus && typeof message === "string" && message)) {
+    throw new ApiError(
+      typeof message === "string" && message ? message : `HTTP ${response.status} on ${path}`,
+      response.status,
+    );
+  }
+  return data as T;
 }
 
 export async function apiGet<T>(
@@ -55,17 +87,7 @@ export async function apiGet<T>(
     credentials: "same-origin",
     signal: options?.signal,
   });
-  if (response.status === 401 && !options?.skipAuthRedirect) {
-    unauthorizedHandler?.();
-  }
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok || typeof data.error === "string") {
-    throw new ApiError(
-      typeof data.error === "string" ? data.error : `HTTP ${response.status} on ${path}`,
-      response.status,
-    );
-  }
-  return data as T;
+  return readResponse<T>(response, path, options);
 }
 
 export async function apiPost<T>(
@@ -89,17 +111,7 @@ export async function apiPost<T>(
     body: JSON.stringify(body),
     signal: options?.signal,
   });
-  if (response.status === 401 && !options?.skipAuthRedirect) {
-    unauthorizedHandler?.();
-  }
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok || typeof data.error === "string") {
-    throw new ApiError(
-      typeof data.error === "string" ? data.error : `HTTP ${response.status} on ${path}`,
-      response.status,
-    );
-  }
-  return data as T;
+  return readResponse<T>(response, path, options);
 }
 
 function buildBrowserApiUrl(
