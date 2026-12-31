@@ -84,6 +84,10 @@ const faceTargetOptions = computed(() =>
     disabled: faceSettings.value?.has_gender === false && f !== "Largest Face",
   })),
 );
+const existingFaceCropCount = computed(
+  () => props.entries.filter((item) => /^FaceCrop_/i.test(item.name)).length,
+);
+const alreadyPrepared = computed(() => existingFaceCropCount.value > 0);
 </script>
 
 <template>
@@ -322,6 +326,19 @@ const faceTargetOptions = computed(() =>
 
         <div class="space-y-3 text-xs wrap-anywhere">
           <div
+            v-if="alreadyPrepared"
+            class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-warning"
+          >
+            <AlertTriangle class="mt-0.5 size-4 shrink-0" />
+            <span>
+              <strong>Already prepared:</strong> {{ existingFaceCropCount }} face crop(s) already
+              exist in this folder. Re-running <strong>{{ selectedMode }}</strong> will process
+              those crops again — restore from <code>originals/</code> first if you want a clean
+              re-prep.
+            </span>
+          </div>
+
+          <div
             v-if="prepSummary.warn"
             class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-warning"
           >
@@ -375,12 +392,12 @@ const faceTargetOptions = computed(() =>
           <div class="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
             <template v-if="!confirmRun">
               <BaseButton
-                variant="primary"
+                :variant="alreadyPrepared ? 'warning' : 'primary'"
                 :disabled="prepRunning || startingPrep || !prepSummary.count"
                 @click="confirmRun = true"
               >
                 <template #icon-left><Play class="size-3.5 fill-current" /></template>
-                <span>Run Image Prep</span>
+                <span>{{ alreadyPrepared ? "Re-run Image Prep" : "Run Image Prep" }}</span>
               </BaseButton>
             </template>
             <template v-else>
