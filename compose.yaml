@@ -41,6 +41,7 @@ services:
       FIZGIG_OFFLINE: ${FIZGIG_OFFLINE:-1}
       FIZGIG_CAPTION_CONFIG: ${FIZGIG_CAPTION_CONFIG:-}
       FIZGIG_CAPTION_URL: ${FIZGIG_CAPTION_URL:-}
+      FIZGIG_CAPTION_UNLOAD_ON_FINISH: ${FIZGIG_CAPTION_UNLOAD_ON_FINISH:-1}
       FIZGIG_CAPTION_STATE: /workspace/user_data/caption-jobs
     secrets:
       - fizgig_password
@@ -57,10 +58,13 @@ services:
       - fizgig_net
     restart: unless-stopped
 
-  # Optional external llama.rs captioning daemon. Enable with `--profile captioning`
-  # and set:
+  # Optional external llama.rs 0.4.x multi-worker captioning daemon.
+  # Enable with `--profile captioning` and set:
   #   FIZGIG_CAPTION_CONFIG=/etc/podling/captioning/presets.yaml
-  #   FIZGIG_CAPTION_URL=http://captioner:8094
+  #   FIZGIG_CAPTION_URL=http://captioner:8090
+  # Note: On rootless Docker with `--disable-host-loopback`, containerized
+  # Podling cannot dial a host loopback-only llama.service directly without a
+  # Unix socket or bridge relay.
   captioner:
     profiles: ["captioning"]
     image: ${LLAMA_RS_IMAGE:-local/llama-rs:latest}

@@ -19,6 +19,10 @@ class FixtureJobs(CaptionJobs):
         def respond(request: httpx.Request):
             import json
 
+            if request.url.path in {"/api/profiles", "/api/runtime"}:
+                return httpx.Response(404)
+            if request.url.path == "/api/unload":
+                return httpx.Response(200, json={"state": "idle"})
             payload = json.loads(request.content)
             prompt = payload["messages"][0]["content"][0]["text"]
             if prompt.startswith("Format"):
@@ -127,24 +131,46 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
             options = jobs.options()
             settings, registry, url = jobs.settings()
             self.assertEqual(registry, (caption_dir / "daemon.yaml").resolve())
-            self.assertEqual(url, "http://127.0.0.1:8094")
+            self.assertEqual(url, "http://127.0.0.1:8090")
             self.assertEqual(
                 options["presets"],
                 [
                     {
-                        "id": "direct",
-                        "label": settings.presets["direct"].label,
+                        "id": "joycaption",
+                        "label": settings.presets["joycaption"].label,
                         "variants": ["long"],
                     },
                     {
-                        "id": "validated",
-                        "label": settings.presets["validated"].label,
+                        "id": "caprl",
+                        "label": settings.presets["caprl"].label,
+                        "variants": ["long"],
+                    },
+                    {
+                        "id": "opencaption",
+                        "label": settings.presets["opencaption"].label,
+                        "variants": ["long"],
+                    },
+                    {
+                        "id": "toriigate",
+                        "label": settings.presets["toriigate"].label,
+                        "variants": ["long"],
+                    },
+                    {
+                        "id": "qwen3vl_formatted",
+                        "label": settings.presets["qwen3vl_formatted"].label,
+                        "variants": ["long", "short", "taggy"],
+                    },
+                    {
+                        "id": "validated_dual",
+                        "label": settings.presets["validated_dual"].label,
                         "variants": ["long", "short", "taggy"],
                     },
                 ],
             )
             assert registry is not None
             raw_registry = yaml.safe_load(registry.read_text(encoding="utf-8"))
+            self.assertEqual(raw_registry["max_loaded_models"], 2)
+            self.assertEqual(len(raw_registry["profiles"]), 6)
             for profile in raw_registry["profiles"].values():
                 profile_path = (registry.parent / profile["config"]).resolve()
                 self.assertTrue(profile_path.is_file())

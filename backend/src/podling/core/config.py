@@ -39,6 +39,7 @@ class CaptionRuntimeConfig:
     state_dir: Path
     runner: str
     caption_url: str | None
+    unload_on_finish: bool = True
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,7 @@ class GatewayConfig:
             raw_caption_url = env.get("FIZGIG_CAPTION_URL") or None
             if raw_caption_url is not None:
                 _validate_http_url(raw_caption_url, "FIZGIG_CAPTION_URL")
+            raw_unload = env.get("FIZGIG_CAPTION_UNLOAD_ON_FINISH", "1").strip().lower()
             caption = CaptionRuntimeConfig(
                 config_path=Path(raw_caption_config),
                 dataset_root=Path(env.get("FIZGIG_DATASET_ROOT", "/datasets")),
@@ -71,6 +73,7 @@ class GatewayConfig:
                 ),
                 runner=env.get("FIZGIG_CAPTION_RUNNER", "llama"),
                 caption_url=raw_caption_url,
+                unload_on_finish=raw_unload not in {"0", "false", "no", "off"},
             )
         return cls(
             upstream_url=upstream_url,

@@ -1,8 +1,9 @@
-"""Unit tests for CaptionJobs lifecycle orchestration and concurrency guards."""
+"""Unit tests for CaptionJobs lifecycle orchestration and daemon integration."""
 
 from __future__ import annotations
 
 import asyncio
+import json
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
@@ -51,10 +52,25 @@ class CaptionServiceTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         self._png("a.png")
         gate = asyncio.Event()
+        unloaded: list[str] = []
 
         @asynccontextmanager
         async def slow_daemon(_job: str, _registry: Path | None, url: str):
-            async def respond(_req: httpx.Request) -> httpx.Response:
+            async def respond(req: httpx.Request) -> httpx.Response:
+                if req.url.path == "/api/profiles":
+                    return httpx.Response(
+                        200,
+                        json={
+                            "data": [{"id": "vlm", "capabilities": ["text", "vision"]}]
+                        },
+                    )
+                if req.url.path == "/api/runtime":
+                    return httpx.Response(
+                        200, json={"state": "idle", "max_loaded_models": 1}
+                    )
+                if req.url.path == "/api/unload":
+                    unloaded.append(json.loads(req.content)["profile"])
+                    return httpx.Response(200, json={"state": "idle"})
                 await gate.wait()
                 return httpx.Response(
                     200,
@@ -81,15 +97,24 @@ class CaptionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(self.jobs.active_job)
         self.assertEqual(self.jobs.status(first["id"])["status"], "complete")
+        self.assertEqual(unloaded, ["vlm"])
 
-    async def test_immediate_cancel_and_close_leave_no_active_job(self) -> None:
+    async def test_immediate_cancel_and_close_leave_no_active_job_and_unload(
+        self,
+    ) -> None:
         self._png("a.png")
+        unloaded: list[str] = []
 
         @asynccontextmanager
         async def idle_daemon(_job: str, _registry: Path | None, url: str):
             gate = asyncio.Event()
 
-            async def respond(_req: httpx.Request) -> httpx.Response:
+            async def respond(req: httpx.Request) -> httpx.Response:
+                if req.url.path in {"/api/profiles", "/api/runtime"}:
+                    return httpx.Response(404)
+                if req.url.path == "/api/unload":
+                    unloaded.append(json.loads(req.content)["profile"])
+                    return httpx.Response(200, json={"state": "idle"})
                 await gate.wait()
                 return httpx.Response(
                     200,
@@ -116,6 +141,7 @@ class CaptionServiceTests(unittest.IsolatedAsyncioTestCase):
                 await self.jobs.task
             self.assertEqual(self.jobs.status(started["id"])["status"], "cancelled")
             self.assertIsNone(self.jobs.active_job)
+            self.assertEqual(unloaded, ["vlm"])
 
             second = self.jobs.start(
                 StartJob(folder="/datasets/batch", preset="direct")
@@ -123,24 +149,62 @@ class CaptionServiceTests(unittest.IsolatedAsyncioTestCase):
             await self.jobs.close()
             self.assertEqual(self.jobs.status(second["id"])["status"], "cancelled")
             self.assertIsNone(self.jobs.active_job)
+            self.assertEqual(unloaded, ["vlm", "vlm"])
+
+    async def test_remote_profile_preflight_fails_job_and_unloads(self) -> None:
+        self._png("a.png")
+        unloaded: list[str] = []
+
+        @asynccontextmanager
+        async def bad_profile_daemon(_job: str, _registry: Path | None, url: str):
+            def respond(req: httpx.Request) -> httpx.Response:
+                if req.url.path == "/api/profiles":
+                    return httpx.Response(
+                        200,
+                        json={"data": [{"id": "vlm", "capabilities": ["text"]}]},
+                    )
+                if req.url.path == "/api/unload":
+                    unloaded.append(json.loads(req.content)["profile"])
+                    return httpx.Response(200, json={"state": "idle"})
+                return httpx.Response(500)
+
+            async with httpx.AsyncClient(
+                base_url=url, transport=httpx.MockTransport(respond)
+            ) as client:
+                yield client
+
+        with patch.object(self.jobs, "daemon", bad_profile_daemon):
+            job = self.jobs.start(StartJob(folder="/datasets/batch", preset="direct"))
+            assert self.jobs.task is not None
+            await self.jobs.task
+
+        status = self.jobs.status(job["id"])
+        self.assertEqual(status["status"], "failed")
+        self.assertIn("vision", status["failure"])
+        self.assertEqual(unloaded, ["vlm"])
 
     async def test_terminal_failed_vs_partial_complete_and_recover(self) -> None:
         self._png("bad.png", corrupt=True)
 
         @asynccontextmanager
         async def ok_daemon(_job: str, _registry: Path | None, url: str):
+            def respond(req: httpx.Request) -> httpx.Response:
+                if req.url.path in {"/api/profiles", "/api/runtime"}:
+                    return httpx.Response(404)
+                if req.url.path == "/api/unload":
+                    return httpx.Response(200, json={"state": "idle"})
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {"message": {"content": "ok"}, "finish_reason": "stop"}
+                        ]
+                    },
+                )
+
             async with httpx.AsyncClient(
                 base_url=url,
-                transport=httpx.MockTransport(
-                    lambda _r: httpx.Response(
-                        200,
-                        json={
-                            "choices": [
-                                {"message": {"content": "ok"}, "finish_reason": "stop"}
-                            ]
-                        },
-                    )
-                ),
+                transport=httpx.MockTransport(respond),
             ) as client:
                 yield client
 

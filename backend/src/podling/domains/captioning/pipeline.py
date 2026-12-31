@@ -1,15 +1,17 @@
-"""Multi-stage captioning pipeline execution with per-image error isolation."""
+"""Multi-stage captioning pipeline execution with parallel witness support."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Literal
 
 import httpx2 as httpx
+
+from podling.integrations.llama.client import DaemonProfileInfo
 
 from .images import encode_image_data_url, source_stamp
 from .models import Preset, Stage
@@ -30,6 +32,44 @@ def build_stage_plan(preset: Preset) -> list[tuple[str, StageKind, Stage | None]
         ("Check against the image", "validate", preset.validate_image),
         ("Format captions", "format", preset.format_caption),
     ]
+
+
+def collect_preset_models(preset: Preset) -> list[str]:
+    """Return unique model profile IDs referenced across all configured stages."""
+    stages: list[Stage | None] = [
+        *preset.witnesses,
+        preset.distill,
+        preset.validate_image,
+        preset.format_caption,
+    ]
+    seen: dict[str, None] = {}
+    for stage in stages:
+        if stage is not None:
+            seen[stage.model] = None
+    return list(seen)
+
+
+def validate_preset_against_daemon_profiles(
+    preset: Preset, profiles: Mapping[str, DaemonProfileInfo]
+) -> None:
+    """Validate that preset models exist on the daemon and support required modalities."""
+    for kind, stage in (
+        *(("witness", w) for w in preset.witnesses),
+        ("distill", preset.distill),
+        ("validate", preset.validate_image),
+        ("format", preset.format_caption),
+    ):
+        if stage is None:
+            continue
+        info = profiles.get(stage.model)
+        if info is None:
+            raise RuntimeError(
+                f"Profile {stage.model!r} is not registered on the llama daemon"
+            )
+        if kind in {"witness", "validate"} and "vision" not in info.capabilities:
+            raise RuntimeError(
+                f"Profile {stage.model!r} does not support vision inputs"
+            )
 
 
 async def process_image_stage(
@@ -95,6 +135,83 @@ async def process_image_stage(
         repo.record_image_error(job_id, name, str(exc))
 
 
+async def _execute_parallel_witnesses(
+    *,
+    client: httpx.AsyncClient,
+    repo: CaptionRepository,
+    job_id: str,
+    folder: Path,
+    preset: Preset,
+    rows: list[sqlite3.Row],
+    max_concurrent_models: int,
+    generate_fn: GenerateFn,
+    encode_image_fn: Callable[[Path, int], str],
+    stamp_fn: Callable[[Path], str],
+) -> None:
+    witness_count = len(preset.witnesses)
+    distinct_models = list(dict.fromkeys(stage.model for stage in preset.witnesses))
+    concurrency = min(max_concurrent_models, len(distinct_models))
+    semaphore = asyncio.Semaphore(concurrency)
+    model_locks = {model: asyncio.Lock() for model in distinct_models}
+    slots_by_image: dict[str, list[str | None]] = {
+        row["name"]: [None] * witness_count for row in rows
+    }
+    failed_images: set[str] = set()
+    image_cache: dict[str, str] = {}
+    encode_locks: dict[str, asyncio.Lock] = {
+        row["name"]: asyncio.Lock() for row in rows
+    }
+
+    async def get_encoded_image(name: str, expected_stamp: str) -> str:
+        async with encode_locks[name]:
+            path = folder / name
+            if path.is_symlink() or stamp_fn(path) != expected_stamp:
+                raise ValueError("Source image changed during captioning")
+            cached = image_cache.get(name)
+            if cached is not None:
+                return cached
+            encoded = await asyncio.to_thread(
+                encode_image_fn, path, preset.max_image_side
+            )
+            image_cache[name] = encoded
+            return encoded
+
+    async def run_witness_worker(witness_idx: int, stage: Stage) -> None:
+        async with model_locks[stage.model], semaphore:
+            for row in rows:
+                name = row["name"]
+                if name in failed_images:
+                    continue
+                try:
+                    image = await get_encoded_image(name, row["stamp"])
+                    result = await generate_fn(client, stage, "", image)
+                except (
+                    OSError,
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                    IndexError,
+                    httpx.HTTPError,
+                ) as exc:
+                    if name not in failed_images:
+                        failed_images.add(name)
+                        repo.record_image_error(job_id, name, str(exc))
+                    continue
+
+                if name in failed_images:
+                    continue
+                slots = slots_by_image[name]
+                slots[witness_idx] = result
+                if all(item is not None for item in slots):
+                    repo.record_witness(
+                        job_id, name, [item for item in slots if item is not None]
+                    )
+
+    await asyncio.gather(
+        *(run_witness_worker(idx, stage) for idx, stage in enumerate(preset.witnesses))
+    )
+
+
 async def execute_caption_pipeline(
     *,
     client: httpx.AsyncClient,
@@ -105,10 +222,34 @@ async def execute_caption_pipeline(
     generate_fn: GenerateFn,
     encode_image_fn: Callable[[Path, int], str] = encode_image_data_url,
     stamp_fn: Callable[[Path], str] = source_stamp,
+    max_concurrent_models: int = 1,
 ) -> None:
-    """Run all configured stages in order across remaining error-free images."""
+    """Run all configured stages in order, parallelizing distinct witnesses when supported."""
+    distinct_witness_models = {stage.model for stage in preset.witnesses}
+    run_parallel_witnesses = (
+        max_concurrent_models >= 2
+        and len(preset.witnesses) >= 2
+        and len(distinct_witness_models) >= 2
+    )
+
+    if run_parallel_witnesses:
+        label = f"Witnesses 1–{len(preset.witnesses)}"
+        rows = repo.set_stage_and_list_pending(job_id, label)
+        await _execute_parallel_witnesses(
+            client=client,
+            repo=repo,
+            job_id=job_id,
+            folder=folder,
+            preset=preset,
+            rows=rows,
+            max_concurrent_models=max_concurrent_models,
+            generate_fn=generate_fn,
+            encode_image_fn=encode_image_fn,
+            stamp_fn=stamp_fn,
+        )
+
     for label, kind, stage in build_stage_plan(preset):
-        if stage is None:
+        if stage is None or (run_parallel_witnesses and kind == "witness"):
             continue
         rows = repo.set_stage_and_list_pending(job_id, label)
         for image in rows:

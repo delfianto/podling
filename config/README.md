@@ -6,16 +6,16 @@ This directory holds captioning preset/daemon configurations and synthetic local
 
 ### `config/captioning/`
 
-Relocated from `examples/` in P1.8. All four YAML files stay in the same directory so relative lookup paths remain valid:
+Relocated from `examples/` in P1.8 and updated to the six `/srv/models/captioner` profiles for unified `llama.rs 0.4.x` multi-worker serving:
 
 | File | Role | Relative path dependency |
 | --- | --- | --- |
-| [`captioning/presets.yaml`](captioning/presets.yaml) | `FIZGIG_CAPTION_CONFIG` entry point defining `direct` and `validated` captioning presets. | `registry: daemon.yaml` is resolved relative to `presets.yaml`'s parent directory via `(config.parent / settings.registry).resolve()`. |
-| [`captioning/daemon.yaml`](captioning/daemon.yaml) | `llama daemon` listen address (`127.0.0.1:8094`), timeouts, and named `profiles`. | Each `profiles.<name>.config` resolves relative to `daemon.yaml`'s directory (`gemma-e2b.yaml`, `gemma-e4b.yaml`). |
-| [`captioning/gemma-e2b.yaml`](captioning/gemma-e2b.yaml) | Example Gemma 4 E2B profile referencing `/srv/models` and `CUDA_VISIBLE_DEVICES: "1"`. | Referenced by `daemon.yaml` (`profiles.gemma-e2b.config`). |
-| [`captioning/gemma-e4b.yaml`](captioning/gemma-e4b.yaml) | Example Gemma 4 E4B profile referencing `/srv/models` and `CUDA_VISIBLE_DEVICES: "1"`. | Referenced by `daemon.yaml` (`profiles.gemma-e4b.config`). |
+| [`captioning/presets.yaml`](captioning/presets.yaml) | `FIZGIG_CAPTION_CONFIG` entry point defining `joycaption`, `caprl`, `opencaption`, `toriigate`, `qwen3vl_formatted`, and `validated_dual`. | `registry: daemon.yaml` is resolved relative to `presets.yaml`'s parent directory via `(config.parent / settings.registry).resolve()`. |
+| [`captioning/daemon.yaml`](captioning/daemon.yaml) | `llama daemon` listen address (`127.0.0.1:8090`), `max_loaded_models: 2`, timeouts (`180s` startup / `10s` shutdown), and 6 named `profiles`. | Each `profiles.<name>.config` resolves relative to `daemon.yaml`'s directory. |
+| [`captioning/joycaption-beta-one.yaml`](captioning/joycaption-beta-one.yaml), [`captioning/gemma4-12b-heretic.yaml`](captioning/gemma4-12b-heretic.yaml) | GPU0 (RTX 4080) GGUF + projector profiles under `/srv/models/captioner`. | Referenced by `daemon.yaml`. |
+| [`captioning/caprl-qwen3vl-4b.yaml`](captioning/caprl-qwen3vl-4b.yaml), [`captioning/toriigate-0.5.yaml`](captioning/toriigate-0.5.yaml), [`captioning/opencaption-4b.yaml`](captioning/opencaption-4b.yaml), [`captioning/qwen3-vl-8b-instruct.yaml`](captioning/qwen3-vl-8b-instruct.yaml) | GPU1 (RTX 3060) GGUF + projector profiles under `/srv/models/captioner`. | Referenced by `daemon.yaml`. |
 
-When `FIZGIG_CAPTION_URL` is configured, `CaptionJobs` connects to that remote HTTP endpoint instead of launching `llama daemon`; if a sibling `registry` file exists it still validates that every stage's `model` is defined in `profiles`.
+When `FIZGIG_CAPTION_URL` is configured (e.g. `http://127.0.0.1:8090`), `CaptionJobs` connects to that persistent `llama.rs 0.4.x` daemon instead of launching a subprocess, validates profiles/vision capabilities against `/api/profiles`, runs distinct-model witnesses in parallel when `max_loaded_models >= 2`, and best-effort unloads used workers on completion/cancellation (`FIZGIG_CAPTION_UNLOAD_ON_FINISH=1`).
 
 See [`captioning/README.md`](captioning/README.md) for environment variables and workflow details.
 

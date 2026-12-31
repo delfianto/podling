@@ -1,0 +1,17 @@
+paths:
+  models_dir: /srv/models
+  model: captioner/Qwen3VL-8B-Instruct-Q4_K_M.gguf
+compute:
+  device: gpu1
+  mlock: false
+vision:
+  projector: captioner/mmproj-Qwen3VL-8B-Instruct-F16.gguf
+inference:
+  context_size: 4096
+  batch_size: 256
+  threads: 8
+engine:
+  load_mode: mmap
+  ubatch_size: 128
+  batch_threads: 8
+  reasoning: "off"

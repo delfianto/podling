@@ -47,6 +47,10 @@ class CaptionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.answers = []
 
         def respond(request: httpx.Request):
+            if request.url.path in {"/api/profiles", "/api/runtime"}:
+                return httpx.Response(404)
+            if request.url.path == "/api/unload":
+                return httpx.Response(200, json={"state": "idle"})
             self.assertEqual(request.url.path, "/v1/chat/completions")
             self.messages.append(json.loads(request.content))
             answer = self.answers.pop(0)

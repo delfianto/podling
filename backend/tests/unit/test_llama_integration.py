@@ -12,8 +12,19 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import httpx2 as httpx
 
-from podling.integrations.llama.client import check_llama_health, generate_completion
-from podling.integrations.llama.daemon import open_llama_session
+from podling.integrations.llama.client import (
+    DaemonProfileInfo,
+    DaemonRuntimeInfo,
+    check_llama_health,
+    fetch_daemon_profiles,
+    fetch_daemon_runtime,
+    generate_completion,
+    unload_daemon_profiles,
+)
+from podling.integrations.llama.daemon import (
+    _load_registry_timeouts,
+    open_llama_session,
+)
 
 _REAL_ASYNC_CLIENT = httpx.AsyncClient
 
@@ -292,3 +303,97 @@ class LlamaDaemonTests(unittest.IsolatedAsyncioTestCase):
         stubborn.terminate.assert_called_once()
         stubborn.kill.assert_called_once()
         self.assertEqual(stubborn.wait.await_count, 2)
+
+    async def test_daemon_discovery_runtime_unload_and_registry_timeouts(
+        self,
+    ) -> None:
+        unloaded: list[tuple[str, bool]] = []
+        mode = "ok"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/profiles":
+                if mode == "legacy":
+                    return httpx.Response(404)
+                return httpx.Response(
+                    200,
+                    json={
+                        "object": "list",
+                        "data": [
+                            {
+                                "id": "joycaption-beta-one",
+                                "capabilities": ["text", "vision"],
+                                "idle_timeout_seconds": 180,
+                                "min_free_mib": 11000,
+                                "force_cpu": False,
+                            }
+                        ],
+                    },
+                )
+            if request.url.path == "/api/runtime":
+                if mode == "legacy":
+                    return httpx.Response(404)
+                return httpx.Response(
+                    200,
+                    json={
+                        "state": "idle",
+                        "max_loaded_models": 2,
+                        "active_requests": 0,
+                        "queued": 0,
+                    },
+                )
+            if request.url.path == "/api/unload":
+                data = json.loads(request.content)
+                unloaded.append((data["profile"], "origin" in request.headers))
+                if data["profile"] == "busy-model":
+                    return httpx.Response(409, json={"error": "worker busy"})
+                return httpx.Response(200, json={"state": "idle"})
+            return httpx.Response(404)
+
+        async with httpx.AsyncClient(
+            base_url="http://llama.invalid",
+            transport=httpx.MockTransport(handler),
+        ) as client:
+            profiles = await fetch_daemon_profiles(client)
+            self.assertEqual(
+                profiles,
+                {
+                    "joycaption-beta-one": DaemonProfileInfo(
+                        id="joycaption-beta-one",
+                        capabilities=("text", "vision"),
+                        idle_timeout_seconds=180,
+                        min_free_mib=11000,
+                        force_cpu=False,
+                    )
+                },
+            )
+            runtime = await fetch_daemon_runtime(client)
+            self.assertEqual(
+                runtime,
+                DaemonRuntimeInfo(
+                    state="idle",
+                    max_loaded_models=2,
+                    active_requests=0,
+                    queued=0,
+                ),
+            )
+            await unload_daemon_profiles(
+                client, ["busy-model", "joycaption-beta-one", "busy-model"]
+            )
+            self.assertEqual(
+                unloaded,
+                [("busy-model", False), ("joycaption-beta-one", False)],
+            )
+
+            mode = "legacy"
+            self.assertIsNone(await fetch_daemon_profiles(client))
+            self.assertIsNone(await fetch_daemon_runtime(client))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = Path(tmp) / "daemon.yaml"
+            reg.write_text(
+                "listen: 127.0.0.1:8090\n"
+                "startup_timeout_seconds: 180\n"
+                "shutdown_timeout_seconds: 10\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(_load_registry_timeouts(reg), (180.0, 10.0))

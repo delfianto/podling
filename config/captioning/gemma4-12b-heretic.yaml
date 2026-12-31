@@ -1,0 +1,17 @@
+paths:
+  models_dir: /srv/models
+  model: captioner/gemma-4-12B-it-uncensored-heretic-Q4_K_M.gguf
+compute:
+  device: gpu0
+  mlock: false
+vision:
+  projector: captioner/gemma-4-12B-it-uncensored-heretic-mmproj-BF16.gguf
+inference:
+  context_size: 4096
+  batch_size: 256
+  threads: 8
+engine:
+  load_mode: mmap
+  ubatch_size: 128
+  batch_threads: 8
+  reasoning: "off"

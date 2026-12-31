@@ -52,6 +52,16 @@ class CoreConfigTests(unittest.TestCase):
         self.assertIsNotNone(with_caption.caption)
         assert with_caption.caption is not None
         self.assertEqual(with_caption.caption.caption_url, "http://llama.internal:8094")
+        self.assertTrue(with_caption.caption.unload_on_finish)
+
+        no_unload = GatewayConfig.from_env(
+            {
+                "FIZGIG_CAPTION_CONFIG": "/cfg/caption.yaml",
+                "FIZGIG_CAPTION_UNLOAD_ON_FINISH": "0",
+            }
+        )
+        assert no_unload.caption is not None
+        self.assertFalse(no_unload.caption.unload_on_finish)
 
         for bad in (
             {"FIZGIG_UPSTREAM_URL": "ftp://example.com"},

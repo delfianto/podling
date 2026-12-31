@@ -53,6 +53,10 @@ class CaptioningGatewayIntegrationTests(unittest.TestCase):
         @asynccontextmanager
         async def mock_daemon(_job: str, _registry: Path | None, url: str):
             def respond(req: httpx.Request) -> httpx.Response:
+                if req.url.path in {"/api/profiles", "/api/runtime"}:
+                    return httpx.Response(404)
+                if req.url.path == "/api/unload":
+                    return httpx.Response(200, json={"state": "idle"})
                 body = json.loads(req.content)
                 prompt = body["messages"][0]["content"][0]["text"]
                 text = (

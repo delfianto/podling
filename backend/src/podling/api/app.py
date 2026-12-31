@@ -145,6 +145,7 @@ def main() -> None:
             cfg.caption.state_dir,
             cfg.caption.runner,
             caption_url=cfg.caption.caption_url,
+            unload_on_finish=cfg.caption.unload_on_finish,
         )
         if cfg.caption
         else None

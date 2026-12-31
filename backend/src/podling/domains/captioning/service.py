@@ -11,7 +11,12 @@ from uuid import uuid4
 
 import httpx2 as httpx
 
-from podling.integrations.llama.client import generate_completion
+from podling.integrations.llama.client import (
+    fetch_daemon_profiles,
+    fetch_daemon_runtime,
+    generate_completion,
+    unload_daemon_profiles,
+)
 from podling.integrations.llama.daemon import open_llama_session
 
 from .images import (
@@ -30,7 +35,13 @@ from .models import (
     format_preset_options,
     load_caption_settings,
 )
-from .pipeline import StageKind, execute_caption_pipeline, process_image_stage
+from .pipeline import (
+    StageKind,
+    collect_preset_models,
+    execute_caption_pipeline,
+    process_image_stage,
+    validate_preset_against_daemon_profiles,
+)
 from .publishing import publish_job_captions
 from .repository import CaptionRepository
 
@@ -43,6 +54,7 @@ class CaptionJobs:
         state: Path,
         runner: str = "llama",
         caption_url: str | None = None,
+        unload_on_finish: bool = True,
     ):
         self.config = config
         self.root = dataset_root.resolve()
@@ -50,6 +62,7 @@ class CaptionJobs:
         self.repo = CaptionRepository(state)
         self.runner = runner
         self.caption_url = caption_url.rstrip("/") if caption_url else None
+        self.unload_on_finish = unload_on_finish
         self.task: asyncio.Task[None] | None = None
         self.active_job: str | None = None
 
@@ -153,18 +166,32 @@ class CaptionJobs:
     async def run(
         self, job: str, folder: Path, preset: Preset, registry: Path | None, url: str
     ) -> None:
+        preset_models = collect_preset_models(preset)
         try:
             async with self.daemon(job, registry, url) as client:
-                await execute_caption_pipeline(
-                    client=client,
-                    repo=self.repo,
-                    job_id=job,
-                    folder=folder,
-                    preset=preset,
-                    generate_fn=self.generate,
-                    encode_image_fn=self.image_url,
-                    stamp_fn=self.stamp,
-                )
+                try:
+                    profiles = await fetch_daemon_profiles(client)
+                    if profiles is not None:
+                        validate_preset_against_daemon_profiles(preset, profiles)
+                    runtime = await fetch_daemon_runtime(client)
+                    max_concurrent = runtime.max_loaded_models if runtime else 1
+                    await execute_caption_pipeline(
+                        client=client,
+                        repo=self.repo,
+                        job_id=job,
+                        folder=folder,
+                        preset=preset,
+                        generate_fn=self.generate,
+                        encode_image_fn=self.image_url,
+                        stamp_fn=self.stamp,
+                        max_concurrent_models=max_concurrent,
+                    )
+                finally:
+                    if registry is None and self.unload_on_finish:
+                        with contextlib.suppress(Exception):
+                            await asyncio.shield(
+                                unload_daemon_profiles(client, preset_models)
+                            )
             if self.status(job)["generated"]:
                 self.finish(job, "complete")
             else:
@@ -174,7 +201,7 @@ class CaptionJobs:
         except asyncio.CancelledError:
             self.finish(job, "cancelled")
             raise
-        except (OSError, RuntimeError, TimeoutError, httpx.HTTPError) as exc:
+        except (OSError, RuntimeError, TypeError, TimeoutError, httpx.HTTPError) as exc:
             self.finish(job, "failed", str(exc) or type(exc).__name__)
         finally:
             self.active_job = None

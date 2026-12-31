@@ -1,14 +1,33 @@
-listen: 127.0.0.1:8094
-max_loaded_models: 1
-queue_limit: 4
-startup_timeout_seconds: 120
-shutdown_timeout_seconds: 8
+# Unified on-demand llama.rs 0.4.x registry for dataset captioning.
+# Point FIZGIG_CAPTION_URL=http://127.0.0.1:8090 at the host llama.service
+# (or start this registry directly for standalone use).
+listen: 127.0.0.1:8090
+queue_limit: 32
+max_loaded_models: 2
+startup_timeout_seconds: 180
+shutdown_timeout_seconds: 10
 profiles:
-  gemma-e2b:
-    config: gemma-e2b.yaml
-    idle_timeout_seconds: 120
-    min_free_mib: 4000
-  gemma-e4b:
-    config: gemma-e4b.yaml
-    idle_timeout_seconds: 120
-    min_free_mib: 5000
+  joycaption-beta-one:
+    config: joycaption-beta-one.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 11000
+  caprl-qwen3vl-4b:
+    config: caprl-qwen3vl-4b.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 6500
+  toriigate-0.5:
+    config: toriigate-0.5.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 7500
+  opencaption-4b:
+    config: opencaption-4b.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 6500
+  qwen3-vl-8b-instruct:
+    config: qwen3-vl-8b-instruct.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 7500
+  gemma4-12b-heretic:
+    config: gemma4-12b-heretic.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 11000
