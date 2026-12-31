@@ -19,24 +19,52 @@ const selectedId = ref("");
 const confirmDelete = ref(false);
 const deleteFiles = ref(false);
 const deleting = ref(false);
+const deletePreview = ref<{
+  checkpoints?: number;
+  states?: number;
+  previews?: number;
+  bytes?: number;
+} | null>(null);
 
 watch(selectedId, () => {
   confirmDelete.value = false;
   deleteFiles.value = false;
+  deletePreview.value = null;
 });
+
+async function openDeleteConfirm(run: HistoricalRun): Promise<void> {
+  confirmDelete.value = true;
+  deletePreview.value = null;
+  try {
+    deletePreview.value = await apiPost<{
+      checkpoints?: number;
+      states?: number;
+      previews?: number;
+      bytes?: number;
+    }>("/api/runs/delete", { id: run.id, confirm: false });
+  } catch {
+    deletePreview.value = null;
+  }
+}
 
 async function deleteSelectedRun(run: HistoricalRun): Promise<void> {
   if (deleting.value) return;
   deleting.value = true;
   try {
-    await apiPost("/api/runs/delete", { id: run.id, files: deleteFiles.value });
+    await apiPost(
+      "/api/runs/delete",
+      deleteFiles.value
+        ? { id: run.id, confirm: true }
+        : { id: run.id, keep: "all", confirm: true },
+    );
     toast.success(
       deleteFiles.value
         ? `Deleted "${run.lora}" and its output files`
-        : `Removed "${run.lora}" from run history`,
+        : `Removed "${run.lora}" from run history (files kept)`,
     );
     confirmDelete.value = false;
     deleteFiles.value = false;
+    deletePreview.value = null;
     selectedId.value = "";
     await runStore.fetchHistoricalRuns();
   } catch (err) {
@@ -219,7 +247,7 @@ const selected = computed(
             size="compact"
             variant="error"
             :disabled="deleting"
-            @click="confirmDelete = true"
+            @click="openDeleteConfirm(selected.run)"
             ><Trash2 class="size-3.5" />Delete</BaseButton
           >
         </div>
@@ -230,6 +258,10 @@ const selected = computed(
       >
         <div class="flex flex-wrap items-center gap-3">
           <span class="font-medium text-error">Delete "{{ selected.run.lora }}"?</span>
+          <span v-if="deletePreview && deleteFiles" class="font-mono-num text-caption text-subtle">
+            {{ deletePreview.checkpoints ?? 0 }} checkpoints ·
+            {{ deletePreview.states ?? 0 }} states · {{ deletePreview.previews ?? 0 }} previews
+          </span>
           <BaseToggle
             v-model="deleteFiles"
             size="compact"
