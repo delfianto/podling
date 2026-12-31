@@ -23,10 +23,10 @@ MCP Client ────────────────► MCP Server (:8083
   (Bearer FIZGIG_PASSWORD)     ├─ /mcp (StreamableHTTP)        (FIZGIG_API_URL,
                                └─ /health                       default 127.0.0.1:8081)
 
-Both Python processes are supervised by: python -m fizgig_mcp.supervise
+Both Python processes are supervised by: python -m podling.runtime.supervisor
 ```
 
-The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mcp.supervise`. They do not share in-memory Python locks or caches. `CaptionJobs` in the HTTP gateway is the sole writer for `jobs.sqlite3`.
+The HTTP gateway and MCP companion run as separate OS processes under `podling.runtime.supervisor` (`fizgig_mcp.supervise` remains as a compatibility shim). They do not share in-memory Python locks or caches. `CaptionJobs` in the HTTP gateway is the sole writer for `jobs.sqlite3`.
 
 ## Workspaces
 

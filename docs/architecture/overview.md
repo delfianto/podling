@@ -7,7 +7,7 @@ Podling is a two-workspace monorepo shipping a single container image that front
 ```text
                         ┌──────────────────────────────────────────────┐
                         │            Podling Container                 │
-                        │       (python -m fizgig_mcp.supervise)       │
+                        │      (python -m podling.runtime.supervisor)  │
                         │                                              │
 Browser ───────────────►│  HTTP Gateway (:8081)                        │
 (cookie + X-Fizgig-Token│  ├─ Static Vue SPA (/opt/podling-webui)      │
@@ -35,7 +35,7 @@ MCP Client ────────────►│  MCP Server (:8083)       
 | Browser SPA (`frontend/`) | Podling | User workflows (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), draft-vs-live isolation, schema-driven forms, virtualized dataset grids, and client-side validation. |
 | HTTP Gateway (`fizgig_mcp.webui`) | Podling | Compiled asset delivery, CSRF meta injection, per-request stateless cookie proxying, SSE streaming, cached GPU/CPU telemetry enrichment, read-only local bundle inspection, and sole ownership of batch caption jobs (`CaptionJobs` -> `jobs.sqlite3`). |
 | MCP Companion (`fizgig_mcp.server` + `adapter.py`) | Podling | StreamableHTTP endpoint (`/mcp`) with Bearer auth and DNS-rebinding host checks, 28 named tools, loopback service login to the HTTP gateway, preflight plan validation, queue-hold checks, and atomic manual `set_caption` edits. |
-| Supervisor (`fizgig_mcp.supervise`) | Podling | Launches and reaps only the HTTP gateway and MCP companion as separate OS process groups. Terminates both groups if either exits. |
+| Supervisor (`podling.runtime.supervisor`) | Podling | Launches and reaps only the HTTP gateway (`podling.api.app`) and MCP companion (`podling.mcp.server`) as separate OS process groups. Terminates both groups if either exits. (`fizgig_mcp.supervise` remains a compatibility shim.) |
 | Local catalog & policy (`fizgig_local`) | Podling | CLI preflight (`list`, `validate`, `apply`) for `models.json` v1 against `/catalog` and `/models` without loading tensors, plus `FIZGIG_OFFLINE=1` Python audit hook. |
 | Training engine & shared queue | Fizgig (external) | Active training subprocesses, checkpoint writing, live run state, and shared queue execution. |
 | Caption inference | `llama.rs` (optional) | Multi-stage vision/text completions via either a private loopback `llama daemon` spawned per job or an external HTTP endpoint (`FIZGIG_CAPTION_URL`). |

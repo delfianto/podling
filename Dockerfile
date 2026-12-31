@@ -36,4 +36,4 @@ ENV PATH="/opt/podling/.venv/bin:$PATH" \
 
 EXPOSE 8081
 EXPOSE 8083
-CMD ["python", "-m", "fizgig_mcp.supervise"]
+CMD ["python", "-m", "podling.runtime.supervisor"]

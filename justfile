@@ -35,7 +35,7 @@ dev:
     frontend_host="${WEBUI_DEV_HOST:-127.0.0.1}"
     frontend_port="${WEBUI_DEV_PORT:-5173}"
     FIZGIG_WEBUI_HOST="$backend_host" FIZGIG_WEBUI_PORT="$backend_port" \
-        uv --directory {{backend_dir}} run --locked --extra mcp python -m fizgig_mcp.webui &
+        uv --directory {{backend_dir}} run --locked --extra mcp python -m podling.api.app &
     backend_pid=$!
     cleanup() {
         kill "$backend_pid" 2>/dev/null || true
@@ -49,9 +49,9 @@ dev:
 dev-frontend:
     cd {{frontend_dir}} && bun run dev --host "${WEBUI_DEV_HOST:-127.0.0.1}" --port "${WEBUI_DEV_PORT:-5173}" --strictPort
 
-# Run Python HTTP gateway (native: cd backend && uv run --locked --extra mcp python -m fizgig_mcp.webui)
+# Run Python HTTP gateway (native: cd backend && uv run --locked --extra mcp python -m podling.api.app)
 dev-backend:
-    cd {{backend_dir}} && FIZGIG_WEBUI_HOST="${FIZGIG_WEBUI_HOST:-127.0.0.1}" FIZGIG_WEBUI_PORT="${FIZGIG_WEBUI_PORT:-8081}" uv run --locked --extra mcp python -m fizgig_mcp.webui
+    cd {{backend_dir}} && FIZGIG_WEBUI_HOST="${FIZGIG_WEBUI_HOST:-127.0.0.1}" FIZGIG_WEBUI_PORT="${FIZGIG_WEBUI_PORT:-8081}" uv run --locked --extra mcp python -m podling.api.app
 
 # Non-mutating formatting, lint, and type checks across both workspaces
 check:

@@ -12,7 +12,7 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 
 - **Podling** owns user workflows, the Vue WebUI (`frontend/`), the Starlette HTTP gateway (`fizgig_mcp.webui`), MCP tool policy (`fizgig_mcp.server` and `fizgig_mcp.adapter`), declarative local catalog preflight (`fizgig_local`), and batch caption jobs (`fizgig_mcp.caption_jobs`).
 - **Fizgig** is an external service owning active GPU training processes, model workers, and shared queue execution.
-- The HTTP gateway and MCP companion run as **separate OS processes** under `python -m fizgig_mcp.supervise`. Never assume an in-memory Python object, cache, or `asyncio.Lock` coordinates across both processes.
+- The HTTP gateway and MCP companion run as **separate OS processes** under `python -m podling.runtime.supervisor` (`python -m fizgig_mcp.supervise` retained as compatibility shim). Never assume an in-memory Python object, cache, or `asyncio.Lock` coordinates across both processes.
 - Keep **one writer** (`CaptionJobs` in the HTTP gateway) for `jobs.sqlite3`.
 - Preserve explicit separation between browser session forwarding (per-request cookies and `<meta name="fizgig-token">`) and MCP service authentication (Bearer token plus separate loopback login). Never turn a browser route into a privileged service credential proxy.
 
@@ -27,7 +27,7 @@ Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`
 
 Preserve these contracts across refactors unless a migration step explicitly changes them with full test coverage:
 
-- **Container layout and entry point:** Vue assets copied to `FIZGIG_WEBUI_DIST=/opt/podling-webui`, Python app under `/opt/podling`, `CMD ["python", "-m", "fizgig_mcp.supervise"]`, no Node process required at runtime.
+- **Container layout and entry point:** Vue assets copied to `FIZGIG_WEBUI_DIST=/opt/podling-webui`, Python app under `/opt/podling`, `CMD ["python", "-m", "podling.runtime.supervisor"]`, no Node process required at runtime.
 - **Ports:** Gateway container port `8081` (commonly host `127.0.0.1:8082`); MCP container port `8083` (`/mcp`, `/health`).
 - **Distinct upstream variables:** Gateway `FIZGIG_UPSTREAM_URL` (default `http://127.0.0.1:18081`), MCP `FIZGIG_API_URL` (default `http://127.0.0.1:8081`, loopback enforced), Vite dev proxy `FIZGIG_API_URL` (default `http://127.0.0.1:8082`).
 - **Data roots:** Preserve both `FIZGIG_DATASET_ROOT` (captioning) and `FIZGIG_DATASETS_ROOT` (MCP), plus `FIZGIG_OUTPUT_ROOT`, `FIZGIG_USER_DATA`, `FIZGIG_MANIFEST_ROOT`, `FIZGIG_MODELS_ROOT`, `FIZGIG_MODEL_CATALOG`, `FIZGIG_CAPTION_CONFIG`, `FIZGIG_CAPTION_STATE` (default `/workspace/user_data/caption-jobs/jobs.sqlite3`), `FIZGIG_CAPTION_RUNNER`, and `FIZGIG_CAPTION_URL`.

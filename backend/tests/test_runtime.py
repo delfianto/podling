@@ -1,12 +1,17 @@
 """Process lifecycle and offline settings without installing hooks or launching workers."""
 
 import asyncio
+import importlib
 import os
+import pkgutil
 import signal
 import subprocess
 import unittest
 from unittest.mock import AsyncMock, Mock, call, patch
 
+import fizgig_local
+import fizgig_mcp
+import podling
 from fizgig_local import offline
 from fizgig_mcp import supervise
 from fizgig_mcp.webui import TelemetryCollector
@@ -68,6 +73,29 @@ class RuntimeTests(unittest.TestCase):
                 "HF_HUB_DISABLE_TELEMETRY",
             ):
                 self.assertEqual(os.environ[key], "1")
+
+    def test_importing_packages_has_no_process_hook_or_hardware_side_effects(
+        self,
+    ) -> None:
+        modules = []
+        for pkg in (podling, fizgig_mcp, fizgig_local):
+            for info in pkgutil.walk_packages(pkg.__path__, prefix=f"{pkg.__name__}."):
+                if info.name.endswith(".__main__"):
+                    continue
+                modules.append(info.name)
+        with (
+            patch("subprocess.Popen", side_effect=AssertionError("Popen on import")),
+            patch(
+                "asyncio.create_subprocess_exec",
+                side_effect=AssertionError("hardware probe on import"),
+            ),
+            patch(
+                "sys.addaudithook",
+                side_effect=AssertionError("audit hook on import"),
+            ),
+        ):
+            for name in modules:
+                importlib.reload(importlib.import_module(name))
 
 
 class TelemetryTests(unittest.IsolatedAsyncioTestCase):

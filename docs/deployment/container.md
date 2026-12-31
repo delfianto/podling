@@ -11,17 +11,17 @@ docker image inspect podling:local --format '{{json .Config.Cmd}} {{json .Config
 
 Expected image invariants:
 
-- Runtime command: `["python", "-m", "fizgig_mcp.supervise"]`
+- Runtime command: `["python", "-m", "podling.runtime.supervisor"]` (`python -m fizgig_mcp.supervise` retained as compatibility shim)
 - Exposed ports: `8081/tcp` (HTTP gateway), `8083/tcp` (MCP `/mcp` and `/health`)
 - Static bundle location: `FIZGIG_WEBUI_DIST=/opt/podling-webui`
 - Python application root: `/opt/podling`
 
 ## Runtime supervision
 
-`python -m fizgig_mcp.supervise` launches and reaps two child process groups:
+`python -m podling.runtime.supervisor` launches and reaps two child process groups:
 
-1. `python -m fizgig_mcp.webui` — Starlette HTTP gateway on `0.0.0.0:8081`
-2. `python -m fizgig_mcp.server` — StreamableHTTP MCP server on `0.0.0.0:8083`
+1. `python -m podling.api.app` — Starlette HTTP gateway on `0.0.0.0:8081`
+2. `python -m podling.mcp.server` — StreamableHTTP MCP server on `0.0.0.0:8083`
 
 **Fizgig** runs externally at `FIZGIG_UPSTREAM_URL`. If either Podling child process exits, the supervisor terminates both process groups (`SIGTERM`, escalating to `SIGKILL` after 25s) and exits non-zero.
 
