@@ -33,6 +33,8 @@ from podling.domains.captioning.models import (
     load_caption_settings,
 )
 from podling.domains.captioning.repository import CaptionRepository
+from podling.integrations.llama.client import generate_completion
+from podling.integrations.llama.daemon import open_llama_session
 
 __all__ = [
     "IMAGE_SUFFIXES",
@@ -138,63 +140,13 @@ class CaptionJobs:
 
     @asynccontextmanager
     async def daemon(self, job: str, registry: Path | None, url: str):
-        async with httpx.AsyncClient(
-            base_url=url, timeout=httpx.Timeout(180, connect=3), trust_env=False
+        async with open_llama_session(
+            url=url,
+            registry=registry,
+            runner=self.runner,
+            log_path=self.state / f"{job}.log",
         ) as client:
-            if registry is None:
-                try:
-                    response = await client.get("/health")
-                    response.raise_for_status()
-                except (httpx.ConnectError, httpx.HTTPStatusError) as exc:
-                    raise RuntimeError("Caption service is unavailable") from exc
-                yield client
-                return
-
-            # The registry is private to Fizgig. Never attach to an existing listener.
-            try:
-                await client.get("/health")
-            except httpx.ConnectError:
-                pass
-            else:
-                raise RuntimeError(
-                    "The configured caption daemon port is already in use"
-                )
-            with (self.state / f"{job}.log").open("wb") as log:
-                process = await asyncio.create_subprocess_exec(
-                    self.runner,
-                    "daemon",
-                    "--config",
-                    str(registry),
-                    stdout=log,
-                    stderr=asyncio.subprocess.STDOUT,
-                )
-                try:
-                    async with asyncio.timeout(15):
-                        while True:
-                            if process.returncode is not None:
-                                raise RuntimeError(
-                                    "llama daemon exited during startup. Check the job log."
-                                )
-                            try:
-                                response = await client.get("/health")
-                                if response.is_success:
-                                    # A conflicting listener can answer before our child reports bind failure.
-                                    await asyncio.sleep(0.2)
-                                    if process.returncode is None:
-                                        break
-                            except httpx.ConnectError:
-                                pass
-                            await asyncio.sleep(0.1)
-                    yield client
-                finally:
-                    with contextlib.suppress(ProcessLookupError):
-                        process.terminate()
-                    try:
-                        await asyncio.wait_for(process.wait(), timeout=15)
-                    except TimeoutError:
-                        with contextlib.suppress(ProcessLookupError):
-                            process.kill()
-                        await process.wait()
+            yield client
 
     @staticmethod
     def image_url(path: Path, max_side: int) -> str:
@@ -203,35 +155,15 @@ class CaptionJobs:
     async def generate(
         self, client: httpx.AsyncClient, stage: Stage, context: str, image: str | None
     ):
-        content: list[dict[str, str | dict[str, str]]] = [
-            {"type": "text", "text": stage.prompt + context}
-        ]
-        if image:
-            content.append({"type": "image_url", "image_url": {"url": image}})
-        response = await client.post(
-            "/v1/chat/completions",
-            json={
-                "model": stage.model,
-                "messages": [{"role": "user", "content": content}],
-                "stream": False,
-                "max_tokens": stage.max_tokens,
-                "temperature": stage.temperature,
-            },
+        return await generate_completion(
+            client,
+            model=stage.model,
+            prompt=stage.prompt,
+            context=context,
+            image_data_url=image,
+            max_tokens=stage.max_tokens,
+            temperature=stage.temperature,
         )
-        response.raise_for_status()
-        data = response.json()
-        choices = data.get("choices") if isinstance(data, dict) else None
-        choice = choices[0] if isinstance(choices, list) and choices else None
-        if not isinstance(choice, dict) or not isinstance(choice.get("message"), dict):
-            raise TypeError("Model returned an invalid completion")
-        text = choice["message"].get("content")
-        if (
-            choice.get("finish_reason") != "stop"
-            or not isinstance(text, str)
-            or not text.strip()
-        ):
-            raise ValueError("Model returned an empty or unfinished caption")
-        return text.strip()
 
     async def run(
         self, job: str, folder: Path, preset: Preset, registry: Path | None, url: str
