@@ -81,7 +81,9 @@ def register_dataset_tools(
             return {"caption": "", "exists": False}
         if path.stat().st_size > 65536:
             raise ToolError("Caption exceeds 64 KiB")
-        return redact({"caption": path.read_text(), "exists": True}, api.password)
+        return redact(
+            {"caption": path.read_text(encoding="utf-8"), "exists": True}, api.password
+        )
 
     @server.tool(annotations=write)
     async def set_caption(dataset: str, image: str, caption: str) -> Json:
@@ -93,7 +95,7 @@ def register_dataset_tools(
             raise ToolError("Caption symlinks are not writable")
         fd, temp = tempfile.mkstemp(prefix=".caption-", dir=path.parent)
         try:
-            with os.fdopen(fd, "w") as stream:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 stream.write(caption)
             os.replace(temp, path)
         finally:
