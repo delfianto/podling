@@ -8,7 +8,7 @@ These documents and screenshots preserve the original upstream audit, early desi
 ## Archived specifications
 
 - [01-current-state-audit.md](01-current-state-audit.md) — Quantitative DOM/CSS audit of upstream Fizgig's legacy web UI.
-- [02-design-system-and-colorway.md](02-design-system-and-colorway.md) — Early carbon-dark / indigo palette proposal (superseded by teal + IBM Plex in `frontend/src/app.css`).
+- [02-design-system-and-colorway.md](02-design-system-and-colorway.md) — Early carbon-dark / indigo palette proposal (superseded by teal + IBM Plex in `frontend/src/styles/index.css`).
 - [03-layout-and-workspaces.md](03-layout-and-workspaces.md) — Early 64/72 px left icon rail layout proposal (superseded by horizontal header navigation).
 - [04-tech-stack-and-toolchain.md](04-tech-stack-and-toolchain.md) — Early VoidZero / Vue stack draft using pre-migration `fizgig-docker/ui` paths.
 - [05-backend-shim-and-api-contract.md](05-backend-shim-and-api-contract.md) — Upstream `/api/*` endpoint catalog and early `ui_routes.py` proposal.

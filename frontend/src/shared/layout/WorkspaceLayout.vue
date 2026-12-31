@@ -13,7 +13,7 @@
 </template>
 
 <style scoped>
-@reference "../../app.css";
+@reference "../../styles/index.css";
 .workspace-bar {
   @apply flex shrink-0 flex-wrap items-center justify-between gap-2 border-hairline bg-base-200 py-2.5;
 }

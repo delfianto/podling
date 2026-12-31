@@ -79,7 +79,7 @@ frontend/
 └── src/
     ├── main.ts             # Vue 3 + Pinia + Vue Router initialization
     ├── App.vue             # Shell layout with horizontal workspace navigation
-    ├── app.css             # Tailwind v4 + DaisyUI 5 Linear-dark theme
+    ├── styles/index.css    # Tailwind v4 + DaisyUI 5 theme
     ├── api/
     │   └── client.ts       # Typed fetch wrapper and media URL builders
     ├── stores/

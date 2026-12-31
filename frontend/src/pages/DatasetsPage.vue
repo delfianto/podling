@@ -132,7 +132,7 @@ onMounted(async () => {
 
     <DatasetCaptionStudio
       v-else-if="activeSubTab === 'captions'"
-      class="batch-editor panel"
+      class="panel"
       :selected-folder="selectedFolder"
       :entries="entries"
       :edited-captions="editedCaptions"

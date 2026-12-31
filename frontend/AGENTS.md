@@ -8,7 +8,7 @@ This guide applies to the entire `frontend/` workspace, including browser tests 
 
 1. Read the request, inspect `git status -sb` and the relevant staged and unstaged diffs. Preserve edits already in the workspace, even in a file you need to change.
 2. Follow the interaction from the page through its components, reactive state, API client and response parser. Find the nearest tests. For a bug, reproduce it before changing the implementation.
-3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/shared/layout/WorkspaceLayout.vue), [shared controls](src/shared/ui/index.ts), [theme](src/app.css) and [system store](src/stores/system.ts) before styling a page.
+3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/shared/layout/WorkspaceLayout.vue), [shared controls](src/shared/ui/index.ts), [theme](src/styles/index.css) and [system store](src/stores/system.ts) before styling a page.
 4. Work in small, independently testable changes. Keep file moves separate from behavior changes. Leave unrelated formatting, configuration and local work alone.
 5. Run the checks below, inspect the result in the browser for UI changes, and report what you actually verified.
 
@@ -53,7 +53,7 @@ Desktop and laptop authoring take priority. At phone widths preserve navigation,
 ## Theme and typography
 
 - The first paint is set in `index.html` via `fizgig.ui.theme`, with the OS preference as fallback. `src/stores/system.ts` maintains appearance, density, font scale and explanation preference. Preserve stored keys and tolerate unavailable storage. Check sign-in, loading, dialogs, menus, toasts and teleported content in both themes.
-- `src/app.css` loads Tailwind v4, local IBM Plex fonts and DaisyUI 5. Its dark theme and `@theme` tokens are paired with `:root[data-theme="light"]` overrides. Add new semantic tokens for both appearances, with foreground/content colors where needed. Keep the theme on the document root.
+- `src/styles/index.css` loads Tailwind v4, local IBM Plex fonts and DaisyUI 5. Its dark theme and `@theme` tokens are paired with `:root[data-theme="light"]` overrides. Add new semantic tokens for both appearances, with foreground/content colors where needed. Keep the theme on the document root.
 - Primary teal currently resolves to `#5ad9bd` in dark and `#006f60` in light. These are reference values. Use the tokens in components. Avoid new hardcoded application colors or duplicated `dark:` palettes. A fixed neutral image matte or legible overlay on user media is a valid local exception.
 - Use IBM Plex Sans Variable for UI text. Use IBM Plex Mono with `tabular-nums` or `.font-mono-num` for changing numbers, IDs, filenames, paths and code. Avoid monospacing ordinary prose.
 - `text-xs` is customized to `0.78rem`, `text-caption` to `0.69rem`. Use caption size sparingly for secondary data. Use readable body text for captions, prompts and validation messages. Preserve text scaling. Avoid ad hoc pixel-sized text.

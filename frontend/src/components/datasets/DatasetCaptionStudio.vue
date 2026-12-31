@@ -169,7 +169,7 @@ async function runFindReplace(dryRun: boolean): Promise<void> {
         />
 
         <!-- Compact Bulk Tool Switchers -->
-        <div class="flex items-center gap-1.5 pl-1">
+        <div class="flex flex-wrap items-center gap-1.5 pl-1">
           <BaseButton
             size="compact"
             :variant="activeUtility === 'tokens' ? 'primary' : 'ghost'"
@@ -366,7 +366,7 @@ async function runFindReplace(dryRun: boolean): Promise<void> {
             />
             <span
               v-if="item.width && item.height"
-              class="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] text-subtle"
+              class="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono text-[9px] text-white"
             >
               {{ item.width }}×{{ item.height }}
             </span>

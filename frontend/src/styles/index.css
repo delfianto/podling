@@ -270,11 +270,3 @@ body {
     animation-duration: 0s !important;
   }
 }
-
-/* Keep job results and edit controls reachable on short displays. */
-.batch-editor > div:first-child > div:first-child > div:last-child {
-  flex-wrap: wrap;
-}
-.batch-editor img + span {
-  color: white;
-}

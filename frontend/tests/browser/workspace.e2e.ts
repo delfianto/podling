@@ -4,7 +4,12 @@ const folder = "/datasets/studies";
 const size = 10000;
 const entries = Array.from({ length: size }, (_, i) => {
   const name = `frame_${String(i + 1).padStart(5, "0")}.jpg`;
-  return { name, path: folder + "/" + name, caption: i < 10 ? "hills at sunset" : "" };
+  return {
+    name,
+    path: folder + "/" + name,
+    caption: i < 10 ? "hills at sunset" : "",
+    ...(i === 0 ? { width: 1024, height: 768 } : {}),
+  };
 });
 const family = {
   key: "krea2",
@@ -187,6 +192,17 @@ test("caption drafts survive row recycling and save to their original file", asy
     el.scrollTop = 0;
   });
   await expect(first).toHaveValue("new draft");
+  await expect(page.getByRole("button", { name: "Token Check" }).locator("..")).toHaveCSS(
+    "flex-wrap",
+    "wrap",
+  );
+  await page.locator("html").evaluate((el) => {
+    el.setAttribute("data-theme", "light");
+  });
+  await expect(grid.getByText("1024×768")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.locator("html").evaluate((el) => {
+    el.setAttribute("data-theme", "dark");
+  });
   expect(workerApi.writes).toEqual([]);
   await first.press("Control+s");
   await expect(page.getByText("Unsaved (0)")).toBeVisible();
