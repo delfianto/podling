@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Maximize, Minus, Plus, X } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
-import { useImageViewport } from "@/composables/use-image-viewport";
+import { useImageViewport } from "./use-image-viewport";
 import { formatDecimal } from "@/shared/utils/format";
 import DatasetImage from "./DatasetImage.vue";
 

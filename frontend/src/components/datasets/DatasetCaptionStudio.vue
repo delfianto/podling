@@ -5,7 +5,7 @@ import { toast } from "vue-sonner";
 import { type CaptionEntry } from "@shared/types";
 import { apiPost, thumbUrl } from "@/api/client";
 import { BaseBadge, BaseButton, BaseInput, BasePillGroup } from "@/components/common";
-import VirtualDatasetGrid from "./VirtualDatasetGrid.vue";
+import VirtualDatasetGrid from "@/features/datasets/shared/VirtualDatasetGrid.vue";
 import DatasetCaptionJobs from "./DatasetCaptionJobs.vue";
 import { useComposerStore } from "@/stores/composer";
 

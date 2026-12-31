@@ -1,12 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { useElementSize } from "@vueuse/core";
-import {
-  fitScale,
-  moveView,
-  type Point,
-  type Size,
-  type View,
-} from "@/components/datasets/image-viewport";
+import { fitScale, moveView, type Point, type Size, type View } from "./image-viewport";
 
 export function useImageViewport(stage: Ref<HTMLElement | undefined>) {
   const { width, height } = useElementSize(stage);

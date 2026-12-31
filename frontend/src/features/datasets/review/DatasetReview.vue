@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
-import VirtualDatasetGrid from "./VirtualDatasetGrid.vue";
+import VirtualDatasetGrid from "../shared/VirtualDatasetGrid.vue";
 import { computed, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Check, Maximize2, Search, Save } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";

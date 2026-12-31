@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useImagePrep } from "@/composables/use-image-prep";
+import { useImagePrep } from "./use-image-prep";
 import { AlertTriangle, CheckCircle2, Loader2, Play, RefreshCw, Scissors } from "@lucide/vue";
 
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect, BaseToggle } from "@/shared/ui";
