@@ -27,6 +27,23 @@ describe("run API Zod normalization schemas", () => {
     expect(ckpts[0]?.epoch).toBe(30);
   });
 
+  it("sorts final checkpoint first followed by numbered epochs descending", () => {
+    const ckpts = parseCheckpointsResponse({
+      items: [
+        { name: "demo-000002.safetensors", path: "/2", run: "demo", size: 1, mtime: 2 },
+        { name: "demo.safetensors", path: "/final", run: "demo", size: 1, mtime: 4 },
+        { name: "demo-000001.safetensors", path: "/1", run: "demo", size: 1, mtime: 1 },
+        { name: "demo-000003.safetensors", path: "/3", run: "demo", size: 1, mtime: 3 },
+      ],
+    });
+    expect(ckpts.map((c) => c.name)).toEqual([
+      "demo.safetensors",
+      "demo-000003.safetensors",
+      "demo-000002.safetensors",
+      "demo-000001.safetensors",
+    ]);
+  });
+
   it("parses tuple and object loss series", () => {
     const fromTuples = parseLossResponse({
       points: [

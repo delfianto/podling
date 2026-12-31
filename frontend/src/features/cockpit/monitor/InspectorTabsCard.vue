@@ -5,7 +5,9 @@ import { type CheckpointItem, type HistoricalRun } from "@/shared/types";
 import { downloadUrl } from "@/shared/api/client";
 import { formatBytes } from "@/shared/utils/format";
 import { BasePillGroup } from "@/shared/ui";
+import { sortCheckpoints } from "../store/run-schemas";
 import { useRunStore } from "../store/run";
+import LaunchSpecView from "./LaunchSpecView.vue";
 
 const props = defineProps<{
   checkpoints: CheckpointItem[];
@@ -26,6 +28,12 @@ const currentSpec = computed(() => {
   if (props.specValues !== undefined) return props.specValues;
   return props.inspectingHistoricalRun?.values ?? runStore.run?.values ?? null;
 });
+
+const sortedCheckpoints = computed(() => sortCheckpoints(props.checkpoints));
+
+function isFinalCheckpoint(ckpt: CheckpointItem): boolean {
+  return ckpt.epoch === undefined && Boolean(ckpt.run) && ckpt.name === `${ckpt.run}.safetensors`;
+}
 
 function handleLogScroll(): void {
   const el = logContainerRef.value;
@@ -111,7 +119,7 @@ onBeforeUnmount(cancelScheduledScroll);
       v-if="bottomTab === 'checkpoints'"
       class="flex-1 divide-y divide-hairline overflow-y-auto text-xs"
     >
-      <div v-if="checkpoints.length === 0" class="p-6 text-center text-muted">
+      <div v-if="sortedCheckpoints.length === 0" class="p-6 text-center text-muted">
         {{
           outputDir && outputDir !== "—"
             ? "No checkpoints saved for this run yet."
@@ -119,7 +127,7 @@ onBeforeUnmount(cancelScheduledScroll);
         }}
       </div>
       <div
-        v-for="ckpt in checkpoints"
+        v-for="ckpt in sortedCheckpoints"
         :key="ckpt.path"
         class="flex items-center justify-between px-3.5 py-2.5 hover:bg-surface-hover"
       >
@@ -131,7 +139,13 @@ onBeforeUnmount(cancelScheduledScroll);
             {{ ckpt.name }}
           </span>
           <span
-            v-if="ckpt.epoch"
+            v-if="isFinalCheckpoint(ckpt)"
+            class="rounded bg-primary/15 px-2 py-0.5 font-mono text-xs font-medium text-primary"
+          >
+            Final
+          </span>
+          <span
+            v-else-if="ckpt.epoch"
             class="rounded bg-base-200 px-2 py-0.5 font-mono text-xs text-subtle"
           >
             Epoch {{ ckpt.epoch }}
@@ -163,22 +177,11 @@ onBeforeUnmount(cancelScheduledScroll);
       <pre class="whitespace-pre-wrap">{{ consoleLog || "No console output captured." }}</pre>
     </div>
 
-    <!-- Tab 3: Launch Spec (Read-Only) -->
-    <div v-else class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-caption text-subtle">
-      <div class="mb-2 flex items-center justify-between">
-        <span class="font-sans text-xs font-medium text-base-content">
-          <template v-if="inspectingHistoricalRun?.lora || activeLora">
-            Frozen Launch Values ({{ inspectingHistoricalRun?.lora || activeLora }})
-          </template>
-          <template v-else> Launch Configuration </template>
-        </span>
-      </div>
-      <pre v-if="currentSpec && Object.keys(currentSpec).length > 0" class="whitespace-pre-wrap">{{
-        JSON.stringify(currentSpec, null, 2)
-      }}</pre>
-      <div v-else class="p-6 text-center text-muted">
-        No active run configuration. Hardware in standby.
-      </div>
-    </div>
+    <!-- Tab 3: Launch Spec (Formatted / Raw JSON Toggle) -->
+    <LaunchSpecView
+      v-else
+      :values="currentSpec"
+      :label="inspectingHistoricalRun?.lora || activeLora || undefined"
+    />
   </div>
 </template>

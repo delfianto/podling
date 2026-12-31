@@ -39,17 +39,44 @@ const CheckpointsEnvelopeSchema = z.object({
   items: z.array(CheckpointItemSchema).optional().default([]),
 });
 
+/**
+ * Sorts checkpoints consistently: final unnumbered LoRA first, then epoch checkpoints
+ * descending (latest epoch at top), then remaining files by mtime descending and name.
+ */
+export function sortCheckpoints(items: CheckpointItem[]): CheckpointItem[] {
+  return items.toSorted((a, b) => {
+    const aIsFinal = a.epoch === undefined && Boolean(a.run) && a.name === `${a.run}.safetensors`;
+    const bIsFinal = b.epoch === undefined && Boolean(b.run) && b.name === `${b.run}.safetensors`;
+    if (aIsFinal !== bIsFinal) return aIsFinal ? -1 : 1;
+
+    const aHasEpoch = typeof a.epoch === "number";
+    const bHasEpoch = typeof b.epoch === "number";
+    if (aHasEpoch && bHasEpoch) {
+      if (a.epoch !== b.epoch) return (b.epoch as number) - (a.epoch as number);
+    } else if (aHasEpoch !== bHasEpoch) {
+      return aHasEpoch ? -1 : 1;
+    }
+
+    if ((a.mtime || 0) !== (b.mtime || 0)) {
+      return (b.mtime || 0) - (a.mtime || 0);
+    }
+    return a.name.localeCompare(b.name, undefined, { numeric: true });
+  });
+}
+
 export function parseCheckpointsResponse(raw: unknown): CheckpointItem[] {
   const parsed = CheckpointsEnvelopeSchema.safeParse(raw);
   if (!parsed.success) return [];
-  return parsed.data.items.map((item) => ({
-    name: item.name,
-    path: item.path,
-    run: item.run,
-    size: item.size,
-    mtime: item.mtime,
-    epoch: item.epoch ?? extractEpochFromFilename(item.name),
-  }));
+  return sortCheckpoints(
+    parsed.data.items.map((item) => ({
+      name: item.name,
+      path: item.path,
+      run: item.run,
+      size: item.size,
+      mtime: item.mtime,
+      epoch: item.epoch ?? extractEpochFromFilename(item.name),
+    })),
+  );
 }
 
 const SampleItemSchema = z.looseObject({

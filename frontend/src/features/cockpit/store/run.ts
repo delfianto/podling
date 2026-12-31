@@ -232,7 +232,7 @@ export const useRunStore = defineStore("run", () => {
   }
 
   function appendLogChunk(text: string): void {
-    const chunk = `${text}\n`;
+    const chunk = text.endsWith("\n") ? text : `${text}\n`;
     if (chunk.length >= LOG_MAX_CHARS) {
       logLines = [chunk.slice(-LOG_MAX_CHARS)];
       logHead = 0;
