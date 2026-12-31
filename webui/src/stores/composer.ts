@@ -102,7 +102,7 @@ export const useComposerStore = defineStore("composer", () => {
 
   const planResult = ref<PlanValidationResponse | null>(null);
   const validatingPlan = ref(false);
-  const selectedSectionIndex = ref(0);
+  const selectedSectionIndex = ref<number | null>(null);
   const triggerCheckVerdict = ref<{
     trigger: string;
     tokens: number;
@@ -168,7 +168,7 @@ export const useComposerStore = defineStore("composer", () => {
     if (!desc) return;
     const prevFamily = family.value;
     family.value = famKey;
-    selectedSectionIndex.value = 0;
+    selectedSectionIndex.value = null;
     planResult.value = null;
 
     const defaults = schemaStore.buildDefaults(famKey);

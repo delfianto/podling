@@ -4,10 +4,6 @@ import { Clock } from "@lucide/vue";
 import { BaseButton, BaseInput } from "@/components/common";
 import { useComposerStore } from "@/stores/composer";
 
-const emit = defineEmits<{
-  (e: "set-quick-epochs", epochs: number): void;
-}>();
-
 const composerStore = useComposerStore();
 
 const currentEpochs = computed(() => {
@@ -19,7 +15,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 <template>
   <section class="panel p-4 space-y-3">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap gap-1 items-center justify-between">
       <div class="flex items-center gap-2">
         <Clock class="h-3.5 w-3.5 text-muted" />
         <h2 class="panel-title">Training schedule</h2>
@@ -31,7 +27,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
     </div>
 
     <div class="space-y-1.5">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap gap-1 items-center justify-between">
         <label class="text-xs font-semibold text-subtle"> Epochs </label>
         <div class="flex items-center gap-1.5">
           <BaseButton
@@ -41,7 +37,7 @@ const epochTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
             :variant="currentEpochs === ep ? 'primary' : 'ghost'"
             :active="currentEpochs === ep"
             class="px-2.5 font-medium"
-            @click="emit('set-quick-epochs', ep)"
+            @click="composerStore.setFieldValue('MAX_TRAIN_EPOCHS', ep)"
           >
             {{ ep }}
           </BaseButton>

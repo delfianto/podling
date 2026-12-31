@@ -2,11 +2,8 @@
 import { formatLearnRate } from "@/utils";
 import { useComposerStore } from "@/stores/composer";
 
-defineProps<{
-  parsedRecipe: { title: string; subtitle: string };
-  currentPresetNote: string | null;
-}>();
-
+import { useRecipe } from "@/composables/use-recipe";
+const { parsedRecipe, currentPresetNote } = useRecipe();
 const composerStore = useComposerStore();
 </script>
 

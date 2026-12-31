@@ -10,22 +10,13 @@ import {
   Sparkles,
   Wand2,
 } from "@lucide/vue";
-import { type DatasetSummary } from "@shared/types";
+import { useTrainingDataset } from "@/composables/use-training-dataset";
 import { thumbUrl } from "@/api/client";
 import { BaseButton, BaseInput } from "@/components/common";
 import { useComposerStore } from "@/stores/composer";
 import { useSchemaStore } from "@/stores/schema";
 
-defineProps<{
-  selectedDatasetInfo: DatasetSummary | null;
-  isSelectedDatasetReady: boolean;
-}>();
-
-const emit = defineEmits<{
-  (e: "select-dataset", path: string): void;
-  (e: "auto-name"): void;
-}>();
-
+const { dataset: selectedDatasetInfo, ready: isSelectedDatasetReady } = useTrainingDataset();
 const router = useRouter();
 const schemaStore = useSchemaStore();
 const composerStore = useComposerStore();
@@ -39,10 +30,6 @@ const filteredDatasets = computed(() => {
     (d) => d.name.toLowerCase().includes(query) || d.path.toLowerCase().includes(query),
   );
 });
-
-function onSelectDataset(path: string): void {
-  emit("select-dataset", path);
-}
 </script>
 
 <template>
@@ -55,7 +42,7 @@ function onSelectDataset(path: string): void {
         ></BaseInput>
       </div>
     </div>
-    <div class="max-h-56 2xl:max-h-80 overflow-y-auto space-y-1">
+    <div class="max-h-[clamp(8rem,calc(100dvh-650px),30rem)] overflow-y-auto space-y-1">
       <p v-if="!filteredDatasets.length" class="py-4 text-xs text-muted">
         {{
           datasetFilter ? "No matching folders" : "Add training images to the datasets directory."
@@ -68,7 +55,7 @@ function onSelectDataset(path: string): void {
         :aria-pressed="ds.path === composerStore.imageFolder"
         :title="ds.path"
         class="dataset-row"
-        @click="onSelectDataset(ds.path)"
+        @click="composerStore.selectDataset(ds.path, true)"
       >
         <img
           v-if="ds.thumbs?.[0]"
@@ -91,7 +78,7 @@ function onSelectDataset(path: string): void {
         v-for="path in selectedDatasetInfo.thumbs.slice(0, 4)"
         :key="path"
         :src="thumbUrl(path, 384)"
-        class="w-full aspect-[5/3] object-cover rounded"
+        class="w-full aspect-4/5 max-h-[clamp(5rem,calc(60dvh-330px),22rem)] object-cover rounded"
         alt=""
       />
     </div>
@@ -118,14 +105,14 @@ function onSelectDataset(path: string): void {
     <!-- LoRA Name & Trigger Word Inputs -->
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-0.5 shrink-0">
       <div>
-        <div class="mb-0.5 flex items-center justify-between">
+        <div class="mb-0.5 flex flex-wrap items-center justify-between">
           <label class="text-xs font-semibold text-subtle">LoRA Name</label>
           <BaseButton
             size="xs"
             variant="bare"
             class="text-primary hover:text-primary hover:bg-primary/10 px-1.5"
             title="Auto-generate from dataset name"
-            @click="emit('auto-name')"
+            @click="composerStore.autoSuggestLoraName(true)"
           >
             <template #icon-left>
               <Wand2 class="h-3 w-3" />
@@ -142,7 +129,7 @@ function onSelectDataset(path: string): void {
       </div>
 
       <div>
-        <div class="mb-0.5 flex items-center justify-between">
+        <div class="mb-0.5 flex flex-wrap items-center justify-between">
           <label class="text-xs font-semibold text-subtle">Trigger Word</label>
           <BaseButton
             size="xs"

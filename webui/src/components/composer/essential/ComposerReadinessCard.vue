@@ -2,12 +2,12 @@
 import { computed, onMounted } from "vue";
 import { AlertTriangle, Cpu } from "@lucide/vue";
 import { BaseSelect } from "@/components/common";
-import { evaluateVramHeadroom, resolveAvailableGpus } from "@/utils";
+import { useTrainingDevice } from "@/composables/use-training-device";
 import { useComposerStore } from "@/stores/composer";
-import { useRunStore } from "@/stores/run";
+
 import { useSystemStore } from "@/stores/system";
 
-const runStore = useRunStore();
+const { selectedGpu, availableGpus, vramStatus } = useTrainingDevice();
 const systemStore = useSystemStore();
 const composerStore = useComposerStore();
 
@@ -21,18 +21,11 @@ onMounted(async () => {
   }
 });
 
-const availableGpus = computed(() => resolveAvailableGpus(runStore.stats, systemStore.prefs));
-
 const gpuSelectOptions = computed(() => {
   return availableGpus.value.map((g) => ({
     value: g.index,
     label: `GPU ${g.index}: ${g.name} (${g.vramTotalGb} GB)`,
   }));
-});
-
-const selectedGpu = computed(() => {
-  const target = availableGpus.value.find((g) => g.index === composerStore.selectedGpuIndex);
-  return target || availableGpus.value[0] || null;
 });
 
 function onSelectGpu(value: string | number): void {
@@ -43,8 +36,6 @@ function onSelectGpu(value: string | number): void {
 }
 
 const estVramGb = computed(() => composerStore.estimatedVramGb);
-
-const vramStatus = computed(() => evaluateVramHeadroom(selectedGpu.value, estVramGb.value));
 
 const computeStatus = computed(() => {
   if (vramStatus.value.ok) {
