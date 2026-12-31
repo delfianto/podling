@@ -8,7 +8,9 @@ export function useWorkspaceTab<const T extends string>(key: string, tabs: reado
   return computed<T>({
     get: () => tabs.find((tab) => tab === route.query[key]) ?? tabs[0],
     set: (tab) => {
-      void router.replace({
+      const current = tabs.find((candidate) => candidate === route.query[key]) ?? tabs[0];
+      if (tab === current) return;
+      void router.push({
         query: { ...route.query, [key]: tab === tabs[0] ? undefined : tab },
         hash: route.hash,
       });
