@@ -15,7 +15,7 @@ def register_catalog_tools(server: MCPServer, read: ToolAnnotations) -> None:
     @server.tool(annotations=read)
     async def list_model_bundles() -> Json:
         """Read explicit local manifest bundles; no downloads or preference changes."""
-        from fizgig_local.catalog import Catalog
+        from podling.domains.catalog.catalog import Catalog
 
         catalog = Catalog(
             Path(os.environ.get("FIZGIG_MODEL_CATALOG", "/etc/fizgig/models.json"))
@@ -25,7 +25,7 @@ def register_catalog_tools(server: MCPServer, read: ToolAnnotations) -> None:
     @server.tool(annotations=read)
     async def validate_model_bundle(bundle_id: str) -> Json:
         """Preflight an existing bundle's files, sizes and headers without loading tensors."""
-        from fizgig_local.catalog import Catalog
+        from podling.domains.catalog.catalog import Catalog
 
         catalog = Catalog(
             Path(os.environ.get("FIZGIG_MODEL_CATALOG", "/etc/fizgig/models.json"))
