@@ -77,13 +77,7 @@ function handleKeydown(event: KeyboardEvent) {
         <span class="flex min-w-0 items-center gap-1.5">
           <Folder class="size-3.5 shrink-0 text-muted" />
           <span class="truncate">
-            {{
-              selected
-                ? `${selected.name} · ${selected.count} images`
-                : datasets.length
-                  ? "Select dataset"
-                  : "No datasets"
-            }}
+            {{ selected ? selected.name : datasets.length ? "Select dataset" : "No datasets" }}
           </span>
         </span>
         <ChevronDown class="size-3.5 shrink-0 text-muted" />

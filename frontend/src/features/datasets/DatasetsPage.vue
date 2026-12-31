@@ -86,7 +86,7 @@ onMounted(async () => {
           ><RefreshCw class="size-4"
         /></BaseButton>
         <span
-          v-if="selectedDataset && activeSubTab !== 'captions'"
+          v-if="selectedDataset && activeSubTab === 'prep'"
           class="text-caption text-muted hidden xl:block whitespace-nowrap"
           >{{ selectedDataset.captioned ?? 0 }} / {{ selectedDataset.count }} captioned</span
         >
