@@ -74,6 +74,8 @@ function appendLogLines(existing: string[], chunk: string | undefined): string[]
     : merged;
 }
 
+const summaryCache = new Map<string, PrepSummaryResponse>();
+
 export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () => void) {
   const prepInputFolder = ref(selectedFolder.value);
   const modes = ref<string[]>([
@@ -153,9 +155,25 @@ export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () =>
     const folder = prepInputFolder.value.trim() || selectedFolder.value;
     summaryRequest?.abort();
     confirmRun.value = false;
-    prepSummary.value = null;
-    loadingSummary.value = Boolean(folder);
-    if (!folder) return;
+    if (!folder) {
+      prepSummary.value = null;
+      loadingSummary.value = false;
+      return;
+    }
+    const cacheKey = [
+      folder,
+      selectedMode.value,
+      selectedMp.value,
+      replaceInPlace.value ? 1 : 0,
+      cropsOnly.value ? 1 : 0,
+    ].join("|");
+    const cached = summaryCache.get(cacheKey);
+    if (cached) {
+      prepSummary.value = cached;
+      loadingSummary.value = false;
+    } else {
+      loadingSummary.value = true;
+    }
     summaryRequest = new AbortController();
     const { signal } = summaryRequest;
     try {
@@ -170,9 +188,12 @@ export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () =>
         },
         { signal },
       );
-      if (!signal.aborted) prepSummary.value = summary;
+      if (!signal.aborted) {
+        summaryCache.set(cacheKey, summary);
+        prepSummary.value = summary;
+      }
     } catch (err) {
-      if (!signal.aborted)
+      if (!signal.aborted && !cached)
         toast.error(err instanceof Error ? err.message : "Failed to inspect dataset summary");
     } finally {
       if (!signal.aborted) loadingSummary.value = false;
@@ -262,6 +283,7 @@ export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () =>
           toast.error(st.error || "Dataset image preparation failed");
         } else {
           toast.success("Dataset image preparation completed");
+          summaryCache.clear();
           refreshDatasets();
           void fetchPrepSummary();
         }
@@ -318,8 +340,7 @@ export function useImagePrep(selectedFolder: Ref<string>, refreshDatasets: () =>
     confirmRun.value = false;
   });
   onMounted(async () => {
-    await fetchPrepOptions();
-    await Promise.all([fetchPrepSummary(), pollPrepStatus()]);
+    await Promise.all([fetchPrepOptions(), fetchPrepSummary(), pollPrepStatus()]);
   });
   return {
     modes,
