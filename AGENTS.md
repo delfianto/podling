@@ -18,7 +18,7 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 
 ## Command locations
 
-Run native workspace commands from each workspace root (use `justfile` recipes once added):
+Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`, `just test-browser`, `just build`, `just coverage`, `just smoke <mcp|webui> <url> <secret-file>`) or native workspace commands from each workspace root:
 
 - **Frontend (`webui/`):** `bun install --frozen-lockfile`, `bun run check`, `bun run typecheck`, `bun test`, `bun run test`, `bun run build`, `bun run test:browser`.
 - **Backend (`mcp/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.

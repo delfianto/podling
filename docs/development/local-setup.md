@@ -12,6 +12,8 @@ This guide covers installing dependencies, running the WebUI and Python HTTP gat
 ## Frozen installs
 
 ```sh
+just setup
+# Native equivalents:
 (cd webui && bun install --frozen-lockfile)
 (cd mcp && uv sync --locked --extra mcp)
 ```

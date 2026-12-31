@@ -41,13 +41,15 @@ The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mc
 - **Python** `3.12+` and **[`uv`](https://docs.astral.sh/uv/)**
 - **Playwright Chromium** for browser tests (`bunx playwright install --only-shell chromium`; add `--with-deps` on minimal Linux hosts)
 - **Docker** and **Compose v2+** for building or running the container image
-- **`just`** (optional; a root `justfile` is scheduled in the migration plan alongside native workspace commands)
+- **`just`** (optional task runner wrapping the native commands below via [`justfile`](justfile))
 
 ## Quick start
 
 ### Install dependencies
 
 ```sh
+just setup
+# Native equivalents:
 (cd webui && bun install --frozen-lockfile)
 (cd mcp && uv sync --locked --extra mcp)
 ```
@@ -111,6 +113,8 @@ Note the distinct URL environment variables:
 ## Verification and testing
 
 All automated suites run hermetically against temporary directories, fake HTTP workers, or Playwright-intercepted synthetic services. They never require GPUs, real datasets, credentials, or a running trainer.
+
+With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `just build`, or `just smoke <mcp|webui> <url> <secret-file>` (requires an explicit authorized target). Native workspace commands:
 
 ### WebUI gate
 
