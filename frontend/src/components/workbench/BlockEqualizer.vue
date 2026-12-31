@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { type StudioBlockItem } from "@/utils/block-layout";
-import { formatDecimal } from "@/utils";
+import { type StudioBlockItem } from "./block-layout";
+import { formatDecimal } from "@/shared/utils/format";
 
 defineProps<{ blocks: StudioBlockItem[] }>();
 const emit = defineEmits<{ change: [index: number, value: number] }>();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatLearnRate } from "@/utils";
+import { formatLearnRate } from "@/shared/utils/format";
 import { useComposerStore } from "@/stores/composer";
 
 import { useRecipe } from "@/composables/use-recipe";

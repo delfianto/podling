@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { type HistoricalRun } from "@/shared/types";
-import { formatLoss } from "@/utils";
+import { formatLoss } from "@/shared/utils/format";
 
 const props = defineProps<{ run: HistoricalRun }>();
 const curve = computed(() => props.run.curve ?? []);

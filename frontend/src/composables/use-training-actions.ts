@@ -1,4 +1,4 @@
-import { toPrimitiveString } from "@/utils";
+import { toPrimitiveString } from "@/shared/utils/format";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";

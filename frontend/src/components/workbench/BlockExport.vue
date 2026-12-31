@@ -5,7 +5,7 @@ import { toast } from "vue-sonner";
 import { apiPost } from "@/shared/api/client";
 import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
-import { type StudioBlockItem } from "@/utils/block-layout";
+import { type StudioBlockItem } from "./block-layout";
 const props = defineProps<{
   selectedLoraPath: string;
   family: string;

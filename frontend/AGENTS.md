@@ -8,7 +8,7 @@ This guide applies to the entire `frontend/` workspace, including browser tests 
 
 1. Read the request, inspect `git status -sb` and the relevant staged and unstaged diffs. Preserve edits already in the workspace, even in a file you need to change.
 2. Follow the interaction from the page through its components, reactive state, API client and response parser. Find the nearest tests. For a bug, reproduce it before changing the implementation.
-3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/components/shell/WorkspaceLayout.vue), [shared controls](src/components/common/index.ts), [theme](src/app.css) and [system store](src/stores/system.ts) before styling a page.
+3. Reuse the closest workspace pattern. Check [WorkspaceLayout](src/shared/layout/WorkspaceLayout.vue), [shared controls](src/shared/ui/index.ts), [theme](src/app.css) and [system store](src/stores/system.ts) before styling a page.
 4. Work in small, independently testable changes. Keep file moves separate from behavior changes. Leave unrelated formatting, configuration and local work alone.
 5. Run the checks below, inspect the result in the browser for UI changes, and report what you actually verified.
 
@@ -118,17 +118,17 @@ Use primitives from `@/components/common`. Extend the smallest suitable primitiv
 
 The workspace uses Vue 3 Composition API, strict TypeScript, Pinia, Vue Router, VueUse, Zod, Vite Plus, Bun, Oxlint, Oxfmt and Playwright. Read `package.json` and `bun.lock` for versions. The current map below remains valid until the corresponding move in `plan.md`.
 
-| Location                                                     | Owns                                                                                                                                         |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/App.vue`, `src/components/shell/`        | Router, bootstrap, authentication gate, visibility-aware polling, shared navigation and layout                                               |
-| `src/pages/`                                                 | Route-level composition, query state and coordination between regions                                                                        |
-| `src/components/<workspace>/`                                | Rendering, props, typed events and local interactions                                                                                        |
-| `src/composables/`                                           | Reactive behavior, request lifecycle, selection, input gestures and workspace actions                                                        |
-| `src/stores/`                                                | Cross-component or persistent session state. Composer drafts, live runs, schema, system preferences and plan overlays have different owners. |
-| `src/api/client.ts`, `src/api/schemas.ts`, `shared/types.ts` | HTTP behavior, runtime validation, normalization and TypeScript contracts                                                                    |
-| `src/utils/`                                                 | Pure calculations, layout, formatting and data transformations                                                                               |
-| `src/testing/`, colocated `*.spec.ts`, `browser/`            | Network test helpers, unit and integration tests, isolated production-browser workflows                                                      |
-| `server/`                                                    | Vite proxy and optional standalone HTTP server. The Docker image serves built assets through the Python gateway.                             |
+| Location                                                       | Owns                                                                                                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`, `src/App.vue`, `src/components/shell/`          | Router, bootstrap, authentication gate, visibility-aware polling, shared navigation and layout                                               |
+| `src/pages/`                                                   | Route-level composition, query state and coordination between regions                                                                        |
+| `src/components/<workspace>/`                                  | Rendering, props, typed events and local interactions                                                                                        |
+| `src/composables/`                                             | Reactive behavior, request lifecycle, selection, input gestures and workspace actions                                                        |
+| `src/stores/`                                                  | Cross-component or persistent session state. Composer drafts, live runs, schema, system preferences and plan overlays have different owners. |
+| `src/api/client.ts`, `src/api/schemas.ts`, `shared/types.ts`   | HTTP behavior, runtime validation, normalization and TypeScript contracts                                                                    |
+| `src/utils/`                                                   | Pure calculations, layout, formatting and data transformations                                                                               |
+| `src/shared/testing/`, colocated `*.spec.ts`, `tests/browser/` | Network test helpers, unit and integration tests, isolated production-browser workflows                                                      |
+| `server/`                                                      | Vite proxy and optional standalone HTTP server. The Docker image serves built assets through the Python gateway.                             |
 
 - Use `<script setup lang="ts">`, typed props, emits and models. Prefer derived `computed` state. Use watchers for effects and explicit resets. Keep one owner per piece of state. Avoid redundant watchers copying props to stores and back.
 - Give each module one reason to change. Separate file/network I/O, reactive orchestration, pure math and rendering. Extract a component for an independently meaningful region, a composable for lifecycle-bound behavior and a plain function for deterministic logic. Keep related code near the feature. Avoid oversized stores, catch-all utilities and one-line wrappers with no purpose.
@@ -166,7 +166,7 @@ bun run test:browser
 ```
 
 - The install steps are needed on setup or dependency changes. CI installs browser OS dependencies with `--with-deps`. `bun test` and `bun run test` exercise the same specs under Bun and Vitest respectively. Run both for code changes. `bun test --coverage` only measures modules loaded by Bun.
-- Rebuild before Playwright. It serves `dist/` with intercepted synthetic services and requires no GPU, credentials or running backend. Never let a test reach the operator’s worker or real datasets. Keep tests discoverable in both runners. For a new browser file use `browser/*.e2e.ts` and check `playwright.config.ts`.
+- Rebuild before Playwright. It serves `dist/` with intercepted synthetic services and requires no GPU, credentials or running backend. Never let a test reach the operator’s worker or real datasets. Keep tests discoverable in both runners. For a new browser file use `tests/browser/*.e2e.ts` and check `playwright.config.ts`.
 - Use `bun run dev --host 127.0.0.1 --port 8084 --strictPort` for manual local development when that port is available. Check existing sessions first. The dev proxy may reach real services. Use mocks for mutations and never start, stop, queue, overwrite or publish real work during verification.
 - For a regression, show the failing behavior before the fix and the passing assertion afterward. Prefer outcomes, payloads, absence of unwanted writes, cleanup and race conditions over implementation snapshots. Cover realistic success, empty, malformed, failure and late-response paths. Use deferred requests or observed state in place of arbitrary sleeps.
 - For visual changes, inspect affected screens at 1280×800 and 1440×900 in light and dark. Check a wide display, compact density with xlarge text, keyboard focus and a narrow viewport. For breakpoint-sensitive changes test both sides of 800px and 1280px. Check long names, loading, errors, empty data, disabled actions, dialog scroll and layout after resize.

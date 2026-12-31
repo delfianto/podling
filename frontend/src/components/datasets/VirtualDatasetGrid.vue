@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { type CaptionEntry } from "@/shared/types";
-import { type GridMode, gridLayout, gridRange } from "@/utils/dataset-grid";
+import { type GridMode, gridLayout, gridRange } from "./dataset-grid";
 
 const props = defineProps<{ items: CaptionEntry[]; mode: GridMode }>();
 const viewport = ref<HTMLElement>();

@@ -7,7 +7,7 @@ import SchemaFieldActions from "./SchemaFieldActions.vue";
 import SchemaCadence from "./SchemaCadence.vue";
 import SchemaBlocks from "./SchemaBlocks.vue";
 import SchemaChoice from "./SchemaChoice.vue";
-import { formatDecimal } from "@/utils";
+import { formatDecimal } from "@/shared/utils/format";
 import { useComposerStore } from "@/stores/composer";
 import { useSystemStore } from "@/stores/system";
 

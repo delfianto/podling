@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { effectScope, nextTick, ref, type EffectScope } from "vue";
-import { deferredResponse, intercept } from "@/testing/http";
+import { deferredResponse, intercept } from "@/shared/testing/http";
 import { useDatasetCaptions } from "./use-dataset-captions";
 
 let scope: EffectScope;

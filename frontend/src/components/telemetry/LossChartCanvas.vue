@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { type LossDataPoint } from "@/shared/types";
 import { BaseToggle } from "@/shared/ui";
-import { formatLearnRate } from "@/utils";
+import { formatLearnRate } from "@/shared/utils/format";
 
 const props = defineProps<{
   points: LossDataPoint[];

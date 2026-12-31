@@ -5,11 +5,12 @@ import { ArrowRight, RotateCcw, Plus, Cpu, Images, Eye, EyeOff } from "@lucide/v
 import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 import { useSchemaStore } from "@/stores/schema";
-import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/utils";
+import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
 import { type HistoricalRun } from "@/shared/types";
 import RecentRuns from "../RecentRuns.vue";
 import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
-import { apiGet, formatBytes, thumbUrl } from "@/shared/api/client";
+import { apiGet, thumbUrl } from "@/shared/api/client";
+import { formatBytes } from "@/shared/utils/format";
 
 defineProps<{
   sessionDismissed: boolean;

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Maximize, Minus, Plus, X } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
 import { useImageViewport } from "@/composables/use-image-viewport";
-import { formatDecimal } from "@/utils";
+import { formatDecimal } from "@/shared/utils/format";
 import DatasetImage from "./DatasetImage.vue";
 
 const props = defineProps<{ item: CaptionEntry; index: number; count: number }>();

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { deferredResponse, intercept } from "@/testing/http";
+import { deferredResponse, intercept } from "@/shared/testing/http";
 import { useComposerStore } from "./composer";
 import { useSchemaStore } from "./schema";
 

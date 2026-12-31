@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { intercept } from "@/testing/http";
+import { intercept } from "@/shared/testing/http";
 import {
   apiGet,
   apiPost,

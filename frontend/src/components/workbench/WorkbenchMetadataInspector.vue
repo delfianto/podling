@@ -2,9 +2,9 @@
 import { computed, ref, watch } from "vue";
 import { Copy, FileCode2, RefreshCw, Search } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { apiGet, formatBytes } from "@/shared/api/client";
+import { apiGet } from "@/shared/api/client";
+import { formatBytes, formatLearnRate } from "@/shared/utils/format";
 import { BaseBadge, BaseButton, BaseCard, BaseInput } from "@/shared/ui";
-import { formatLearnRate } from "@/utils";
 
 const props = defineProps<{ path: string }>();
 const metadataJson = ref<Record<string, unknown> | null>(null);

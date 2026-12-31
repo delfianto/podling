@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { LoaderCircle, ImageOff } from "@lucide/vue";
 import { mediaUrl, thumbUrl } from "@/shared/api/client";
 import { type CaptionEntry } from "@/shared/types";
-import { type Size } from "@/utils/image-viewport";
+import { type Size } from "./image-viewport";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ item: CaptionEntry }>();

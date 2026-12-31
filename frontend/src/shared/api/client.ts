@@ -146,15 +146,3 @@ export function downloadUrl(filePath: string): string {
 export function logStreamUrl(since: number): string {
   return buildBrowserApiUrl("/api/log", { since });
 }
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let idx = 0;
-  let val = bytes;
-  while (val >= 1024 && idx < units.length - 1) {
-    val /= 1024;
-    idx++;
-  }
-  return `${val.toFixed(idx >= 3 ? 1 : 0)} ${units[idx]}`;
-}

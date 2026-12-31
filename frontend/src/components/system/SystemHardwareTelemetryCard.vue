@@ -2,9 +2,9 @@
 import { computed } from "vue";
 import { Activity, Cpu, HardDrive, Layers } from "@lucide/vue";
 import { type GpuStatsResponse } from "@/shared/types";
-import { formatBytes } from "@/shared/api/client";
+import { formatBytes } from "@/shared/utils/format";
 import { BaseBadge, BaseCard } from "@/shared/ui";
-import { gpuVramPercent, resolveAvailableGpus } from "@/utils";
+import { gpuVramPercent, resolveAvailableGpus } from "@/shared/utils/hardware";
 
 const props = defineProps<{
   stats: GpuStatsResponse;

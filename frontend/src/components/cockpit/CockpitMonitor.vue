@@ -8,7 +8,7 @@ import LiveRunBanner from "@/components/cockpit/LiveRunBanner.vue";
 import LivePreviewDrawer from "@/components/telemetry/LivePreviewDrawer.vue";
 import LossChartCanvas from "@/components/telemetry/LossChartCanvas.vue";
 import SampleMatrixGrid from "@/components/telemetry/SampleMatrixGrid.vue";
-import { splitSamplePrompts } from "@/utils";
+import { splitSamplePrompts } from "@/shared/utils/format";
 const { inspectingHistoricalRun } = defineProps<{
   inspectingHistoricalRun: HistoricalRun | null;
   sessionDismissed: boolean;

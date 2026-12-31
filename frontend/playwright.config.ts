@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "browser",
+  testDir: "tests/browser",
   testMatch: "**/*.e2e.ts",
   use: {
     baseURL: "http://workspace.invalid",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { splitSamplePrompts } from "@/utils";
+import { splitSamplePrompts } from "@/shared/utils/format";
 import { useComposerStore } from "@/stores/composer";
 
 const composerStore = useComposerStore();

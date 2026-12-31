@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { useComposerStore } from "@/stores/composer";
 import { useRunStore } from "@/stores/run";
 import { useSystemStore } from "@/stores/system";
-import { evaluateVramHeadroom, resolveAvailableGpus } from "@/utils";
+import { evaluateVramHeadroom, resolveAvailableGpus } from "@/shared/utils/hardware";
 
 export function useTrainingDevice() {
   const composer = useComposerStore();

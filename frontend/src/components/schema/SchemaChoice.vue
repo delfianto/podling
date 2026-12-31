@@ -4,7 +4,7 @@ import { type SchemaRow } from "@/shared/types";
 import { ChevronDown } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal, PopoverAnchor } from "reka-ui";
 import { BaseButton, BaseInput, BaseSelect } from "@/shared/ui";
-import { formatDecimal } from "@/utils";
+import { formatDecimal } from "@/shared/utils/format";
 import { useComposerStore } from "@/stores/composer";
 const composerStore = useComposerStore();
 const showComboMenu = ref(false);

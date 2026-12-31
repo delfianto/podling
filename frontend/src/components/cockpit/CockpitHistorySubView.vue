@@ -3,8 +3,8 @@ import { computed, ref } from "vue";
 import { Activity, Copy, Search } from "@lucide/vue";
 import { type HistoricalRun } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
-import { formatDecimal, formatLearnRate, formatLoss } from "@/utils";
-import { runDuration, runMetrics } from "@/utils/run-history";
+import { formatDecimal, formatLearnRate, formatLoss } from "@/shared/utils/format";
+import { runDuration, runMetrics } from "./run-history";
 import RunLossTrend from "./RunLossTrend.vue";
 
 const props = defineProps<{ historicalRuns: HistoricalRun[] }>();
