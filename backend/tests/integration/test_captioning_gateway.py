@@ -209,7 +209,7 @@ class CaptioningGatewayIntegrationTests(unittest.TestCase):
         self.assertEqual(applied.json(), {"written": 1, "skipped": 0})
         self.assertEqual(
             (self.folder / "one.txt").read_text(encoding="utf-8"),
-            "purple square\n",
+            "shots, purple square\n",
         )
         repeated = self.client.post(
             f"/api/dataset-captioner/{job_id}/apply",

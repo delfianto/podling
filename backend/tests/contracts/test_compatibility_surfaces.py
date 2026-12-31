@@ -192,6 +192,7 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                     [
                         ("/api/v1/system/bundles", ["GET", "HEAD"]),
                         ("/api/v1/datasets/inspect", ["GET", "HEAD"]),
+                        ("/api/v1/datasets/entries", ["GET", "HEAD"]),
                         ("/api/v1/training/plan", ["POST"]),
                         ("/api/v1/captioning/options", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/latest", ["GET", "HEAD"]),
