@@ -32,7 +32,7 @@ MCP Client ────────────►│  MCP Server (:8083)       
 
 | Component | Owner | Responsibilities |
 | --- | --- | --- |
-| Browser SPA (`webui/`) | Podling | User workflows (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), draft-vs-live isolation, schema-driven forms, virtualized dataset grids, and client-side validation. |
+| Browser SPA (`frontend/`) | Podling | User workflows (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), draft-vs-live isolation, schema-driven forms, virtualized dataset grids, and client-side validation. |
 | HTTP Gateway (`fizgig_mcp.webui`) | Podling | Compiled asset delivery, CSRF meta injection, per-request stateless cookie proxying, SSE streaming, cached GPU/CPU telemetry enrichment, read-only local bundle inspection, and sole ownership of batch caption jobs (`CaptionJobs` -> `jobs.sqlite3`). |
 | MCP Companion (`fizgig_mcp.server` + `adapter.py`) | Podling | StreamableHTTP endpoint (`/mcp`) with Bearer auth and DNS-rebinding host checks, 28 named tools, loopback service login to the HTTP gateway, preflight plan validation, queue-hold checks, and atomic manual `set_caption` edits. |
 | Supervisor (`fizgig_mcp.supervise`) | Podling | Launches and reaps only the HTTP gateway and MCP companion as separate OS process groups. Terminates both groups if either exits. |
@@ -54,7 +54,7 @@ MCP Client ────────────►│  MCP Server (:8083)       
 
 1. **Browser sessions** flow through the HTTP gateway statelessly. `fizgig_mcp.webui` clears cookies on its shared `httpx.AsyncClient` before and after every upstream call so cookies never bleed between anonymous and authenticated browsers. `<meta name="fizgig-token">` is injected per HTML response and forwarded via `X-Fizgig-Token`.
 2. **MCP service authentication** uses constant-time `Authorization: Bearer <token>` (`FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE`) plus `FIZGIG_MCP_ALLOWED_HOSTS`. `FizgigAPI` performs its own loopback login to `FIZGIG_API_URL` (`127.0.0.1`, `localhost`, or `::1` only).
-3. **Local Vite development proxy** (`webui/server/fizgig-proxy.ts`) is loopback-only and reads credentials from environment or secret file solely for local host development. It is excluded from the production container image.
+3. **Local Vite development proxy** (`frontend/server/fizgig-proxy.ts`) is loopback-only and reads credentials from environment or secret file solely for local host development. It is excluded from the production container image.
 
 ## Cross-process coordination constraints
 

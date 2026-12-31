@@ -35,7 +35,7 @@ Datasets opens in **Review** with an image grid and a full-frame inspector. Use 
 ### Development Mode
 
 ```bash
-cd webui
+cd frontend
 # Uses VoidZero Vite+ launcher
 vp dev --host 0.0.0.0 --port 8084
 ```
@@ -45,7 +45,7 @@ Access the UI at `http://127.0.0.1:8084/`. The integrated BFF proxy automaticall
 ### Production Build & Preview
 
 ```bash
-cd webui
+cd frontend
 # Typecheck, check/fix code style, and build
 bun run typecheck
 bun run check:fix
@@ -66,7 +66,7 @@ vp preview --host 0.0.0.0 --port 8084
 ## Project Structure
 
 ```
-webui/
+frontend/
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts

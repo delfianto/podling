@@ -1,5 +1,5 @@
 > [!NOTE]
-> Historical document — initial schema-mapping proposal preserved for context. See [docs/features/workspaces-and-api.md](../features/workspaces-and-api.md) and [webui/AGENTS.md](../../webui/AGENTS.md) for current behavior.
+> Historical document — initial schema-mapping proposal preserved for context. See [docs/features/workspaces-and-api.md](../features/workspaces-and-api.md) and [frontend/AGENTS.md](../../frontend/AGENTS.md) for current behavior.
 
 # 06 — Field-by-Field Schema Mapping & Curated Layout Rules
 

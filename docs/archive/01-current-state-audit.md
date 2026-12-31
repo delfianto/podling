@@ -1,5 +1,5 @@
 > [!NOTE]
-> Historical document — early upstream audit preserved for context. See [docs/README.md](../README.md) and [webui/AGENTS.md](../../webui/AGENTS.md) for active guidance.
+> Historical document — early upstream audit preserved for context. See [docs/README.md](../README.md) and [frontend/AGENTS.md](../../frontend/AGENTS.md) for active guidance.
 
 # 01 — Current State Audit: Why Upstream Fizgig's UI Fails
 

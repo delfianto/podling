@@ -12,7 +12,7 @@ Podling consolidates training, data curation, checkpoint evaluation, and system 
 | `/workbench` | **Workbench** | Parametric block weight equalizer (`Block Studio`), epoch comparison (`LoRA Royale`), profiler, and safetensors metadata inspector (`?tool=metadata`). |
 | `/system` | **System** | Appearance, font scale, density, field explanations (`fizgig.ui.*`), GPU/CPU/storage telemetry, resolved paths, and read-only `fizgig_local` model bundle status. |
 
-See [../../webui/AGENTS.md](../../webui/AGENTS.md) for layout rules, theme tokens, keyboard shortcuts, and frontend correctness contracts.
+See [../../frontend/AGENTS.md](../../frontend/AGENTS.md) for layout rules, theme tokens, keyboard shortcuts, and frontend correctness contracts.
 
 ## Draft vs. live run isolation
 

@@ -32,7 +32,7 @@ The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mc
 
 | Workspace | Stack | Owns |
 | --- | --- | --- |
-| [`webui/`](webui/README.md) | Vue 3.5, VoidZero Vite+ (`vp`), TypeScript, Tailwind CSS v4, DaisyUI 5, Pinia 4, Playwright | Five-workspace UI (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), local dev BFF proxy, unit/integration specs, and synthetic Chromium workflows. |
+| [`frontend/`](frontend/README.md) | Vue 3.5, VoidZero Vite+ (`vp`), TypeScript, Tailwind CSS v4, DaisyUI 5, Pinia 4, Playwright | Five-workspace UI (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), local dev BFF proxy, unit/integration specs, and synthetic Chromium workflows. |
 | [`mcp/`](mcp/README.md) | Python 3.12+, `uv`, Starlette, Uvicorn, FastMCP (`mcp==2.3.0`), Pydantic, Pillow, PyYAML | `fizgig_mcp` (HTTP gateway, 28-tool MCP server, supervisor, caption job engine, read-only smoke probe) and `fizgig_local` (manifest catalog validator/applier and `FIZGIG_OFFLINE=1` network policy hook). |
 
 ## Prerequisites
@@ -50,7 +50,7 @@ The HTTP gateway and MCP companion run as separate OS processes under `fizgig_mc
 ```sh
 just setup
 # Native equivalents:
-(cd webui && bun install --frozen-lockfile)
+(cd frontend && bun install --frozen-lockfile)
 (cd mcp && uv sync --locked --extra mcp)
 ```
 
@@ -61,7 +61,7 @@ Start the Python HTTP gateway pointing at an authorized Fizgig upstream (no acti
 ```sh
 cd mcp
 FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
-FIZGIG_WEBUI_DIST=../webui/dist \
+FIZGIG_WEBUI_DIST=../frontend/dist \
 FIZGIG_WEBUI_HOST=127.0.0.1 \
 FIZGIG_WEBUI_PORT=8081 \
 uv run --locked --extra mcp python -m fizgig_mcp.webui
@@ -70,7 +70,7 @@ uv run --locked --extra mcp python -m fizgig_mcp.webui
 Run the Vite development server or preview server in a second shell:
 
 ```sh
-cd webui
+cd frontend
 bun run dev --host 127.0.0.1 --port 5173 --strictPort
 # Or serve the built bundle via Vite preview:
 bun run build && bun run preview --host 127.0.0.1 --port 8084 --strictPort
@@ -120,7 +120,7 @@ With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `j
 
 ```sh
 (
-  cd webui
+  cd frontend
   bun run check
   bun run typecheck
   bun test
@@ -146,7 +146,7 @@ With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `j
 
 - [Migration plan and compatibility register](plan.md)
 - [Repository engineering guide](AGENTS.md)
-- [WebUI engineering guide](webui/AGENTS.md) and [WebUI README](webui/README.md)
+- [WebUI engineering guide](frontend/AGENTS.md) and [WebUI README](frontend/README.md)
 - [Python & MCP engineering guide](mcp/AGENTS.md) and [Python README](mcp/README.md)
 - [Documentation index](docs/README.md)
 - [Dataset captioning and catalog configuration](config/README.md)

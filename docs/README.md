@@ -15,7 +15,7 @@ Active architecture, development, deployment, and feature documentation lives in
 ## Scoped engineering guides
 
 - [Repository guide](../AGENTS.md)
-- [WebUI engineering guide](../webui/AGENTS.md) and [WebUI README](../webui/README.md)
+- [WebUI engineering guide](../frontend/AGENTS.md) and [WebUI README](../frontend/README.md)
 - [Python & MCP engineering guide](../mcp/AGENTS.md) and [Python README](../mcp/README.md)
 - [Migration plan](../plan.md)
 - [Captioning and catalog configuration](../config/README.md)

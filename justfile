@@ -1,7 +1,7 @@
 # Podling task runner
 #
 # Prerequisites:
-#   - Bun >= 1.4.5 and Node.js >= 26.15 (native frontend: cd webui && bun ...)
+#   - Bun >= 1.4.5 and Node.js >= 26.15 (native frontend: cd frontend && bun ...)
 #   - Python >= 3.12 and uv (native backend: cd mcp && uv run --locked --extra mcp ...)
 #   - Playwright Chromium for `test-browser` (bunx playwright install --only-shell chromium)
 #   - Docker / Compose v2+ for container builds
@@ -15,7 +15,7 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-frontend_dir := "webui"
+frontend_dir := "frontend"
 backend_dir := "mcp"
 
 default:
@@ -45,7 +45,7 @@ dev:
     FIZGIG_API_URL="http://${backend_host}:${backend_port}" \
         bun --cwd {{frontend_dir}} run dev --host "$frontend_host" --port "$frontend_port" --strictPort
 
-# Run Vite dev server (native: cd webui && bun run dev --host 127.0.0.1 --port 5173 --strictPort)
+# Run Vite dev server (native: cd frontend && bun run dev --host 127.0.0.1 --port 5173 --strictPort)
 dev-frontend:
     cd {{frontend_dir}} && bun run dev --host "${WEBUI_DEV_HOST:-127.0.0.1}" --port "${WEBUI_DEV_PORT:-5173}" --strictPort
 

@@ -1,5 +1,5 @@
 > [!NOTE]
-> Historical document — the 64/72 px left icon rail layout proposed here is superseded by the horizontal header navigation documented in [webui/AGENTS.md](../../webui/AGENTS.md). See [docs/README.md](../README.md).
+> Historical document — the 64/72 px left icon rail layout proposed here is superseded by the horizontal header navigation documented in [frontend/AGENTS.md](../../frontend/AGENTS.md). See [docs/README.md](../README.md).
 
 # 03 — Layout Architecture & Workspace Specifications
 

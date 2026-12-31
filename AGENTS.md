@@ -4,13 +4,13 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 
 ## Scoped guides (single source of truth)
 
-- **WebUI (`webui/`):** Read [webui/AGENTS.md](webui/AGENTS.md) for all layout, Tailwind CSS v4, DaisyUI 5 theme, accessibility, reactive state, and frontend verification rules. Do not duplicate UI styling rules here.
+- **WebUI (`frontend/`):** Read [frontend/AGENTS.md](frontend/AGENTS.md) for all layout, Tailwind CSS v4, DaisyUI 5 theme, accessibility, reactive state, and frontend verification rules. Do not duplicate UI styling rules here.
 - **Python & MCP (`mcp/`):** Read [mcp/AGENTS.md](mcp/AGENTS.md) for the HTTP gateway, 28-tool MCP companion, process supervisor, caption jobs, offline catalog, and Python verification rules.
 - **Migration plan:** Track phased work, dependencies, compatibility constraints, and handoff evidence in [plan.md](plan.md).
 
 ## Cross-workspace ownership
 
-- **Podling** owns user workflows, the Vue WebUI (`webui/`), the Starlette HTTP gateway (`fizgig_mcp.webui`), MCP tool policy (`fizgig_mcp.server` and `fizgig_mcp.adapter`), declarative local catalog preflight (`fizgig_local`), and batch caption jobs (`fizgig_mcp.caption_jobs`).
+- **Podling** owns user workflows, the Vue WebUI (`frontend/`), the Starlette HTTP gateway (`fizgig_mcp.webui`), MCP tool policy (`fizgig_mcp.server` and `fizgig_mcp.adapter`), declarative local catalog preflight (`fizgig_local`), and batch caption jobs (`fizgig_mcp.caption_jobs`).
 - **Fizgig** is an external service owning active GPU training processes, model workers, and shared queue execution.
 - The HTTP gateway and MCP companion run as **separate OS processes** under `python -m fizgig_mcp.supervise`. Never assume an in-memory Python object, cache, or `asyncio.Lock` coordinates across both processes.
 - Keep **one writer** (`CaptionJobs` in the HTTP gateway) for `jobs.sqlite3`.
@@ -20,7 +20,7 @@ This guide sets cross-workspace rules, ownership boundaries, compatibility invar
 
 Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`, `just test-browser`, `just build`, `just coverage`, `just smoke <mcp|webui> <url> <secret-file>`) or native workspace commands from each workspace root:
 
-- **Frontend (`webui/`):** `bun install --frozen-lockfile`, `bun run check`, `bun run typecheck`, `bun test`, `bun run test`, `bun run build`, `bun run test:browser`.
+- **Frontend (`frontend/`):** `bun install --frozen-lockfile`, `bun run check`, `bun run typecheck`, `bun test`, `bun run test`, `bun run build`, `bun run test:browser`.
 - **Backend (`mcp/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.
 
 ## Deployment and compatibility invariants

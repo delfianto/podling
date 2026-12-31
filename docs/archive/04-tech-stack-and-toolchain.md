@@ -1,5 +1,5 @@
 > [!NOTE]
-> Historical document — early stack and `fizgig-docker/ui` directory draft preserved for context. See [docs/README.md](../README.md) and [webui/AGENTS.md](../../webui/AGENTS.md) for active paths and versions.
+> Historical document — early stack and `fizgig-docker/ui` directory draft preserved for context. See [docs/README.md](../README.md) and [frontend/AGENTS.md](../../frontend/AGENTS.md) for active paths and versions.
 
 # 04 — Tech Stack, VoidZero Toolchain & Frontend Architecture
 

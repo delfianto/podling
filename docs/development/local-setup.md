@@ -14,7 +14,7 @@ This guide covers installing dependencies, running the WebUI and Python HTTP gat
 ```sh
 just setup
 # Native equivalents:
-(cd webui && bun install --frozen-lockfile)
+(cd frontend && bun install --frozen-lockfile)
 (cd mcp && uv sync --locked --extra mcp)
 ```
 
@@ -27,7 +27,7 @@ Start the Python HTTP gateway pointed at an authorized Fizgig upstream (`FIZGIG_
 ```sh
 cd mcp
 FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
-FIZGIG_WEBUI_DIST=../webui/dist \
+FIZGIG_WEBUI_DIST=../frontend/dist \
 FIZGIG_WEBUI_HOST=127.0.0.1 \
 FIZGIG_WEBUI_PORT=8081 \
 uv run --locked --extra mcp python -m fizgig_mcp.webui
@@ -36,7 +36,7 @@ uv run --locked --extra mcp python -m fizgig_mcp.webui
 In a second terminal, run Vite dev (with HMR) or preview:
 
 ```sh
-cd webui
+cd frontend
 # Vite dev server (proxies /api/* to FIZGIG_API_URL, default http://127.0.0.1:8082)
 bun run dev --host 127.0.0.1 --port 5173 --strictPort
 
@@ -44,16 +44,16 @@ bun run dev --host 127.0.0.1 --port 5173 --strictPort
 bun run build && bun run preview --host 127.0.0.1 --port 8084 --strictPort
 ```
 
-The Vite dev proxy (`webui/server/fizgig-proxy.ts`) is strictly for local loopback development. It reads credentials from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE` (with host fallbacks `/srv/appdata/secret/fizgig_password` and `/run/secrets/FIZGIG_PASSWORD`). It is not used inside the production Docker image.
+The Vite dev proxy (`frontend/server/fizgig-proxy.ts`) is strictly for local loopback development. It reads credentials from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE` (with host fallbacks `/srv/appdata/secret/fizgig_password` and `/run/secrets/FIZGIG_PASSWORD`). It is not used inside the production Docker image.
 
 Never start, stop, queue, overwrite, or publish real training or captioning work during development verification.
 
 ## Verification gates
 
-### WebUI gate (`webui/`)
+### WebUI gate (`frontend/`)
 
 ```sh
-cd webui
+cd frontend
 bun run check
 bun run typecheck
 bun test
@@ -86,4 +86,4 @@ git checkout-index --all --prefix="$check_dir/"
 
 Run checks inside `$check_dir`, verify results, and remove `$check_dir` when finished.
 
-See [../architecture/overview.md](../architecture/overview.md), [../../webui/AGENTS.md](../../webui/AGENTS.md), and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for component-level contracts.
+See [../architecture/overview.md](../architecture/overview.md), [../../frontend/AGENTS.md](../../frontend/AGENTS.md), and [../../mcp/AGENTS.md](../../mcp/AGENTS.md) for component-level contracts.

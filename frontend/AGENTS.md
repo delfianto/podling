@@ -1,6 +1,6 @@
 # Podling WebUI engineering guide
 
-This guide applies to the entire `webui/` workspace, including browser tests and the development proxy. Carry it with the workspace if it moves to `frontend/`. The [repository plan](../plan.md) tracks proposed moves. Use paths that exist in the current checkout. A normal feature task does not authorize a repository migration.
+This guide applies to the entire `frontend/` workspace, including browser tests and the development proxy. The [repository plan](../plan.md) tracks proposed moves. Use paths that exist in the current checkout. A normal feature task does not authorize a repository migration.
 
 [Layout](#layout-and-scroll-ownership) · [Theme](#theme-and-typography) · [Tailwind](#tailwind-and-css-correctness) · [Code](#code-ownership-clarity-and-hygiene) · [Correctness](#correctness-contracts) · [Checks](#verification-and-delivery)
 
