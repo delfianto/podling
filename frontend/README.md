@@ -34,25 +34,29 @@ Datasets opens in **Review** with an image grid and a full-frame inspector. Use 
 
 ### Development Mode
 
+Use `just dev` from the repository root to start the Python HTTP gateway (`127.0.0.1:8081`) and Vite dev server (`127.0.0.1:5173`) together, or run Vite against an already running Python gateway (`FIZGIG_API_URL`, default `http://127.0.0.1:8082`):
+
 ```bash
 cd frontend
-# Uses VoidZero Vite+ launcher
-vp dev --host 0.0.0.0 --port 8084
+FIZGIG_API_URL=http://127.0.0.1:8081 bun run dev --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Access the UI at `http://127.0.0.1:8084/`. The integrated BFF proxy automatically handles session authentication against the running Fizgig container (`http://127.0.0.1:8082`), reading the password from `/srv/appdata/secret/fizgig_password`.
+The Vite dev plugin (`server/fizgig-proxy.ts`) forwards `/api/*`, `/ui-api/*`, and HTML CSRF `<meta name="fizgig-token">` bootstrap statelessly per browser session to the Python gateway (no shared cookies, telemetry, or catalog code runs in Node). Optional loopback-only auto-login is disabled by default; set `PODLING_DEV_AUTOLOGIN=1` only on loopback binds.
 
 ### Production Build & Preview
 
+For production-identical local serving, run the Python gateway with `FIZGIG_WEBUI_DIST=../frontend/dist` (`python -m podling.api.app`). For local Node/Bun preview forwarding to a running Python gateway:
+
 ```bash
 cd frontend
-# Typecheck, check/fix code style, and build
 bun run typecheck
 bun run check:fix
 bun run build
 
-# Preview production build
-vp preview --host 0.0.0.0 --port 8084
+# Vite preview or standalone preview server forwarding to FIZGIG_API_URL
+bun run preview --host 127.0.0.1 --port 8084 --strictPort
+# or:
+bun run start
 ```
 
 ## Workspaces & Keyboard Shortcuts
@@ -74,7 +78,8 @@ frontend/
 ├── .oxlintrc.json
 ├── .oxfmtrc.json
 ├── server/
-│   └── fizgig-proxy.ts     # Loopback-only Vite dev proxy & local catalog resolver
+│   ├── fizgig-proxy.ts     # Stateless loopback dev/preview forwarder + HTML CSRF bootstrap
+│   └── prod-server.ts      # Local standalone dist preview forwarding to Python gateway
 ├── tests/
 │   ├── architecture-boundaries.spec.ts
 │   ├── contract-fixtures.spec.ts

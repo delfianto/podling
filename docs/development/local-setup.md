@@ -44,7 +44,7 @@ bun run dev --host 127.0.0.1 --port 5173 --strictPort
 bun run build && bun run preview --host 127.0.0.1 --port 8084 --strictPort
 ```
 
-The Vite dev proxy (`frontend/server/fizgig-proxy.ts`) is strictly for local loopback development. It reads credentials from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE` (with host fallbacks `/srv/appdata/secret/fizgig_password` and `/run/secrets/FIZGIG_PASSWORD`). It is not used inside the production Docker image.
+The Vite dev plugin (`frontend/server/fizgig-proxy.ts`) and local preview server (`frontend/server/prod-server.ts`, invoked via `bun run start`) forward `/api/*`, `/ui-api/*`, and HTML CSRF `<meta name="fizgig-token">` bootstrap statelessly per browser session to the Python HTTP gateway (`FIZGIG_API_URL`). Duplicate Node telemetry, catalog, preference, and shared-session auth code have been retired. Optional auto-login (`PODLING_DEV_AUTOLOGIN=1`) is disabled by default and restricted strictly to loopback binds and loopback clients. Production containers serve `dist/` exclusively through Python with no Node process at runtime.
 
 Never start, stop, queue, overwrite, or publish real training or captioning work during development verification.
 

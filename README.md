@@ -92,7 +92,7 @@ docker build --tag podling:local .
 | HTTP Gateway (container) | `0.0.0.0:8081` | Browser session cookie + `X-Fizgig-Token` CSRF meta tag | Serves SPA, `/api/v1/*`, `/api/*`, `/ui-api/local/bundles`, and `/api/dataset-captioner/*`. |
 | HTTP Gateway (common host mapping) | `127.0.0.1:8082` | Same as above | Commonly mapped `127.0.0.1:8082->8081/tcp` on the host. |
 | MCP Server (`/mcp`, `/health`) | `0.0.0.0:8083` | `Authorization: Bearer <FIZGIG_PASSWORD>` + `FIZGIG_MCP_ALLOWED_HOSTS` | `/health` is unauthenticated; all `/mcp` requests require Bearer auth and DNS-rebinding host validation. |
-| Vite dev / preview (local) | `127.0.0.1:5173` / `127.0.0.1:8084` | Dev proxy reads password from env or secret file | Loopback only; uses `FIZGIG_API_URL` (default `http://127.0.0.1:8082`). |
+| Vite dev / preview (local) | `127.0.0.1:5173` / `127.0.0.1:8084` | Stateless per-browser forwarding to Python gateway (opt-in loopback-only `PODLING_DEV_AUTOLOGIN=1`) | Loopback only; uses `FIZGIG_API_URL` (default `http://127.0.0.1:8082`, or `http://127.0.0.1:8081` under `just dev`). |
 | Private `llama.rs` daemon (optional) | `127.0.0.1:8094` | Loopback only | Started per caption job when `FIZGIG_CAPTION_CONFIG` is set without `FIZGIG_CAPTION_URL`. |
 
 Note the distinct URL environment variables:
