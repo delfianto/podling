@@ -3,11 +3,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useRunStore } from "@/stores/run";
-import WorkbenchBlockProfiler from "@/components/workbench/WorkbenchBlockProfiler.vue";
-import WorkbenchBlockStudio from "@/components/workbench/WorkbenchBlockStudio.vue";
-import WorkbenchHeaderBar from "@/components/workbench/WorkbenchHeaderBar.vue";
-import WorkbenchLoraRoyale from "@/components/workbench/WorkbenchLoraRoyale.vue";
-import WorkbenchMetadataInspector from "@/components/workbench/WorkbenchMetadataInspector.vue";
+import WorkbenchBlockProfiler from "./profiler/WorkbenchBlockProfiler.vue";
+import WorkbenchBlockStudio from "./block-studio/WorkbenchBlockStudio.vue";
+import WorkbenchHeaderBar from "./shared/WorkbenchHeaderBar.vue";
+import WorkbenchLoraRoyale from "./royale/WorkbenchLoraRoyale.vue";
+import WorkbenchMetadataInspector from "./metadata/WorkbenchMetadataInspector.vue";
 
 const runStore = useRunStore();
 const activeTool = useWorkspaceTab("tool", ["studio", "royale", "profiler", "metadata"]);

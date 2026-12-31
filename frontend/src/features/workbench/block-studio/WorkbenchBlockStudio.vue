@@ -2,7 +2,7 @@
 import { toRef } from "vue";
 import { RotateCcw, Sparkles } from "@lucide/vue";
 import { BaseBadge, BaseButton } from "@/shared/ui";
-import { useBlockWeights } from "@/composables/use-block-weights";
+import { useBlockWeights } from "./use-block-weights";
 import { formatDecimal } from "@/shared/utils/format";
 import BlockEqualizer from "./BlockEqualizer.vue";
 import BlockExport from "./BlockExport.vue";

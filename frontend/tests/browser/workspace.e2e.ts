@@ -298,8 +298,18 @@ test("workbench exports the selected source with server block IDs and resets on 
       state: { primary: "/output/alpha.safetensors", family: "krea2", blocks: { layer_4: 1.25 } },
     },
   });
+  const overwrite = page.getByRole("switch", { name: "Allow overwriting existing file" });
+  await overwrite.click();
+  await expect(overwrite).toBeChecked();
   await page.getByLabel("Target LoRA").selectOption("/output/beta.safetensors");
   await expect(weight).toHaveValue("1");
+  await expect(overwrite).not.toBeChecked();
+  await page.getByRole("button", { name: "Profiler" }).click();
+  await expect(page).toHaveURL(/tool=profiler/);
+  await expect(page.getByRole("heading", { name: "Block profiler" })).toBeVisible();
+  await page.getByRole("button", { name: "Metadata" }).click();
+  await expect(page).toHaveURL(/tool=metadata/);
+  await expect(page.getByLabel("Target LoRA")).toHaveValue("/output/beta.safetensors");
 });
 
 test("a rejected login stays on the gate until the session is established", async ({

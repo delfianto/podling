@@ -4,9 +4,9 @@ import { Loader2, Play, Square, Trophy } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type CheckpointItem } from "@/shared/types";
 import { apiGet, apiPost } from "@/shared/api/client";
-import { royaleImageUrl } from "./workbench-urls";
+import { royaleImageUrl } from "../shared/workbench-urls";
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect } from "@/shared/ui";
-import { useWorkbenchStatus } from "@/composables/use-workbench-status";
+import { useWorkbenchStatus } from "../shared/use-workbench-status";
 import { useRunStore } from "@/stores/run";
 
 defineProps<{

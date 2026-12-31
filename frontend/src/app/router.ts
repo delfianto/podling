@@ -16,7 +16,7 @@ export function createAppRouter(): Router {
       {
         path: "/workbench",
         name: "workbench",
-        component: () => import("@/pages/WorkbenchPage.vue"),
+        component: () => import("@/features/workbench/WorkbenchPage.vue"),
       },
       { path: "/system", name: "system", component: () => import("@/pages/SystemPage.vue") },
     ],

@@ -6,7 +6,7 @@ import {
   type StudioLayoutResponse,
   type StudioBlockItem,
   type StudioCategoryMaster,
-} from "@/components/workbench/block-layout";
+} from "./block-layout";
 
 export function useBlockWeights(path: Ref<string>) {
   const composer = useComposerStore();
