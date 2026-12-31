@@ -30,7 +30,7 @@ import fizgig_mcp.supervise as legacy_supervise
 import fizgig_mcp.webui as legacy_webui
 import podling.api.app as gateway_app
 import podling.caption_jobs as podling_caption_jobs
-import podling.domains.captioning as podling_captioning
+import podling.domains as podling_domains
 import podling.domains.captioning.service as podling_caption_service
 import podling.domains.catalog.catalog as podling_catalog
 import podling.integrations.fizgig.client as podling_client
@@ -218,10 +218,10 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(exc.exception.code, 0)
             self.assertIn(expected, buf.getvalue())
 
-    def test_captioning_domain_does_not_import_transport_layers(self) -> None:
+    def test_domains_do_not_import_transport_layers(self) -> None:
         forbidden = {"starlette", "mcp"}
         for info in pkgutil.walk_packages(
-            podling_captioning.__path__, prefix=f"{podling_captioning.__name__}."
+            podling_domains.__path__, prefix=f"{podling_domains.__name__}."
         ):
             module = __import__(info.name, fromlist=["*"])
             source = Path(module.__file__ or "").read_text(encoding="utf-8")

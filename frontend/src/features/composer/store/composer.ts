@@ -32,6 +32,16 @@ export function deepClone<T>(obj: T): T {
   }
 }
 
+export function stripInternalControlKeys(values: Record<string, unknown>): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (!key.startsWith("__")) {
+      clean[key] = val;
+    }
+  }
+  return clean;
+}
+
 function canonicalizeJson(val: unknown): string {
   if (val === null || typeof val !== "object") {
     return JSON.stringify(val);
@@ -230,10 +240,10 @@ export const useComposerStore = defineStore("composer", () => {
       if (selection !== id) return;
       // Preserve user's LoRA name if already typed
       const existingLoraName = draftValues.value.LORA_NAME;
-      const merged = {
+      const merged = stripInternalControlKeys({
         ...base,
         ...res.values,
-      };
+      });
       if (
         typeof existingLoraName === "string" &&
         existingLoraName.trim() !== "" &&
@@ -316,7 +326,7 @@ export const useComposerStore = defineStore("composer", () => {
   function submission() {
     return {
       family: family.value,
-      values: draftValues.value,
+      values: stripInternalControlKeys(draftValues.value),
       image_folder: imageFolder.value,
       cuda_device: String(selectedGpuIndex.value),
     };
@@ -455,7 +465,7 @@ export const useComposerStore = defineStore("composer", () => {
     family.value = run.family;
     imageFolder.value = run.image_folder || imageFolder.value;
     const defaults = schemaStore.buildDefaults(run.family);
-    const merged = { ...defaults, ...run.values };
+    const merged = stripInternalControlKeys({ ...defaults, ...run.values });
     baselineValues.value = deepClone(merged);
     draftValues.value = deepClone(merged);
     presetName.value = "Cloned from " + run.lora;

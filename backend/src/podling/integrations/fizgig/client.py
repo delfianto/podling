@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -15,17 +14,39 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from podling.core.errors import PodlingError
 from podling.core.redaction import redact
+from podling.domains.training.models import TrainingDomainError, TrainingPlanRequest
+from podling.domains.training.service import TrainingDomainService
 
 from .authentication import (
     FizgigServiceAuth,
     append_upstream_cookies,
     send_stateless_browser_request,
 )
-from .schemas import MAX_BYTES, Json, validate_upstream_plan_response
+from .schemas import MAX_BYTES, Json
 
 
 class FizgigClientError(PodlingError):
     """Error raised when communicating with or validating responses from Fizgig."""
+
+
+class _FizgigTrainingPort:
+    def __init__(self, api: FizgigAPI) -> None:
+        self._api = api
+
+    async def fetch_schema(self) -> dict[str, Any]:
+        return await self._api.request("schema")
+
+    async def fetch_run(self) -> dict[str, Any]:
+        return await self._api.request("run")
+
+    async def request_plan(self, payload: dict[str, Any]) -> Any:
+        return await self._api.request("plan", payload)
+
+    async def dispatch_start(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._api.request("start", payload)
+
+    async def dispatch_queue_add(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._api.request("queue/add", payload)
 
 
 class FizgigAPI:
@@ -36,6 +57,7 @@ class FizgigAPI:
         self.password = password
         self.auth = FizgigServiceAuth(http, password)
         self.mutation_lock = asyncio.Lock()
+        self.training = TrainingDomainService(_FizgigTrainingPort(self))
 
     @property
     def token(self) -> str:
@@ -97,64 +119,23 @@ class FizgigAPI:
         raise FizgigClientError("Fizgig authentication failed")
 
     async def plan(self, family: str, values: Json, image_folder: str) -> Any:
-        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets")).resolve()
-        folder = Path(image_folder).resolve()
-        if (
-            not folder.is_relative_to(datasets)
-            or folder == datasets
-            or not folder.is_dir()
-        ):
-            raise FizgigClientError(
-                "Training images must be an existing folder below /datasets"
-            )
-        if not values.get("LORA_NAME") or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", str(values["LORA_NAME"])
-        ):
-            raise FizgigClientError(
-                "Supply a LoRA name starting with a letter/digit and containing only letters, digits, _, . or -"
-            )
-        out = Path(
-            str(values.get("LORA_OUTPUT_DIR") or "/workspace/output_loras")
-        ).resolve()
+        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
         output_root = Path(
             os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-        ).resolve()
-        if not out.is_relative_to(output_root):
-            raise FizgigClientError(
-                "Training outputs must stay within the Fizgig output root"
-            )
-        if any(str(k).startswith("__") for k in values):
-            raise FizgigClientError("Internal run-control fields cannot be supplied")
-        if self.password in json.dumps(values):
-            raise FizgigClientError("Configuration must not contain credentials")
-        schema = await self.request("schema")
-        desc = next((f for f in schema["families"] if f["key"] == family), None)
-        if desc is None:
-            raise FizgigClientError("Unknown Fizgig family; read get_family first")
-        allowed = {
-            r["key"]
-            for s in desc["form"]["sections"]
-            for r in s["rows"]
-            if r and "key" in r
-        }
-        if set(values) - allowed:
-            raise FizgigClientError(
-                "Configuration contains fields outside the selected family's form"
-            )
-        result = await self.request(
-            "plan", {"family": family, "values": values, "image_folder": str(folder)}
+        )
+        req = TrainingPlanRequest(
+            family=family, values=values, image_folder=image_folder
         )
         try:
-            validated = validate_upstream_plan_response(result)
-        except ValueError as exc:
+            normalized, folder = await self.training.prepare_plan(
+                req,
+                datasets_root=datasets,
+                output_root=output_root,
+                secret=self.password,
+            )
+        except TrainingDomainError as exc:
             raise FizgigClientError(str(exc)) from None
-        return {
-            **validated,
-            "family": family,
-            "values": values,
-            "image_folder": str(folder),
-            "submitted": False,
-        }
+        return normalized.to_mcp_dict(req, resolved_folder=str(folder), submitted=False)
 
 
 async def proxy_sse_stream(

@@ -10,6 +10,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from podling.domains.telemetry.collector import extract_accepted_cuda_device
+from podling.domains.training.models import TrainingValidationError
+from podling.domains.training.validation import normalize_plan_response
 from podling.integrations.fizgig.client import proxy_http_exchange, proxy_sse_stream
 
 from ..dependencies import GatewayDependencies
@@ -57,6 +59,26 @@ def build_proxy_api_handler(
             saved_cuda = extract_accepted_cuda_device(content_bytes, body, method)
             if saved_cuda is not None:
                 deps.telemetry.active_cuda_device = saved_cuda
+
+        if (
+            target_path == "/api/plan"
+            and method == "POST"
+            and upstream_res.status_code == 200
+        ):
+            try:
+                plan_payload = json.loads(content_bytes)
+                normalized = normalize_plan_response(plan_payload)
+            except (ValueError, UnicodeError, TrainingValidationError) as exc:
+                return JSONResponse(
+                    {
+                        "error": str(exc)
+                        if isinstance(exc, TrainingValidationError)
+                        else "Invalid training plan response"
+                    },
+                    status_code=502,
+                )
+            content_bytes = json.dumps(normalized.to_dict()).encode("utf-8")
+            res_headers["content-type"] = "application/json"
 
         if target_path == "/api/stats" and upstream_res.status_code == 200:
             with contextlib.suppress(ValueError, TypeError):
