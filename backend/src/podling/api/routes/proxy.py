@@ -20,10 +20,14 @@ from podling.domains.training.validation import (
     classify_mutation_response,
     normalize_plan_response,
 )
-from podling.integrations.fizgig.client import proxy_http_exchange, proxy_sse_stream
 
 from ..dependencies import GatewayDependencies
-from ..middleware.session import append_upstream_cookies, forwarded_headers
+from ..middleware.session import (
+    append_upstream_cookies,
+    forwarded_headers,
+    proxy_http_exchange,
+    proxy_sse_stream,
+)
 
 
 def build_proxy_api_handler(

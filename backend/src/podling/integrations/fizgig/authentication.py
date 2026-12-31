@@ -1,12 +1,10 @@
-"""Strict separation between stateless browser sessions and MCP service login."""
+"""Transport-independent stateless request helper and MCP service authentication."""
 
 from __future__ import annotations
 
 import asyncio
 
 import httpx2 as httpx
-from starlette.requests import Request
-from starlette.responses import Response
 
 from .schemas import extract_csrf_token
 
@@ -17,22 +15,6 @@ ALLOWED_FORWARD_HEADERS = (
     "accept",
     "last-event-id",
 )
-
-
-def forwarded_browser_headers(request: Request) -> dict[str, str]:
-    """Copy only allowed browser session and stream-resume headers upstream."""
-    out: dict[str, str] = {}
-    for name in ALLOWED_FORWARD_HEADERS:
-        val = request.headers.get(name)
-        if val:
-            out[name] = val
-    return out
-
-
-def append_upstream_cookies(response: Response, upstream: httpx.Response) -> None:
-    """Preserve multiple Set-Cookie headers returned by upstream."""
-    for cookie in upstream.headers.get_list("set-cookie"):
-        response.headers.append("set-cookie", cookie)
 
 
 async def send_stateless_browser_request(

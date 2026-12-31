@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const FRONTEND_ROOT = path.resolve(import.meta.dirname, "..");
 const SRC_ROOT = path.join(FRONTEND_ROOT, "src");
 const SHARED_ROOT = path.join(SRC_ROOT, "shared");
+const CONTRACTS_ROOT = path.join(SRC_ROOT, "contracts");
 const FEATURES_ROOT = path.join(SRC_ROOT, "features");
 
 const IMPORT_RE = /\b(?:import|export)\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']/g;
@@ -145,6 +146,20 @@ describe("frontend architecture boundaries", () => {
       visit(feature, []);
     }
     expect(cycles).toEqual([]);
+  });
+
+  it("keeps src/contracts independent of features, app shell, and Pinia stores", () => {
+    const violations: string[] = [];
+    for (const file of collectSourceFiles(CONTRACTS_ROOT)) {
+      const content = fs.readFileSync(file, "utf8");
+      const relFile = path.relative(FRONTEND_ROOT, file);
+      for (const spec of extractSpecifiers(content)) {
+        if (spec === "pinia" || spec.startsWith("@/features") || spec.startsWith("@/app")) {
+          violations.push(`${relFile}: forbidden import "${spec}"`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
   });
 
   it("leaves no source files in obsolete legacy directories", () => {
