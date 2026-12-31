@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { type SchemaRow } from "@shared/types";
+import { type SchemaRow } from "@/shared/types";
 import { ChevronDown } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal, PopoverAnchor } from "reka-ui";
 import { BaseButton, BaseInput, BaseSelect } from "@/shared/ui";

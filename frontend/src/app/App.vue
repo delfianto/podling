@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
-import { ApiError, apiGet, setUnauthorizedHandler } from "@/api/client";
+import { ApiError, apiGet, setUnauthorizedHandler } from "@/shared/api/client";
 import AppHeader from "./AppHeader.vue";
 import LoginGateScreen from "./LoginGateScreen.vue";
 

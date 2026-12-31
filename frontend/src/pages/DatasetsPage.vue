@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, RefreshCw, LayoutGrid, List, Scissors } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { type DatasetSummary } from "@shared/types";
+import { type DatasetSummary } from "@/shared/types";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
 import { useWorkspaceTab } from "@/shared/navigation/use-workspace-tab";
 import { useDatasetCaptions } from "@/composables/use-dataset-captions";

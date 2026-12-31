@@ -1,8 +1,8 @@
 import { onScopeDispose, ref, watch, type Ref } from "vue";
 import { toast } from "vue-sonner";
-import { type CaptionEntry } from "@shared/types";
-import { apiGet, apiPost } from "@/api/client";
-import { parseCaptionEntriesResponse } from "@/api/schemas";
+import { type CaptionEntry } from "@/shared/types";
+import { apiGet, apiPost } from "@/shared/api/client";
+import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
 import { useSchemaStore } from "@/stores/schema";
 
 export function useDatasetCaptions(selectedFolder: Ref<string>) {

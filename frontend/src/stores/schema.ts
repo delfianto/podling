@@ -5,9 +5,9 @@ import {
   type FamilyDescription,
   type SchemaResponse,
   type SchemaRow,
-} from "@shared/types";
-import { apiGet } from "@/api/client";
-import { parseDatasetsResponse } from "@/api/schemas";
+} from "@/shared/types";
+import { apiGet } from "@/shared/api/client";
+import { parseDatasetsResponse } from "@/shared/api/datasets";
 
 export const SUPPRESSED_KEYS = new Set([
   "__SAMPLE_LIVE",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { type SchemaRow } from "@shared/types";
+import { type SchemaRow } from "@/shared/types";
 import { Info } from "@lucide/vue";
 import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
 import SchemaFieldActions from "./SchemaFieldActions.vue";

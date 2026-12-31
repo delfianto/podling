@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { formatLoss } from "@/utils";
 
 const props = defineProps<{ run: HistoricalRun }>();

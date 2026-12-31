@@ -1,4 +1,4 @@
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 
 export function runDuration(run: HistoricalRun): string {
   const end = run.ended_at ?? run.finished_at;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Activity, Download, FileCode2, RefreshCw, Sliders, Trophy } from "@lucide/vue";
-import { type CheckpointItem } from "@shared/types";
-import { downloadUrl } from "@/api/client";
+import { type CheckpointItem } from "@/shared/types";
+import { downloadUrl } from "@/shared/api/client";
 import { BaseButton, BasePillGroup, BaseSelect } from "@/shared/ui";
 
 defineProps<{

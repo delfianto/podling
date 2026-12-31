@@ -1,7 +1,7 @@
 import { ref, watch, onMounted, onScopeDispose, type Ref } from "vue";
 import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
-import { apiGet, apiPost } from "@/api/client";
+import { apiGet, apiPost } from "@/shared/api/client";
 interface PrepOptionsResponse {
   modes: string[];
   megapixels: Array<string | number>;

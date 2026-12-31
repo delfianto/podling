@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ArrowRight, History } from "@lucide/vue";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
 import RunLossTrend from "./RunLossTrend.vue";
 

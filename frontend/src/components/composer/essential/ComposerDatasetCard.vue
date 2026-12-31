@@ -11,7 +11,7 @@ import {
   Wand2,
 } from "@lucide/vue";
 import { useTrainingDataset } from "@/composables/use-training-dataset";
-import { thumbUrl } from "@/api/client";
+import { thumbUrl } from "@/shared/api/client";
 import { BaseButton, BaseInput } from "@/shared/ui";
 import { useComposerStore } from "@/stores/composer";
 import { useSchemaStore } from "@/stores/schema";

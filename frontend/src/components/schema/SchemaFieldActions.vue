@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { type SchemaRow } from "@shared/types";
+import { type SchemaRow } from "@/shared/types";
 import { HelpCircle, RotateCcw, X } from "@lucide/vue";
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent, PopoverClose } from "reka-ui";
 import { BaseButton } from "@/shared/ui";

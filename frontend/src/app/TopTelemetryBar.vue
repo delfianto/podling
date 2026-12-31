@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from "reka-ui";
 import { ChevronDown, Cpu } from "@lucide/vue";
 import { BaseButton } from "@/shared/ui";
-import { formatBytes } from "@/api/client";
+import { formatBytes } from "@/shared/api/client";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/utils";
 import { useRunStore } from "@/stores/run";
 const run = useRunStore();

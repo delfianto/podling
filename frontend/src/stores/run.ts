@@ -7,14 +7,14 @@ import {
   type LiveRunResponse,
   type LossDataPoint,
   type SampleItem,
-} from "@shared/types";
-import { apiGet, apiPost, logStreamUrl } from "@/api/client";
+} from "@/shared/types";
+import { apiGet, apiPost, logStreamUrl } from "@/shared/api/client";
 import {
   parseCheckpointsResponse,
   parseHistoricalRunsResponse,
   parseLossResponse,
   parseSamplesResponse,
-} from "@/api/schemas";
+} from "./run-schemas";
 
 // Keep the last successful refresh only while the same resource is selected.
 function monitorRequest(clear: () => void) {

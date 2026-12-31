@@ -13,8 +13,8 @@ import {
   PanelRightOpen,
   Sparkles,
 } from "@lucide/vue";
-import { type SampleItem } from "@shared/types";
-import { mediaUrl, thumbUrl } from "@/api/client";
+import { type SampleItem } from "@/shared/types";
+import { mediaUrl, thumbUrl } from "@/shared/api/client";
 import { BaseButton, BaseModal, BasePillGroup } from "@/shared/ui";
 
 const props = defineProps<{

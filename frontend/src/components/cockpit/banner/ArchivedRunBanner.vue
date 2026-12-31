@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy, History, RotateCcw } from "@lucide/vue";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
 
 defineProps<{

@@ -1,5 +1,5 @@
 import { computed, ref, watch } from "vue";
-import { type SchemaRow, type SchemaSection } from "@shared/types";
+import { type SchemaRow, type SchemaSection } from "@/shared/types";
 import { useComposerStore } from "@/stores/composer";
 import { SUPPRESSED_KEYS } from "@/stores/schema";
 export function useExpertSections() {

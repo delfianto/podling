@@ -1,7 +1,7 @@
 import { ref, watch } from "vue";
 import { defineStore } from "pinia";
-import { type LocalBundlesResponse } from "@shared/types";
-import { apiGet, apiPost } from "@/api/client";
+import { type LocalBundlesResponse } from "@/shared/types";
+import { apiGet, apiPost } from "@/shared/api/client";
 
 export type Appearance = "light" | "dark";
 export type UiDensity = "default" | "compact";

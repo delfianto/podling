@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { useRunStore } from "@/stores/run";
 import ActiveTrainingBanner from "./banner/ActiveTrainingBanner.vue";
 import ArchivedRunBanner from "./banner/ArchivedRunBanner.vue";

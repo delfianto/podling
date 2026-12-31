@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
-import { type CaptionEntry } from "@shared/types";
+import { type CaptionEntry } from "@/shared/types";
 import { type GridMode, gridLayout, gridRange } from "@/utils/dataset-grid";
 
 const props = defineProps<{ items: CaptionEntry[]; mode: GridMode }>();

@@ -1,4 +1,4 @@
-import { type GpuStatsResponse } from "@shared/types";
+import { type GpuStatsResponse } from "@/shared/types";
 
 const BYTES_PER_GB = 1024 * 1024 * 1024;
 const SYSTEM_VRAM_RESERVE_GB = 0.8;

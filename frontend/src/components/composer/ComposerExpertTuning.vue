@@ -4,7 +4,7 @@ import { Search } from "@lucide/vue";
 import { BaseInput, BaseButton } from "@/shared/ui";
 import SchemaField from "@/components/schema/SchemaField.vue";
 import { useExpertSections } from "@/composables/use-expert-sections";
-import { type SchemaRow } from "@shared/types";
+import { type SchemaRow } from "@/shared/types";
 import { useComposerStore } from "@/stores/composer";
 
 const composer = useComposerStore();

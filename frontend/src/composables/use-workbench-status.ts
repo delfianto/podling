@@ -1,6 +1,6 @@
 import { computed, onMounted, shallowRef, watch } from "vue";
 import { useIntervalFn } from "@vueuse/core";
-import { apiGet } from "@/api/client";
+import { apiGet } from "@/shared/api/client";
 
 export function useWorkbenchStatus(tool: "profile" | "royale") {
   const status = shallowRef<Record<string, unknown> | null>(null);

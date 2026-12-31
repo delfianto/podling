@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { runDuration, runMetrics } from "./run-history";
 
 const run: HistoricalRun = {

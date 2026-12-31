@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Activity, Cpu, HardDrive, Layers } from "@lucide/vue";
-import { type GpuStatsResponse } from "@shared/types";
-import { formatBytes } from "@/api/client";
+import { type GpuStatsResponse } from "@/shared/types";
+import { formatBytes } from "@/shared/api/client";
 import { BaseBadge, BaseCard } from "@/shared/ui";
 import { gpuVramPercent, resolveAvailableGpus } from "@/utils";
 

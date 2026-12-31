@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { Camera, Pause, Save, Square } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { type LiveRunResponse } from "@shared/types";
+import { type LiveRunResponse } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 

@@ -1,37 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   extractEpochFromFilename,
-  parseCaptionEntriesResponse,
   parseCheckpointsResponse,
-  parseDatasetsResponse,
+  parseHistoricalRunsResponse,
   parseLossResponse,
   parseSamplesResponse,
-  parseHistoricalRunsResponse,
-} from "./schemas";
+} from "./run-schemas";
 
-describe("API Zod normalization schemas", () => {
-  it("normalizes datasets with pictures fallback", () => {
-    const datasets = parseDatasetsResponse({
-      datasets: [
-        { name: "kang-inkyung", path: "/datasets/kang-inkyung", pictures: 580, captioned: 580 },
-      ],
-    });
-    expect(datasets).toHaveLength(1);
-    expect(datasets[0]?.count).toBe(580);
-    expect(datasets[0]?.captioned).toBe(580);
-  });
-
-  it("retains images with null or absent captions alongside captioned images", () => {
-    const entries = parseCaptionEntriesResponse({
-      items: [
-        { name: "one.jpg", path: "/one.jpg", caption: null },
-        { name: "two.jpg", path: "/two.jpg", caption: "a landscape" },
-        { name: "three.jpg", path: "/three.jpg" },
-      ],
-    });
-    expect(entries.map((entry) => entry.caption)).toEqual(["", "a landscape", ""]);
-  });
-
+describe("run API Zod normalization schemas", () => {
   it("extracts checkpoint epoch numbers from safetensors filenames when omitted", () => {
     expect(extractEpochFromFilename("my_lora_krea2-000030.safetensors")).toBe(30);
     expect(extractEpochFromFilename("my_lora_ep12.safetensors")).toBe(12);

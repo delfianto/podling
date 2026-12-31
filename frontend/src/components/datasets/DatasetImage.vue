@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { LoaderCircle, ImageOff } from "@lucide/vue";
-import { mediaUrl, thumbUrl } from "@/api/client";
-import { type CaptionEntry } from "@shared/types";
+import { mediaUrl, thumbUrl } from "@/shared/api/client";
+import { type CaptionEntry } from "@/shared/types";
 import { type Size } from "@/utils/image-viewport";
 
 defineOptions({ inheritAttrs: false });

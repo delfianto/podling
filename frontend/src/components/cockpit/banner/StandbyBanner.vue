@@ -6,10 +6,10 @@ import { BaseButton } from "@/shared/ui";
 import { useRunStore } from "@/stores/run";
 import { useSchemaStore } from "@/stores/schema";
 import { cleanGpuName, gpuVramPercent, resolveAvailableGpus } from "@/utils";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import RecentRuns from "../RecentRuns.vue";
-import { parseCaptionEntriesResponse } from "@/api/schemas";
-import { apiGet, formatBytes, thumbUrl } from "@/api/client";
+import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
+import { apiGet, formatBytes, thumbUrl } from "@/shared/api/client";
 
 defineProps<{
   sessionDismissed: boolean;

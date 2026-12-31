@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { useRunStore } from "@/stores/run";
 import InspectorTabsCard from "@/components/cockpit/InspectorTabsCard.vue";
 import KpiMetricsStrip from "@/components/cockpit/KpiMetricsStrip.vue";

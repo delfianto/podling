@@ -3,10 +3,10 @@ import { useMediaQuery } from "@vueuse/core";
 import VirtualDatasetGrid from "./VirtualDatasetGrid.vue";
 import { computed, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Check, Maximize2, Search, Save } from "@lucide/vue";
-import { type CaptionEntry } from "@shared/types";
+import { type CaptionEntry } from "@/shared/types";
 import DatasetImage from "./DatasetImage.vue";
 import DatasetLightbox from "./DatasetLightbox.vue";
-import { thumbUrl } from "@/api/client";
+import { thumbUrl } from "@/shared/api/client";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
 
 const props = defineProps<{

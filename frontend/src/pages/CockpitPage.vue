@@ -4,7 +4,7 @@ import { useMediaQuery, useLocalStorage } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { Activity, Eye, History, ListOrdered, RefreshCw } from "@lucide/vue";
 import { toast } from "vue-sonner";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import CockpitHistorySubView from "@/components/cockpit/CockpitHistorySubView.vue";
 import CockpitQueueSubView from "@/components/cockpit/CockpitQueueSubView.vue";
 import DismissSessionModal from "@/components/cockpit/DismissSessionModal.vue";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Activity, Copy, Search } from "@lucide/vue";
-import { type HistoricalRun } from "@shared/types";
+import { type HistoricalRun } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
 import { formatDecimal, formatLearnRate, formatLoss } from "@/utils";
 import { runDuration, runMetrics } from "@/utils/run-history";

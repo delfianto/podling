@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Maximize, Minus, Plus, X } from "@lucide/vue";
-import { type CaptionEntry } from "@shared/types";
+import { type CaptionEntry } from "@/shared/types";
 import { BaseButton } from "@/shared/ui";
 import { useImageViewport } from "@/composables/use-image-viewport";
 import { formatDecimal } from "@/utils";
