@@ -1,0 +1,64 @@
+"""Contract tests for Podling-owned Pydantic schemas and OpenAPI 3.1.0 export."""
+
+from __future__ import annotations
+
+import unittest
+
+from podling.api.contracts.openapi import build_openapi_spec, render_openapi_yaml
+
+
+class OpenApiExportTests(unittest.TestCase):
+    def test_spec_metadata_operation_ids_security_limits_and_determinism(self) -> None:
+        first_yaml = render_openapi_yaml()
+        second_yaml = render_openapi_yaml()
+        self.assertEqual(first_yaml, second_yaml)
+
+        spec = build_openapi_spec()
+        self.assertEqual(spec["openapi"], "3.1.0")
+        self.assertIn("fizgigSessionCookie", spec["components"]["securitySchemes"])
+        self.assertIn("fizgigCsrfToken", spec["components"]["securitySchemes"])
+
+        op_ids: list[str] = []
+        for path, methods in spec["paths"].items():
+            self.assertTrue(path.startswith("/api/v1/"), path)
+            for op in methods.values():
+                op_ids.append(op["operationId"])
+        self.assertEqual(
+            op_ids,
+            [
+                "getCaptioningOptions",
+                "getLatestCaptioningJob",
+                "startCaptioningJob",
+                "getCaptioningJobStatus",
+                "cancelCaptioningJob",
+                "applyCaptioningJob",
+                "getSystemLocalBundles",
+                "inspectDatasetFolder",
+                "validateTrainingPlan",
+            ],
+        )
+
+        start_op = spec["paths"]["/api/v1/captioning/jobs"]["post"]
+        self.assertEqual(start_op["x-max-body-bytes"], 8192)
+        for code in ("409", "413", "415", "422"):
+            self.assertIn(code, start_op["responses"])
+
+        schemas = spec["components"]["schemas"]
+        job_props = schemas["CaptionJobStatusResponse"]["properties"]
+        self.assertEqual(
+            job_props["status"]["enum"],
+            ["running", "complete", "failed", "cancelled", "interrupted"],
+        )
+        self.assertIn({"type": "null"}, job_props["failure"]["anyOf"])
+        self.assertIn(
+            {"type": "null"},
+            schemas["CaptionLatestJobResponse"]["properties"]["job"]["anyOf"],
+        )
+        self.assertIn(
+            {"type": "null"},
+            schemas["LocalBundlesResponseModel"]["properties"]["catalogPath"]["anyOf"],
+        )
+        self.assertEqual(
+            schemas["ApplyJob"]["properties"]["variant"]["enum"],
+            ["long", "short", "taggy"],
+        )
