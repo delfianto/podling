@@ -140,11 +140,7 @@ watch(
         </div>
         <div
           class="min-h-0 flex-1 overflow-y-auto px-4"
-          :class="
-            isDenseLibrary
-              ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5 py-3 content-start'
-              : 'divide-y divide-hairline'
-          "
+          :class="isDenseLibrary ? 'xl:columns-2 gap-2.5 py-3' : 'divide-y divide-hairline'"
         >
           <router-link
             v-for="ds in filteredDatasets"
@@ -153,7 +149,7 @@ watch(
             class="block group"
             :class="
               isDenseLibrary
-                ? 'rounded-lg border border-hairline bg-base-200/35 p-3 hover:border-primary/50 hover:bg-surface-hover transition-colors'
+                ? 'mb-2.5 break-inside-avoid rounded-lg border border-hairline bg-base-200/35 p-3 hover:border-primary/50 hover:bg-surface-hover transition-colors'
                 : 'py-4 space-y-3'
             "
           >
