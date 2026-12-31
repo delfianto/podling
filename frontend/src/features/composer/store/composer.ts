@@ -429,7 +429,7 @@ export const useComposerStore = defineStore("composer", () => {
     const ds = schemaStore.datasets.find((d) => d.path === imageFolder.value)?.name;
     if (!ds || !family.value) return;
     const clean = ds.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-    const name = `${clean}_${family.value}_v1`;
+    const name = `${family.value}_${clean}_v1`;
     setFieldValue("LORA_NAME", name);
     if (asBaseline || !modifiedKeys.value.has("LORA_NAME")) {
       baselineValues.value.LORA_NAME = name;
@@ -440,7 +440,12 @@ export const useComposerStore = defineStore("composer", () => {
     setImageFolder(path);
     const currentName = toPrimitiveString(draftValues.value.LORA_NAME);
     const isAutoNamed =
-      !currentName || currentName.startsWith("my_lora_") || /_[a-z0-9]+_v1$/i.test(currentName);
+      !currentName ||
+      currentName.startsWith("my_lora_") ||
+      (family.value
+        ? currentName.startsWith(`${family.value}_`) && /_v\d+$/i.test(currentName)
+        : false) ||
+      /_[a-z0-9]+_v1$/i.test(currentName);
     if (isAutoNamed) {
       autoSuggestLoraName(asBaseline);
     }

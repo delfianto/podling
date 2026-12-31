@@ -103,4 +103,4 @@ def suggest_lora_name(dataset_name: str, family: str) -> str:
     leaf = dataset_name.rstrip("/").rsplit("/", 1)[-1] or "dataset"
     clean = re.sub(r"[^a-z0-9_-]", "_", leaf.lower()).strip("_") or "dataset"
     fam = re.sub(r"[^a-z0-9_-]", "_", family.lower()).strip("_") or "lora"
-    return f"{clean}_{fam}_v1"[:128]
+    return f"{fam}_{clean}_v1"[:128]

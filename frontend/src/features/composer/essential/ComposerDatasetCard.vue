@@ -122,7 +122,7 @@ const filteredDatasets = computed(() => {
         </div>
         <BaseInput
           :model-value="String(composerStore.draftValues.LORA_NAME ?? '')"
-          placeholder="e.g. jeje_krea2_v1"
+          placeholder="e.g. krea2_jeje_v1"
           mono
           @update:model-value="composerStore.setFieldValue('LORA_NAME', $event)"
         />

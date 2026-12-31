@@ -48,6 +48,6 @@ describe("useComposerStore dataset & modified tracking", () => {
     composerStore.ensureValidDatasetSelected();
 
     expect(composerStore.imageFolder).toBe("/datasets/ready_ds");
-    expect(composerStore.draftValues.LORA_NAME).toBe("ready_ds_krea2_v1");
+    expect(composerStore.draftValues.LORA_NAME).toBe("krea2_ready_ds_v1");
   });
 });

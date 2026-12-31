@@ -425,7 +425,7 @@ class McpWorkflowsTests(unittest.IsolatedAsyncioTestCase):
                 )
                 values = built.structured_content["values"]
                 self.assertEqual(values["EPOCHS"], 16)
-                self.assertEqual(values["LORA_NAME"], "alice_krea2_v1")
+                self.assertEqual(values["LORA_NAME"], "krea2_alice_v1")
                 self.assertNotIn("__internal", values)
 
                 # Without elicitation or confirm_warnings: stays unsubmitted, no VRAM yield
