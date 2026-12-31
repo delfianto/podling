@@ -9,12 +9,16 @@
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
     "tests/architecture-boundaries.spec.ts",
+    "tests/contract-fixtures.spec.ts",
     "tests/browser/**/*.ts",
     "server/**/*.ts"
   ]

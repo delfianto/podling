@@ -1,0 +1,9 @@
+{
+  "images": [
+    {
+      "name": "legacy.png",
+      "path": "/datasets/legacy_set/legacy.png",
+      "caption": "synthetic study"
+    }
+  ]
+}

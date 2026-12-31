@@ -1,0 +1,14 @@
+{
+  "presets": [
+    {
+      "id": "direct",
+      "label": "Direct",
+      "variants": ["long"]
+    },
+    {
+      "id": "validated",
+      "label": "Validated",
+      "variants": ["long", "short", "taggy"]
+    }
+  ]
+}

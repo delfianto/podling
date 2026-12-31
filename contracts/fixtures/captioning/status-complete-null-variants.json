@@ -1,0 +1,21 @@
+{
+  "id": "job-fixture-complete",
+  "folder": "sample_set",
+  "preset": "direct",
+  "trigger": "",
+  "status": "complete",
+  "stage": "Witness 1",
+  "failure": null,
+  "total": 1,
+  "generated": 1,
+  "failed": 0,
+  "preview": [
+    {
+      "name": "img_01.png",
+      "long": "A synthetic studio portrait.",
+      "short": null,
+      "taggy": null,
+      "error": null
+    }
+  ]
+}

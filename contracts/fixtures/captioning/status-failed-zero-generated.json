@@ -1,0 +1,21 @@
+{
+  "id": "job-fixture-failed",
+  "folder": "sample_set",
+  "preset": "direct",
+  "trigger": "tok",
+  "status": "failed",
+  "stage": "Witness 1",
+  "failure": "No captions were generated. See the image errors.",
+  "total": 1,
+  "generated": 0,
+  "failed": 1,
+  "preview": [
+    {
+      "name": "bad.png",
+      "long": null,
+      "short": null,
+      "taggy": null,
+      "error": "Unreadable image fixture"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "datasets": [
+    {
+      "name": "legacy_set",
+      "path": "/datasets/legacy_set",
+      "pictures": 12,
+      "captioned": 12,
+      "time": 1700000100
+    }
+  ]
+}

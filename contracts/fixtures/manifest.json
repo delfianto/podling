@@ -1,0 +1,136 @@
+{
+  "fixtures": [
+    {
+      "domain": "captioning",
+      "file": "captioning/options-valid.json",
+      "target": "caption_options",
+      "classification": "valid"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/status-complete-null-variants.json",
+      "target": "caption_status",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/status-failed-zero-generated.json",
+      "target": "caption_status",
+      "classification": "rejected"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/latest-null.json",
+      "target": "caption_latest",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/apply-zero-written.json",
+      "target": "caption_apply",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/start-invalid-bool-limit.json",
+      "target": "caption_start",
+      "classification": "invalid_type"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/status-invalid-missing-field.json",
+      "target": "caption_status",
+      "classification": "invalid_missing_field"
+    },
+    {
+      "domain": "captioning",
+      "file": "captioning/status-invalid-truncated.txt",
+      "target": "caption_status",
+      "classification": "invalid_truncated"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-valid.json",
+      "target": "training_plan",
+      "classification": "valid"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-legacy-omitted-ok.json",
+      "target": "training_plan",
+      "classification": "legacy_alias"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-warning.json",
+      "target": "training_plan",
+      "classification": "warning"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-rejected.json",
+      "target": "training_plan",
+      "classification": "rejected"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-invalid-ok-false-empty.json",
+      "target": "training_plan",
+      "classification": "invalid_type"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-invalid-missing-warnings.json",
+      "target": "training_plan",
+      "classification": "invalid_missing_field"
+    },
+    {
+      "domain": "training",
+      "file": "training/plan-invalid-truncated.txt",
+      "target": "training_plan",
+      "classification": "invalid_truncated"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/datasets-valid-and-zero.json",
+      "target": "datasets_envelope",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/datasets-legacy-pictures-alias.json",
+      "target": "datasets_envelope",
+      "classification": "legacy_alias"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/captions-null-and-empty.json",
+      "target": "captions_envelope",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/captions-legacy-images-alias.json",
+      "target": "captions_envelope",
+      "classification": "legacy_alias"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/inspection-valid-zero.json",
+      "target": "dataset_inspection",
+      "classification": "zero_or_null"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/inspection-invalid-missing-path.json",
+      "target": "dataset_inspection",
+      "classification": "invalid_missing_field"
+    },
+    {
+      "domain": "datasets",
+      "file": "datasets/captions-invalid-truncated.txt",
+      "target": "captions_envelope",
+      "classification": "invalid_truncated"
+    }
+  ]
+}

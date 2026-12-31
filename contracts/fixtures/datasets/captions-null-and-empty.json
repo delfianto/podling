@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "name": "a.png",
+      "path": "/datasets/sample_set/a.png",
+      "caption": null
+    },
+    {
+      "name": "b.png",
+      "path": "/datasets/sample_set/b.png"
+    },
+    {
+      "name": "c.png",
+      "path": "/datasets/sample_set/c.png",
+      "caption": ""
+    }
+  ]
+}

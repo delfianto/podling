@@ -1,0 +1,17 @@
+{
+  "datasets": [
+    {
+      "name": "empty_set",
+      "path": "/datasets/empty_set",
+      "count": 0,
+      "captioned": 0
+    },
+    {
+      "name": "sample_set",
+      "path": "/datasets/sample_set",
+      "count": 3,
+      "captioned": 2,
+      "mtime": 1700000000
+    }
+  ]
+}

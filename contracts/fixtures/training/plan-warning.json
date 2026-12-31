@@ -1,0 +1,5 @@
+{
+  "ok": true,
+  "problems": [],
+  "warnings": ["Estimated VRAM is near device capacity"]
+}
