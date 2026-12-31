@@ -13,7 +13,12 @@ const props = defineProps<{
 
 const epochDisplay = computed(() => {
   if (props.progress) {
-    return `${props.progress.epoch} / ${props.progress.total_epochs}`;
+    const ep = props.progress.epoch;
+    const total = props.progress.total_epochs ?? props.runValues?.MAX_TRAIN_EPOCHS;
+    if (ep != null && total != null) return `${ep} / ${total}`;
+    if (ep != null) return String(ep);
+    if (total != null) return `— / ${total}`;
+    return "—";
   }
   if (props.inspectingHistoricalRun) {
     const r = props.inspectingHistoricalRun;
@@ -26,7 +31,10 @@ const epochDisplay = computed(() => {
 
 const stepDisplay = computed(() => {
   if (props.progress) {
-    return `${props.progress.step} / ${props.progress.total_steps}`;
+    const step = props.progress.step;
+    const total = props.progress.total_steps;
+    if (step != null && total != null) return `${step} / ${total}`;
+    if (step != null) return String(step);
   }
   const lastPt = props.lossPoints.at(-1);
   if (lastPt && typeof lastPt.step === "number") {
