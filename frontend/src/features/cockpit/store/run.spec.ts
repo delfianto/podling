@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useRunStore } from "./run";
 
@@ -129,5 +129,42 @@ describe("useRunStore", () => {
 
     expect(store.hasLiveSession).toBe(false);
     expect(store.activeLoraName).toBe("");
+  });
+
+  it("batches rapid SSE console log bursts and bounds buffer size", () => {
+    vi.useFakeTimers();
+    const store = useRunStore();
+    const sources: Stream[] = [];
+    class Stream extends EventTarget {
+      constructor(readonly url: string) {
+        super();
+        sources.push(this);
+      }
+      close() {}
+      send(data: string, id: string) {
+        this.dispatchEvent(new MessageEvent("message", { data, lastEventId: id }));
+      }
+    }
+    const original = Object.getOwnPropertyDescriptor(globalThis, "EventSource");
+    Object.defineProperty(globalThis, "EventSource", { configurable: true, value: Stream });
+    try {
+      store.startLogStream();
+      const source = sources[0];
+      for (let i = 0; i < 3000; i += 1) {
+        source.send(JSON.stringify(`line-${i}`), String(i + 1));
+      }
+      // Leading-edge flush shows the first line immediately; remaining burst is batched.
+      expect(store.consoleLog).toBe("line-0\n");
+      vi.advanceTimersByTime(100);
+      const lines = store.consoleLog.trimEnd().split("\n");
+      expect(lines.length).toBeLessThanOrEqual(2000);
+      expect(lines[lines.length - 1]).toBe("line-2999");
+      expect(lines[0]).toBe("line-1000");
+    } finally {
+      store.stopLogStream();
+      vi.useRealTimers();
+      if (original) Object.defineProperty(globalThis, "EventSource", original);
+      else Reflect.deleteProperty(globalThis, "EventSource");
+    }
   });
 });

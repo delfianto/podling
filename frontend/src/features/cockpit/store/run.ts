@@ -206,10 +206,76 @@ export const useRunStore = defineStore("run", () => {
     }
   }
 
+  const LOG_MAX_CHARS = 120_000;
+  const LOG_MAX_LINES = 2_000;
+  const LOG_FLUSH_INTERVAL_MS = 100;
+
   let logSource: EventSource | null = null;
   let logReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
   let logReconnectAttempts = 0;
   let logStreamDesired = false;
+  let logLines: string[] = [];
+  let logHead = 0;
+  let logBufferChars = 0;
+  let logDirty = false;
+
+  function resetLogBuffer(): void {
+    logLines = [];
+    logHead = 0;
+    logBufferChars = 0;
+    logDirty = false;
+    if (logFlushTimer) {
+      clearTimeout(logFlushTimer);
+      logFlushTimer = null;
+    }
+  }
+
+  function appendLogChunk(text: string): void {
+    const chunk = `${text}\n`;
+    if (chunk.length >= LOG_MAX_CHARS) {
+      logLines = [chunk.slice(-LOG_MAX_CHARS)];
+      logHead = 0;
+      logBufferChars = logLines[0].length;
+    } else {
+      logLines.push(chunk);
+      logBufferChars += chunk.length;
+      while (logLines.length - logHead > LOG_MAX_LINES || logBufferChars > LOG_MAX_CHARS) {
+        const dropped = logLines[logHead];
+        logHead += 1;
+        logBufferChars -= dropped.length;
+      }
+      if (logHead > 512 && logHead * 2 >= logLines.length) {
+        logLines = logLines.slice(logHead);
+        logHead = 0;
+      }
+    }
+    logDirty = true;
+  }
+
+  function flushLogBuffer(): void {
+    if (!logDirty) return;
+    logDirty = false;
+    const joined = logHead === 0 ? logLines.join("") : logLines.slice(logHead).join("");
+    const next = joined.length > LOG_MAX_CHARS ? joined.slice(-LOG_MAX_CHARS) : joined;
+    if (next !== consoleLog.value) {
+      consoleLog.value = next;
+    }
+  }
+
+  function scheduleLogFlush(): void {
+    if (logFlushTimer) return;
+    flushLogBuffer();
+    logFlushTimer = setTimeout(() => {
+      logFlushTimer = null;
+      if (logDirty) {
+        flushLogBuffer();
+        if (logStreamDesired && logSource) {
+          scheduleLogFlush();
+        }
+      }
+    }, LOG_FLUSH_INTERVAL_MS);
+  }
 
   function startLogStream(): void {
     logStreamDesired = true;
@@ -217,6 +283,12 @@ export const useRunStore = defineStore("run", () => {
     if (logReconnectTimer) {
       clearTimeout(logReconnectTimer);
       logReconnectTimer = null;
+    }
+    if (logLines.length === 0 && consoleLog.value.length > 0) {
+      appendLogChunk(
+        consoleLog.value.endsWith("\n") ? consoleLog.value.slice(0, -1) : consoleLog.value,
+      );
+      logDirty = false;
     }
     try {
       const source = new EventSource(logStreamUrl(logBytePos.value));
@@ -231,7 +303,8 @@ export const useRunStore = defineStore("run", () => {
         try {
           const text = JSON.parse(event.data);
           if (typeof text === "string") {
-            consoleLog.value = (consoleLog.value + text + "\n").slice(-120_000);
+            appendLogChunk(text);
+            scheduleLogFlush();
           }
           const cursor = Number(event.lastEventId);
           if (event.lastEventId && Number.isSafeInteger(cursor) && cursor >= 0) {
@@ -243,6 +316,7 @@ export const useRunStore = defineStore("run", () => {
       });
       source.addEventListener("error", () => {
         if (source !== logSource) return;
+        flushLogBuffer();
         logSource?.close();
         logSource = null;
         if (logStreamDesired && isActiveOrStarting.value) {
@@ -264,6 +338,11 @@ export const useRunStore = defineStore("run", () => {
   function stopLogStream(): void {
     logStreamDesired = false;
     logReconnectAttempts = 0;
+    if (logFlushTimer) {
+      clearTimeout(logFlushTimer);
+      logFlushTimer = null;
+    }
+    flushLogBuffer();
     if (logReconnectTimer) {
       clearTimeout(logReconnectTimer);
       logReconnectTimer = null;
@@ -344,6 +423,7 @@ export const useRunStore = defineStore("run", () => {
 
   function clearSessionState(): void {
     stopLogStream();
+    resetLogBuffer();
     lossRequest.cancel();
     sampleRequest.cancel();
     checkpointRequest.cancel();

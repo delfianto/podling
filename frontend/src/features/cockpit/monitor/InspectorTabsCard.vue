@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { Download, FileCode2, Terminal } from "@lucide/vue";
 import { type CheckpointItem, type HistoricalRun } from "@/shared/types";
 import { downloadUrl } from "@/shared/api/client";
@@ -19,32 +19,64 @@ const props = defineProps<{
 const runStore = useRunStore();
 const bottomTab = ref<"checkpoints" | "console" | "spec">("checkpoints");
 const logContainerRef = ref<HTMLDivElement | null>(null);
+const isNearBottom = ref(true);
+let scrollRaf: number | null = null;
 
 const currentSpec = computed(() => {
   if (props.specValues !== undefined) return props.specValues;
   return props.inspectingHistoricalRun?.values ?? runStore.run?.values ?? null;
 });
 
-function scrollToBottom(): void {
-  if (logContainerRef.value) {
-    logContainerRef.value.scrollTop = logContainerRef.value.scrollHeight;
+function handleLogScroll(): void {
+  const el = logContainerRef.value;
+  if (!el) return;
+  isNearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+}
+
+function cancelScheduledScroll(): void {
+  if (scrollRaf !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(scrollRaf);
+    scrollRaf = null;
   }
+}
+
+function scrollToBottom(): void {
+  const el = logContainerRef.value;
+  if (!el) return;
+  el.scrollTop = el.scrollHeight;
+}
+
+function scheduleScrollToBottom(): void {
+  if (scrollRaf !== null) return;
+  if (typeof requestAnimationFrame !== "function") {
+    void nextTick(scrollToBottom);
+    return;
+  }
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = null;
+    scrollToBottom();
+  });
 }
 
 watch(
   () => props.consoleLog,
   () => {
-    if (bottomTab.value === "console") {
-      void nextTick(scrollToBottom);
+    if (bottomTab.value === "console" && isNearBottom.value) {
+      scheduleScrollToBottom();
     }
   },
 );
 
 watch(bottomTab, (tab) => {
   if (tab === "console") {
-    void nextTick(scrollToBottom);
+    isNearBottom.value = true;
+    void nextTick(scheduleScrollToBottom);
+  } else {
+    cancelScheduledScroll();
   }
 });
+
+onBeforeUnmount(cancelScheduledScroll);
 </script>
 
 <template>
@@ -126,6 +158,7 @@ watch(bottomTab, (tab) => {
       v-else-if="bottomTab === 'console'"
       ref="logContainerRef"
       class="flex-1 overflow-y-auto bg-base-100 p-3 font-mono text-caption leading-relaxed text-subtle"
+      @scroll.passive="handleLogScroll"
     >
       <pre class="whitespace-pre-wrap">{{ consoleLog || "No console output captured." }}</pre>
     </div>
