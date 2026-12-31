@@ -44,7 +44,7 @@ Expected image invariants:
 | `FIZGIG_MANIFEST_ROOT` | `/catalog` | `fizgig_local` | Read-only ComfyUI/family inventory manifests. |
 | `FIZGIG_MODELS_ROOT` | `/models` | `fizgig_local` | Read-only model weights directory. |
 | `FIZGIG_OFFLINE` | `1` | Python workers | Enables `fizgig_local.offline` non-loopback socket blocking and HF offline env flags. |
-| `FIZGIG_CAPTION_CONFIG` | unset | Captioning | Absolute path to `presets.yaml` (see [../../examples/README.md](../../examples/README.md)). |
+| `FIZGIG_CAPTION_CONFIG` | unset | Captioning | Absolute path to `presets.yaml` (see [../../config/captioning/README.md](../../config/captioning/README.md)). |
 | `FIZGIG_CAPTION_STATE` | `/workspace/user_data/caption-jobs` | Captioning | Writable directory holding `jobs.sqlite3` and daemon logs. |
 | `FIZGIG_CAPTION_RUNNER` | `llama` | Captioning | Local `llama.rs` executable when spawning a private loopback daemon. |
 | `FIZGIG_CAPTION_URL` | unset | Captioning | Optional external `llama.rs` HTTP endpoint instead of spawning a local daemon. |

@@ -1,10 +1,16 @@
 # Dataset captioning
 
-Fizgig's gateway can run caption jobs through llama.rs. Set `FIZGIG_CAPTION_CONFIG`
-to the absolute path of `presets.yaml`. The gateway starts a private
-`llama daemon --config daemon.yaml` for each job, keeps it for all passes, then
-releases it. The registry port must be free and the gateway must be able to run
-`llama` and its engine with access to the configured weights and GPU.
+Podling's gateway can run caption jobs through `llama.rs`. Set
+`FIZGIG_CAPTION_CONFIG` to the absolute path of
+`config/captioning/presets.yaml` (relocated from `examples/presets.yaml`). The
+gateway starts a private `llama daemon --config daemon.yaml` for each job, keeps
+it for all passes, then releases it. The registry port must be free and the
+gateway must be able to run `llama` and its engine with access to the configured
+weights and GPU.
+
+Keep `presets.yaml`, `daemon.yaml`, `gemma-e2b.yaml`, and `gemma-e4b.yaml`
+together in the same directory because `presets.yaml` references `daemon.yaml`
+and `daemon.yaml` references the sibling profile files relatively.
 
 | Environment variable | Purpose |
 | --- | --- |

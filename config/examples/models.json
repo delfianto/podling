@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "active": [],
+  "external_roots": {
+    "local_models": "/models"
+  },
+  "bundles": {
+    "example-sdxl": {
+      "family": "sdxl",
+      "preferences": {
+        "sdxl_checkpoint": {
+          "external": "local_models",
+          "path": "checkpoints/example-sdxl.safetensors"
+        }
+      }
+    }
+  }
+}

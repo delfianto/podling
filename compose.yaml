@@ -49,7 +49,7 @@ services:
       - "${PODLING_OUTPUT_DIR:?Set PODLING_OUTPUT_DIR}:/workspace/output_loras"
       - "${PODLING_USER_DATA_DIR:?Set PODLING_USER_DATA_DIR}:/workspace/user_data"
       # Optional read-only mounts for local model catalog & captioning configs:
-      - "${PODLING_CAPTION_CONFIG_DIR:-./examples}:/etc/podling/captioning:ro"
+      - "${PODLING_CAPTION_CONFIG_DIR:-./config/captioning}:/etc/podling/captioning:ro"
       # - /path/to/models.json:/etc/fizgig/models.json:ro
       # - /path/to/catalog:/catalog:ro
       # - /path/to/models:/models:ro
@@ -66,7 +66,7 @@ services:
     image: ${LLAMA_RS_IMAGE:-local/llama-rs:latest}
     command: ["llama", "daemon", "--config", "/etc/podling/captioning/daemon.yaml"]
     volumes:
-      - "${PODLING_CAPTION_CONFIG_DIR:-./examples}:/etc/podling/captioning:ro"
+      - "${PODLING_CAPTION_CONFIG_DIR:-./config/captioning}:/etc/podling/captioning:ro"
       - "${PODLING_CAPTION_MODELS_DIR:-/srv/models}:/srv/models:ro"
     networks:
       - fizgig_net

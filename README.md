@@ -149,4 +149,4 @@ With `just`: `just check`, `just test`, `just test-browser`, `just coverage`, `j
 - [WebUI engineering guide](webui/AGENTS.md) and [WebUI README](webui/README.md)
 - [Python & MCP engineering guide](mcp/AGENTS.md) and [Python README](mcp/README.md)
 - [Documentation index](docs/README.md)
-- [Dataset captioning config examples](examples/README.md)
+- [Dataset captioning and catalog configuration](config/README.md)

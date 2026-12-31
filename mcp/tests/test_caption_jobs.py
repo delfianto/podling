@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx2 as httpx
+import yaml
 from PIL import Image
 
+from fizgig_local.catalog import Catalog
 from fizgig_mcp.caption_jobs import CaptionJobError, CaptionJobs, StartJob
 
 
@@ -107,3 +109,50 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(registry)
             self.assertEqual(url, "http://llama-captioner:8094")
             self.assertIn("direct", settings.presets)
+
+    def test_shipped_config_fixtures_parse_without_daemon_launch(self):
+        repo_root = next(
+            parent
+            for parent in Path(__file__).resolve().parents
+            if (parent / "config" / "captioning" / "presets.yaml").is_file()
+        )
+        caption_dir = repo_root / "config" / "captioning"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            jobs = CaptionJobs(
+                caption_dir / "presets.yaml",
+                root / "datasets",
+                root / "state",
+            )
+            options = jobs.options()
+            settings, registry, url = jobs.settings()
+            self.assertEqual(registry, (caption_dir / "daemon.yaml").resolve())
+            self.assertEqual(url, "http://127.0.0.1:8094")
+            self.assertEqual(
+                options["presets"],
+                [
+                    {
+                        "id": "direct",
+                        "label": settings.presets["direct"].label,
+                        "variants": ["long"],
+                    },
+                    {
+                        "id": "validated",
+                        "label": settings.presets["validated"].label,
+                        "variants": ["long", "short", "taggy"],
+                    },
+                ],
+            )
+            assert registry is not None
+            raw_registry = yaml.safe_load(registry.read_text(encoding="utf-8"))
+            for profile in raw_registry["profiles"].values():
+                profile_path = (registry.parent / profile["config"]).resolve()
+                self.assertTrue(profile_path.is_file())
+                profile_cfg = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+                self.assertIn("paths", profile_cfg)
+                self.assertIn("inference", profile_cfg)
+            self.assertIsNone(jobs.task)
+
+        catalog = Catalog(repo_root / "config" / "examples" / "models.json")
+        self.assertEqual(catalog.config["version"], 1)
+        self.assertIsInstance(catalog.bundles, dict)
