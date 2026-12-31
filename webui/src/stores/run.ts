@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, onScopeDispose, ref } from "vue";
 import { defineStore } from "pinia";
 import {
   type CheckpointItem,
@@ -15,6 +15,27 @@ import {
   parseLossResponse,
   parseSamplesResponse,
 } from "@/api/schemas";
+
+// Keep the last successful refresh only while the same resource is selected.
+function monitorRequest(clear: () => void) {
+  let controller: AbortController | undefined;
+  let key: string | undefined;
+  function cancel() {
+    controller?.abort();
+    key = undefined;
+    clear();
+  }
+  onScopeDispose(cancel);
+  function begin(...target: unknown[]) {
+    controller?.abort();
+    const next = JSON.stringify(target);
+    if (key !== next) clear();
+    key = next;
+    controller = new AbortController();
+    return controller.signal;
+  }
+  return { begin, cancel };
+}
 
 export const useRunStore = defineStore("run", () => {
   const run = ref<LiveRunResponse | null>(null);
@@ -99,18 +120,35 @@ export const useRunStore = defineStore("run", () => {
     }
   }
 
+  const lossRequest = monitorRequest(() => {
+    lossPoints.value = [];
+  });
+  const sampleRequest = monitorRequest(() => {
+    samples.value = [];
+    samplePrompts.value = [];
+    sampleModeNote.value = "";
+  });
+  const checkpointRequest = monitorRequest(() => {
+    checkpoints.value = [];
+  });
+
   async function fetchLiveLoss(runId?: string): Promise<void> {
     if (!runId && !hasLiveSession.value) {
-      lossPoints.value = [];
+      lossRequest.cancel();
       return;
     }
     try {
       const targetId =
         runId || (!run.value?.running && run.value?.history_id ? run.value.history_id : undefined);
+      const signal = lossRequest.begin(
+        targetId ?? ["live", run.value?.history_id, run.value?.lora, run.value?.started_at],
+      );
       const res = await apiGet<unknown>(
         "/api/runs/loss",
         targetId ? { id: targetId } : { live: 1 },
+        { signal },
       );
+      if (signal.aborted) return;
       lossPoints.value = parseLossResponse(res);
     } catch {
       // Keep existing points
@@ -120,17 +158,21 @@ export const useRunStore = defineStore("run", () => {
   async function fetchSamples(customDir?: string, customRun?: string): Promise<void> {
     const runName = customRun ?? activeLoraName.value;
     if (!runName) {
-      samples.value = [];
-      samplePrompts.value = [];
-      sampleModeNote.value = "";
+      sampleRequest.cancel();
       return;
     }
     const dir = customDir ?? `${activeOutputDir.value}/sample`;
     try {
-      const res = await apiGet<unknown>("/api/samples", {
-        dir,
-        run: runName,
-      });
+      const signal = sampleRequest.begin(dir, runName);
+      const res = await apiGet<unknown>(
+        "/api/samples",
+        {
+          dir,
+          run: runName,
+        },
+        { signal },
+      );
+      if (signal.aborted) return;
       const parsed = parseSamplesResponse(res);
       samples.value = parsed.items;
       samplePrompts.value = parsed.prompts ?? [];
@@ -143,10 +185,12 @@ export const useRunStore = defineStore("run", () => {
   async function fetchCheckpoints(customDir?: string, targetRunName?: string): Promise<void> {
     const dir = customDir ?? activeOutputDir.value;
     try {
-      const res = await apiGet<unknown>("/api/checkpoints", { dir });
+      const filterRun = targetRunName ?? activeLoraName.value;
+      const signal = checkpointRequest.begin(dir, filterRun);
+      const res = await apiGet<unknown>("/api/checkpoints", { dir }, { signal });
+      if (signal.aborted) return;
       const all = parseCheckpointsResponse(res);
       allCheckpoints.value = all;
-      const filterRun = targetRunName !== undefined ? targetRunName : activeLoraName.value;
       checkpoints.value = filterRun ? all.filter((item) => item.run === filterRun) : [];
     } catch {
       // Ignore
@@ -175,25 +219,30 @@ export const useRunStore = defineStore("run", () => {
       logReconnectTimer = null;
     }
     try {
-      logSource = new EventSource(logStreamUrl(logBytePos.value));
-      logSource.addEventListener("open", () => {
+      const source = new EventSource(logStreamUrl(logBytePos.value));
+      logSource = source;
+      source.addEventListener("open", () => {
+        if (source !== logSource) return;
         logReconnectAttempts = 0;
       });
-      logSource.addEventListener("message", (event) => {
+      source.addEventListener("message", (event) => {
+        if (source !== logSource) return;
         logReconnectAttempts = 0;
         try {
           const text = JSON.parse(event.data);
           if (typeof text === "string") {
             consoleLog.value = (consoleLog.value + text + "\n").slice(-120_000);
           }
-          if (event.lastEventId) {
-            logBytePos.value = Number(event.lastEventId);
+          const cursor = Number(event.lastEventId);
+          if (event.lastEventId && Number.isSafeInteger(cursor) && cursor >= 0) {
+            logBytePos.value = cursor;
           }
         } catch {
           // ignore
         }
       });
-      logSource.addEventListener("error", () => {
+      source.addEventListener("error", () => {
+        if (source !== logSource) return;
         logSource?.close();
         logSource = null;
         if (logStreamDesired && isActiveOrStarting.value) {
@@ -224,6 +273,8 @@ export const useRunStore = defineStore("run", () => {
       logSource = null;
     }
   }
+
+  onScopeDispose(stopLogStream);
 
   async function pollLog(): Promise<void> {
     startLogStream();
@@ -293,11 +344,9 @@ export const useRunStore = defineStore("run", () => {
 
   function clearSessionState(): void {
     stopLogStream();
-    lossPoints.value = [];
-    samples.value = [];
-    samplePrompts.value = [];
-    sampleModeNote.value = "";
-    checkpoints.value = [];
+    lossRequest.cancel();
+    sampleRequest.cancel();
+    checkpointRequest.cancel();
     consoleLog.value = "";
     logBytePos.value = 0;
   }
