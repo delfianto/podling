@@ -83,6 +83,18 @@ const carouselEpochSamples = computed(() =>
   props.items.filter((it) => it.epoch === carouselEpoch.value),
 );
 
+const hasPrevEpoch = computed(() => {
+  if (!selectedSample.value) return false;
+  const next = stepLightboxEpochSample(selectedSample.value, epochsList.value, matrixMap.value, -1);
+  return Boolean(next && next.path !== selectedSample.value.path);
+});
+
+const hasNextEpoch = computed(() => {
+  if (!selectedSample.value) return false;
+  const next = stepLightboxEpochSample(selectedSample.value, epochsList.value, matrixMap.value, 1);
+  return Boolean(next && next.path !== selectedSample.value.path);
+});
+
 function handleKeyDown(event: KeyboardEvent): void {
   const tag = (event.target as HTMLElement | null)?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -335,6 +347,8 @@ onUnmounted(() => window.removeEventListener("keydown", handleKeyDown));
       :compare-pinned="comparePinned"
       :crossfade-alpha="crossfadeAlpha"
       :prompts="prompts"
+      :has-prev-epoch="hasPrevEpoch"
+      :has-next-epoch="hasNextEpoch"
       @close="selectedSample = null"
       @step-epoch="
         (d) => (selectedSample = stepLightboxEpochSample(selectedSample, epochsList, matrixMap, d))

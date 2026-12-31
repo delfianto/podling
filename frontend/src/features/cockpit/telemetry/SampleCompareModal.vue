@@ -10,6 +10,8 @@ defineProps<{
   comparePinned: SampleItem | null;
   crossfadeAlpha: number;
   prompts: string[];
+  hasPrevEpoch?: boolean;
+  hasNextEpoch?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -35,10 +37,20 @@ const emit = defineEmits<{
             Epoch {{ selectedSample.epoch }} · Prompt
             {{ resolveSamplePromptIndex(selectedSample) + 1 }}
           </span>
-          <BaseButton size="compact" variant="ghost" @click="emit('stepEpoch', -1)">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="!hasPrevEpoch"
+            @click="emit('stepEpoch', -1)"
+          >
             ← Prev Epoch
           </BaseButton>
-          <BaseButton size="compact" variant="ghost" @click="emit('stepEpoch', 1)">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="!hasNextEpoch"
+            @click="emit('stepEpoch', 1)"
+          >
             Next Epoch →
           </BaseButton>
         </div>
