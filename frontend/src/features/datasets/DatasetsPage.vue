@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ArrowRight, RefreshCw, LayoutGrid, List, Scissors } from "@lucide/vue";
+import { ArrowRight, LayoutGrid, List, Scissors } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type DatasetSummary } from "@/shared/types";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
@@ -77,14 +77,8 @@ onMounted(async () => {
           :model-value="selectedFolder"
           :datasets="schemaStore.datasets"
           @update:model-value="selectFolder($event)"
+          @refresh="schemaStore.fetchDatasets()"
         />
-        <BaseButton
-          variant="bare"
-          size="square-compact"
-          title="Refresh datasets"
-          @click="schemaStore.fetchDatasets()"
-          ><RefreshCw class="size-4"
-        /></BaseButton>
         <span
           v-if="selectedDataset && activeSubTab === 'prep'"
           class="text-caption text-muted hidden xl:block whitespace-nowrap"

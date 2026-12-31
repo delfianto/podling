@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka-ui";
-import { Check, ChevronDown, Folder, Search } from "@lucide/vue";
+import { Check, ChevronDown, Folder, RefreshCw, Search } from "@lucide/vue";
 import { type DatasetSummary } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
 
@@ -12,6 +12,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "update:modelValue", value: string): void;
+  (e: "refresh"): void;
 }>();
 
 const open = ref(false);
@@ -92,19 +93,31 @@ function handleKeydown(event: KeyboardEvent) {
         aria-label="Dataset picker"
         @keydown="handleKeydown"
       >
-        <div v-if="datasets.length > 5" class="mb-2">
-          <BaseInput
-            ref="searchRef"
-            v-model="query"
-            size="compact"
-            placeholder="Filter datasets…"
-            aria-label="Filter datasets"
-            @update:model-value="activeIndex = 0"
+        <div class="mb-2 flex items-center gap-1.5">
+          <div v-if="datasets.length > 5" class="min-w-0 flex-1">
+            <BaseInput
+              ref="searchRef"
+              v-model="query"
+              size="compact"
+              placeholder="Filter datasets…"
+              aria-label="Filter datasets"
+              @update:model-value="activeIndex = 0"
+            >
+              <template #prefix>
+                <Search class="size-3.5" />
+              </template>
+            </BaseInput>
+          </div>
+          <span v-else class="flex-1 px-1 text-caption font-medium text-muted">Datasets</span>
+          <BaseButton
+            variant="bare"
+            size="square-compact"
+            title="Refresh datasets"
+            aria-label="Refresh datasets"
+            @click="emit('refresh')"
           >
-            <template #prefix>
-              <Search class="size-3.5" />
-            </template>
-          </BaseInput>
+            <RefreshCw class="size-3.5" />
+          </BaseButton>
         </div>
 
         <div v-if="filtered.length === 0" class="px-2 py-4 text-center text-muted">
