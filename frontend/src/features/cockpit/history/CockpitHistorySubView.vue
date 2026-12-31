@@ -1,17 +1,50 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { Activity, Copy, Search } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import { Activity, Copy, Search, Trash2 } from "@lucide/vue";
+import { toast } from "vue-sonner";
+import { apiPost } from "@/shared/api/client";
 import { type HistoricalRun } from "@/shared/types";
-import { BaseButton, BaseInput } from "@/shared/ui";
+import { BaseButton, BaseInput, BaseToggle } from "@/shared/ui";
 import { formatDecimal, formatLearnRate, formatLoss } from "@/shared/utils/format";
+import { useRunStore } from "../store/run";
 import { runDuration, runMetrics } from "./run-history";
 import RunLossTrend from "../monitor/RunLossTrend.vue";
 
 const props = defineProps<{ historicalRuns: HistoricalRun[] }>();
 const emit = defineEmits<{ inspect: [item: HistoricalRun]; clone: [item: HistoricalRun] }>();
+const runStore = useRunStore();
 
 const historySearch = ref("");
 const selectedId = ref("");
+const confirmDelete = ref(false);
+const deleteFiles = ref(false);
+const deleting = ref(false);
+
+watch(selectedId, () => {
+  confirmDelete.value = false;
+  deleteFiles.value = false;
+});
+
+async function deleteSelectedRun(run: HistoricalRun): Promise<void> {
+  if (deleting.value) return;
+  deleting.value = true;
+  try {
+    await apiPost("/api/runs/delete", { id: run.id, files: deleteFiles.value });
+    toast.success(
+      deleteFiles.value
+        ? `Deleted "${run.lora}" and its output files`
+        : `Removed "${run.lora}" from run history`,
+    );
+    confirmDelete.value = false;
+    deleteFiles.value = false;
+    selectedId.value = "";
+    await runStore.fetchHistoricalRuns();
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : "Failed to delete run");
+  } finally {
+    deleting.value = false;
+  }
+}
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -181,8 +214,48 @@ const selected = computed(
           <BaseButton size="compact" variant="primary" @click="emit('inspect', selected.run)"
             ><Activity class="size-3.5" />Inspect loss and samples</BaseButton
           >
+          <BaseButton
+            v-if="!confirmDelete"
+            size="compact"
+            variant="error"
+            :disabled="deleting"
+            @click="confirmDelete = true"
+            ><Trash2 class="size-3.5" />Delete</BaseButton
+          >
         </div>
       </header>
+      <div
+        v-if="confirmDelete"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-error/30 bg-error/10 px-4 py-2.5 text-xs"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-medium text-error">Delete "{{ selected.run.lora }}"?</span>
+          <BaseToggle
+            v-model="deleteFiles"
+            size="compact"
+            variant="warning"
+            label="Also delete checkpoints, states, and previews"
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="deleting"
+            @click="confirmDelete = false"
+          >
+            Cancel
+          </BaseButton>
+          <BaseButton
+            size="compact"
+            variant="error"
+            :disabled="deleting"
+            @click="deleteSelectedRun(selected.run)"
+          >
+            {{ deleting ? "Deleting…" : "Confirm delete" }}
+          </BaseButton>
+        </div>
+      </div>
       <div class="details grid gap-5 p-4">
         <RunLossTrend :run="selected.run">
           <p class="text-xs text-muted">No loss curve recorded for this run.</p>
