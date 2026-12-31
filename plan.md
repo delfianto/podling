@@ -1,0 +1,424 @@
+# Podling repository migration plan
+
+**Status — planning complete, implementation pending.** The starting revision for this plan is `d04f39d`. The first implementation item is **P1.1**. This document and the [WebUI engineering guide](webui/AGENTS.md) are the planning deliverables. The paths under “Target ownership” are proposed. Do not assume those paths, generated clients, routes or commands exist yet.
+
+[Progress](#progress-and-dependencies) · [Target structure](#target-ownership) · [Compatibility](#compatibility-register) · [Validation](#validation-playbook) · [Handoff](#f-phase-close-and-handoff)
+
+## How another agent should use this file
+
+1. Start at the repository root. Read the user’s current instructions, this file, the applicable workspace guides and any newer root guide. Check `git status -sb`, `git log -5 --oneline`, `git diff` and `git diff --cached`. Resolve paths against the current tree and the handoff log below.
+2. Pick the first unchecked item with satisfied dependencies within the authorized scope. Read its whole phase, including verification and rollback. Record the task ID, baseline commit and any relevant pre-existing edits in the handoff log.
+3. Reproduce behavior before moving code. Add missing characterization tests first. For a confirmed defect, demonstrate a failing regression test, fix it in a separate change and rerun that assertion. Preserve existing behavior during a move unless a behavior change is explicitly intended.
+4. Use `git mv` for tracked moves when practical. Keep changes small enough to review and revert. Keep import, build and test discovery changes needed for a move in the same commit. Avoid combining renames with reformatting, dependency upgrades or redesigns.
+5. Check a box only after its work and applicable tests pass. Mark blocked or partial work in the log and leave its box open. A checked phase exit requires the listed evidence. Update stale paths in this plan, the guides and commands as part of each move.
+6. Record the files changed, reproducible commands, observed outcomes, remaining risks and next ID. Use commit IDs once available. Do not create a commit just to record its own hash. Keep local conventional commits on `main` and do not push without explicit instruction.
+
+Use `[ ]` for outstanding work and `[x]` for verified work. If a task has to be split, retain its ID as the parent, add lettered child IDs and check the parent only after every child passes. If the user changes the scope, record the decision and superseded work explicitly.
+
+### Progress and dependencies
+
+| ID | Milestone | Depends on | Main proof | Risk |
+| --- | --- | --- | --- | --- |
+| [P0](#p0-baseline-and-findings) | Baseline and handoff | Existing implementation | Test inventory, architecture inventory, current guide | Low |
+| [P1](#p1-make-the-repository-understandable-and-runnable) | Developer entry points and documentation | P0 | Fresh checkout can follow root instructions | Low |
+| [P2](#p2-rename-workspaces-without-changing-package-behavior) | Rename language workspaces | P1 | Locked installs, both test suites and image build from new paths | Medium |
+| [P3](#p3-organize-the-webui-by-feature) | Organize Vue by feature | P2 | Unchanged routes, workflows, rendering and request behavior | Medium |
+| [P4](#p4-separate-python-interfaces-runtime-and-external-integrations) | Separate Python entry points and integrations | P2, coordinate with P3 | HTTP, MCP, CLI, process and image parity | Medium |
+| [P5](#p5-extract-the-captioning-domain) | Extract captioning domain | P4 | Existing SQLite state and safe file publication survive | Medium |
+| [P6](#p6-share-training-and-dataset-rules-across-interfaces) | Share training and dataset rules | P3, P4, P5 | HTTP and MCP agree on common rules, preserve distinct consent | High |
+| [P7](#p7-define-owned-contracts-and-converge-development-with-production) | Version owned APIs and simplify dev proxy | P6 | Contract checks, compatibility and dev/production parity | High |
+
+Recommended sequence is P1 through P5 before the next major feature. Keep one deployable image and two language workspaces. There is no dependency on introducing an orchestration platform, separate service repositories, a database replacement or a different training engine.
+
+## P0 Baseline and findings
+
+- [x] **P0.1** Identify current architecture, entry points, tests, deployment paths and places where responsibility overlaps. Evidence is the inventory below and the source at `d04f39d`.
+- [x] **P0.2** Establish automated regression coverage. The baseline commits `778a17d`, `cd70df3`, `643d454`, `b31dc0f`, `de62973` and `d04f39d` contain the tests and related correctness fixes.
+- [x] **P0.3** Document the current WebUI design, CSS rules, state boundaries, correctness guarantees and verification workflow in `webui/AGENTS.md`. Keep the guide with the frontend during P2.
+- [x] **P0.4** Write this phased implementation and validation tracker. No directory renames or runtime changes are included in the documentation task.
+
+### What exists today
+
+| Area | Source of truth today | Issue to address |
+| --- | --- | --- |
+| Repository | [README](README.md), [Dockerfile](Dockerfile), [CI](.github/workflows/ci.yml) | Root README gives little operational context. Build paths assume `webui` and `mcp`. There is no common task runner. |
+| Frontend | `webui/src/App.vue`, `main.ts`, `pages/`, `components/`, `composables/`, `stores/`, `utils/` | Feature changes span many directories. The shell, display settings and shared controls already offer useful boundaries. |
+| Browser contracts | `webui/shared/types.ts`, `webui/src/api/{client,schemas}.ts`, [legacy API notes](docs/05-backend-shim-and-api-contract.md) | Types, runtime normalization, Python models and historical examples can drift. Upstream payloads vary by version. |
+| Local development | `webui/vite.config.ts`, `server/fizgig-proxy.ts`, `server/prod-server.ts` under `webui/` | TS proxy handles login, cookies, local catalog, telemetry and streams. The standalone server is a separate way to serve the UI. |
+| Production | `mcp/src/fizgig_mcp/webui.py` | Starlette serves compiled Vue assets, forwards browser sessions, proxies Fizgig, enriches stats and handles local catalog and caption routes in one module. |
+| MCP | `mcp/src/fizgig_mcp/{server,adapter}.py` | Auth, transport, named tools, upstream HTTP, planning and local file access need clearer ownership. MCP is one interface to the Python application. |
+| Captioning | `mcp/src/fizgig_mcp/caption_jobs.py` | Strict models, job scheduling, SQLite, image conversion, model protocol, daemon lifecycle and sidecar publication are coupled. |
+| Catalog and offline mode | `mcp/src/fizgig_local/{catalog,offline,__main__}.py` | Local configuration, validation, CLI and worker policy must survive the Python package changes. |
+| Runtime | `mcp/src/fizgig_mcp/supervise.py`, `smoke_test.py`, `mcp/tools/smoke.py` | The supervisor runs the gateway and MCP as separate processes. The upstream trainer is external. Two smoke entry points test different things. |
+| Guides and examples | [Python guide](mcp/AGENTS.md), [UI guide](webui/AGENTS.md), [docs](docs/README.md), [examples](examples/README.md) | Some guides describe older names, colors, paths and capabilities. Verify against working source. Preserve historical evidence. |
+
+At planning time the working tree also contained pre-existing changes to `webui/src/components/cockpit/KpiMetricsStrip.vue`, `webui/src/components/datasets/DatasetCaptionJobs.vue` and `webui/src/components/datasets/DatasetCaptionStudio.vue`. Recheck this at implementation time. Never sweep those changes into a rename or overwrite them. If they still overlap a planned move, use a clean isolated worktree or postpone that move while completing independent work. Do not reset, automatically stash or publish another contributor’s changes.
+
+### Regression baseline to preserve
+
+The counts below belong to the starting revision. Rerun the suites before implementation and record any difference. Treat an unexplained drop as a test discovery defect until investigated.
+
+| Evidence | Baseline | Meaning and limits |
+| --- | --- | --- |
+| TypeScript | 96 tests across 19 files | Same specs pass under Bun and Vitest. Count these once. Includes proxy loopback tests. |
+| Python | 47 tests | Includes Python 3.12, gateway, real MCP client against a fake worker, SQLite, temporary images, CLI and runtime tests. |
+| Chromium | 9 scenarios | Production bundle, intercepted services and synthetic data. Three repeated runs passed. No real training or destructive jobs. |
+| Coverage | 89.37% Bun line coverage, 74% Python combined coverage with branch measurement | Different denominators. Vue templates and browser-only code are outside the Bun figure. Do not combine the percentages or accept coverage alone as proof. |
+| Live smoke | 28 MCP tools discovered and ten read-only calls passed | Historical evidence against a running container. Repeat only against an authorized target. A local browser test does not prove deployed behavior. |
+| Sensitivity | Six deliberate regressions failed their intended tests in an isolated copy | Changed draft, lost caption edit, stale loss, unbounded grid, truncated completion and failed planner. Keep these assertions meaningful. |
+
+The baseline has **152 distinct tests**. A test count is useful for detecting lost coverage. A correct migration must preserve the behaviors below, including failure and cleanup paths.
+
+## Target ownership
+
+```text
+podling/
+├── README.md, AGENTS.md, plan.md, justfile
+├── Dockerfile, compose.yaml
+├── frontend/                    Vue, assets, browser tests, Bun lockfile
+│   ├── src/{app,features,shared,styles}/
+│   └── tests/browser/
+├── backend/                     One Python project and uv lockfile
+│   ├── src/podling/
+│   │   ├── api/                 Starlette entry point, middleware, routes
+│   │   ├── mcp/                 MCP entry point, auth, named tools
+│   │   ├── core/                Configuration, paths, errors, logging
+│   │   ├── domains/             Training, datasets, captioning, catalog, telemetry
+│   │   ├── integrations/        Fizgig HTTP, llama, hardware
+│   │   └── runtime/             Supervisor, offline policy, CLI
+│   └── tests/{unit,integration,contracts}/
+├── contracts/{openapi.yaml,fixtures/}
+├── config/{captioning,examples}/
+├── scripts/{dev,smoke}/
+├── docs/{architecture,development,deployment,features,decisions,archive}/
+└── .github/workflows/
+```
+
+This is a destination map. Create directories when moving real responsibilities into them. Avoid empty packages and speculative abstractions.
+
+```text
+Vue → same-origin HTTP → API routes ──┐
+                                      ├→ domain operations → Fizgig, llama, SQLite, files, hardware
+MCP client → bearer auth → MCP tools ─┘
+```
+
+- **Podling** owns user workflows, frontend, gateway, tool policy, validation of its own requests, local catalog integration and caption jobs. **Fizgig** remains the external training engine and authority for live training and shared queue state.
+- Route and tool handlers authenticate, parse, enforce interface-specific permissions, call operations and map results. Keep business decisions testable without Starlette, MCP client objects or Vue.
+- Share Python source for common rules. The HTTP gateway and MCP server run in separate processes. A Python object, task, cache or `asyncio.Lock` cannot coordinate both processes. Keep one writer for caption jobs. Route any future MCP job command to that owner.
+- The existing MCP process calls a loopback HTTP API. Keep that topology until its replacement has explicit session, retry and authorization tests. A shared service must not lead to a gateway calling itself or validating and submitting a mutation twice.
+- Keep browser session cookies per request. Keep MCP service credentials and local development auto-login separate. Never turn a browser route into a privileged service credential proxy.
+
+### Compatibility register
+
+| Surface | Preserve or migrate explicitly |
+| --- | --- |
+| Distribution | Docker builds Vue assets, uses a Python 3.12 runtime, places the app under `/opt/podling`, sets `FIZGIG_WEBUI_DIST=/opt/podling-webui` and runs `python -m fizgig_mcp.supervise` today. |
+| Ports | Gateway defaults to container `8081`. MCP defaults to `8083` with `/mcp` and `/health`. Host `8082` is a common gateway mapping. `8084` is a local dev/preview convention. Avoid assuming the same port is free everywhere. |
+| Upstream | Gateway `FIZGIG_UPSTREAM_URL` defaults to `http://127.0.0.1:18081`. MCP `FIZGIG_API_URL` defaults to `http://127.0.0.1:8081` and requires loopback. TS dev proxy uses the same variable name with a different default, `http://127.0.0.1:8082`. Keep their configuration scopes distinct. |
+| Authentication | Preserve `FIZGIG_PASSWORD`, `FIZGIG_AUTH_FILE`, `FIZGIG_MCP_ALLOWED_HOSTS`, `X-Fizgig-Token`, CSRF meta injection, browser cookie forwarding and URL token support for browser media/streams. Redact secrets and query tokens in evidence. |
+| Data | Captioning reads `FIZGIG_DATASET_ROOT`. The MCP adapter reads `FIZGIG_DATASETS_ROOT`. Both default to `/datasets`. Preserve both until a tested alias policy exists. Track `FIZGIG_OUTPUT_ROOT`, `FIZGIG_USER_DATA`, `FIZGIG_MANIFEST_ROOT`, `FIZGIG_MODELS_ROOT` and `FIZGIG_MODEL_CATALOG`. |
+| Caption runtime | Preserve `FIZGIG_CAPTION_CONFIG`, `FIZGIG_CAPTION_STATE`, `FIZGIG_CAPTION_RUNNER` and `FIZGIG_CAPTION_URL`. Default state is `/workspace/user_data/caption-jobs/jobs.sqlite3`. Existing jobs, logs, presets and relative registry paths must survive. |
+| UI settings | Preserve `fizgig.ui.*` storage, dismissed-session identity, preview-pane choice, browser paths, query parameters and hashes. Keep shortcuts and the current light/dark theme. |
+| HTTP | Keep existing `/api/*`, `/ui-api/local/bundles`, `/api/dataset-captioner/*`, SPA deep links and static asset behavior. Preserve status codes, stream framing, byte cursors, query encoding, binary content, cache and download headers. |
+| Tool surface | Snapshot names, input schemas, annotations, response shapes, limits and authorization of all 28 existing tools from discovery. Keep `python -m fizgig_local` and the read-only smoke entry points usable through migration. |
+
+## P1 Make the repository understandable and runnable
+
+**Starting point** — current directory names and runtime entry points. This phase can ship without changing application behavior.
+
+- [ ] **P1.1** Expand the root README. Include purpose, relationship to Fizgig and llama, architecture diagram, supported workspaces, quick start, prerequisites, local versus container ports, browser and MCP access, test commands, data ownership and pointers to the active guides.
+- [ ] **P1.2** Add a root `AGENTS.md` with cross-workspace ownership, command locations, deployment invariants, local commit policy, handling of dirty work and explicit rules for tests that may touch a real service. Link the two scoped guides. Keep UI-specific styling instructions in the frontend guide.
+- [ ] **P1.3** Audit `mcp/AGENTS.md` and `mcp/README.md` against actual tool discovery and source. Correct stale tool names, runtime paths, dependencies, catalog guarantees and descriptions of unavailable scripts. Distinguish the HTTP gateway from the MCP companion.
+- [ ] **P1.4** Create `docs/architecture/overview.md` and `docs/decisions/0001-modular-monorepo.md`. Document process ownership, the data flow above, why one Python project suffices and what evidence would justify a future separate worker.
+- [ ] **P1.5** Organize development, deployment and feature guides. Preserve numbered design audits and review assets together under `docs/archive/` once current information has been extracted. Repair relative image, HTML and Markdown links. Label older palettes, rail layouts and prototype features historical.
+- [ ] **P1.6** Add a root `justfile` delegating to native scripts. Define `setup`, `dev`, `dev-frontend`, `dev-backend`, `check`, `test`, `test-frontend`, `test-backend`, `test-browser`, `coverage`, `build` and `smoke`. List prerequisites and native alternatives. Keep installs frozen, checks non-mutating and browser builds fresh. Require an explicit smoke target. Avoid killing existing sessions or starting training.
+- [ ] **P1.7** Document a local Compose example for the existing image, including an external upstream, loopback host bindings, secrets supplied at runtime, required mounts and optional caption service. Use a project-specific name and temporary data in tests. Do not assume container loopback reaches a sibling container. Validate with `docker compose config --quiet` using synthetic configuration.
+- [ ] **P1.8** Inventory example YAML and the registry/preset path relationships before relocating to `config/`. Keep the existing examples usable or document their exact migration. Add a parse-only fixture test with no daemon launch.
+- [ ] **P1.exit** From a fresh checkout follow the README, list tasks, run WebUI and Python gates, validate local links and render the Compose config. Check that setup, validation and tests never start real work. Record evidence and update the next ID.
+
+**Rollback** — revert the affected documentation or wrapper commit. Native workspace commands remain available.
+
+## P2 Rename workspaces without changing package behavior
+
+- [ ] **P2.1** Capture the current CI job commands, import paths, test discovery, Docker build inputs, watch paths, ignored output and user-facing commands. Search tracked references with `git grep -nE 'webui/|mcp/|working-directory:|fizgig_mcp|fizgig_local'`. Classify directory references separately from URLs, module names and environment variables.
+- [ ] **P2.2** Move `webui/` to `frontend/` with its guide, package metadata, lockfile and browser tests. Update Docker asset copy sources, CI working directories, wrapper tasks, documentation, plan links and path-based tooling. Keep the existing Vite aliases and runtime dist location stable.
+- [ ] **P2.3** Move `mcp/` to `backend/` with its guide, tests, smoke tools, pyproject and lockfile. Update Docker COPY sources, uv cache/CI paths, wrappers and docs. Retain `fizgig_mcp`, `fizgig_local` and `--extra mcp` through this phase. The public `/mcp` route must remain intact.
+- [ ] **P2.4** Recreate ignored dependencies and generated output from lockfiles in an isolated clean checkout. Verify no hidden dependency on a prior `.venv`, `node_modules`, local dist, host model catalog or credentials. Check build context exclusions for local state, secrets and caches.
+- [ ] **P2.5** Repeat the reference search. Document intentional remaining names such as container paths, historical docs or compatibility flags. Inspect `git diff --cached --summary` to check rename detection and confirm unrelated files have not moved.
+- [ ] **P2.exit** Run both language gates, build the image, inspect its entry point and assets, verify workflow paths and smoke the isolated package. Update the command section to the new real paths. No route, UI, tool schema or persistence changes are expected.
+
+**Rollback** — revert each workspace move with its CI, Docker and docs path updates as a unit. Leave external mounts and stored data untouched.
+
+## P3 Organize the WebUI by feature
+
+**Goal** — a developer can change a workflow, its state and tests in one feature directory. Keep shared primitives accessible across workspaces without pulling in feature stores. Follow the scoped frontend guide throughout. Paths here are relative to the renamed `frontend/`.
+
+### P3A — Establish shared boundaries
+
+- [ ] **P3.1** Inventory imports across `src/pages`, `components`, `composables`, `stores`, `utils` and `shared/types.ts`. Capture before screenshots with synthetic data, routes, browser request shapes and core interaction tests. Identify consumers in other workspaces before moving a store.
+- [ ] **P3.2** Move the router, shell, bootstrap and auth gate into `src/app/`. Keep a single app entry and update `index.html` if it moves. Preserve first-paint appearance, global shortcuts, visibility-aware polling and logout cleanup. Keep router lazy loading and direct navigation working.
+- [ ] **P3.3** Move common controls to `src/shared/ui/` and `WorkspaceLayout` to `src/shared/layout/`. Keep `useWorkspaceTab` in shared navigation. Route application-specific overlay actions through app composition or typed events. A shared button, card or modal must not import Pinia feature stores.
+- [ ] **P3.4** Put HTTP transport and encoding in `src/shared/api/`. Keep response parsing and request types close to their feature where only one consumes them. Create explicit shared interfaces for genuinely common dataset, run, schema and hardware information. Remove temporary re-exports once all consumers have moved.
+- [ ] **P3.5** Separate formatting helpers, generic composables and test infrastructure. Keep layout math, block weights and media gestures in their owning feature. Move colocated tests with source. Move `browser/` to `tests/browser/` and update Playwright discovery, TypeScript inclusion, working directory assumptions, CI and README commands.
+- [ ] **P3.6** Move style ownership into `src/styles/` with one CSS entry, local fonts, tokens, both themes, typography and global primitives. Preserve Tailwind import order, DaisyUI configuration, relative `@reference` paths, layer precedence, root attributes and Vite scanning. Move fragile page-specific global selectors into explicit scoped classes and add a visual regression check before removal.
+
+### P3B — Migrate one vertical feature at a time
+
+| Target under `src/features/` | Current inputs | Boundaries to retain |
+| --- | --- | --- |
+| `datasets/` | `DatasetsPage.vue`, `components/datasets/`, `use-dataset-captions`, `use-image-prep`, `use-image-viewport`, dataset grid/viewport math | `review/`, `caption-editor/`, `auto-caption/`, `image-prep/`, `shared/` for grid and caption session |
+| `workbench/` | `WorkbenchPage.vue`, workbench components, block layout and weights, workbench status | `block-studio/`, `profiler/`, `royale/`, `metadata/`, shared checkpoint selection |
+| `composer/` | `ComposerPage.vue`, composer and schema controls, draft store, recipe, expert, device and training actions | `essential/`, `expert/`, `schema/`, `submission/`, one draft owner |
+| `cockpit/` | `CockpitPage.vue`, cockpit and telemetry components, session composable, run store, run-history helpers | `monitor/`, `queue/`, `history/`, `telemetry/`, explicit shared reads for other features |
+| `system/` | `SystemPage.vue`, system components, preferences, catalog and hardware UI | Settings screens own editing. The app shell can consume appearance and hardware state through narrow shared interfaces. |
+
+- [ ] **P3.7** Start with Datasets. Move the reviewer, original-image loader, lightbox, viewport composable, geometry and specs together. Keep `VirtualDatasetGrid` and its layout functions shared by Review and Caption Studio. Verify full-resolution selection and lazy thumbnails with 10,000 entries.
+- [ ] **P3.8** Extract Caption Studio filter state, utility drawer, editor row and bulk operations. Split Auto-Caption into configuration, progress, results and job lifecycle. Keep drafts at session level. Verify jobs, status polling, switching folders, preview, apply, failed saves and virtual row unmounts. Reconcile any existing local Auto-Caption changes deliberately.
+- [ ] **P3.9** Move Workbench and preserve selection across tools. Verify stale family responses, server block IDs, bounds and finite values, reset on source change and explicit overwrite permission. Confirm metadata and profiler views remain accessible.
+- [ ] **P3.10** Move Composer and its field controls. Separate preset and family initialization, draft edits, planning and dispatch. Keep controls driven by the upstream schema. Split `SchemaField.vue` only at genuine field-kind boundaries. Preserve dependent field updates, hidden values, zeroes, false, custom names, per-field reset, nested clone isolation and warning review.
+- [ ] **P3.11** Move Cockpit and isolate active, archived and dismissed monitor sessions. Extract `SampleMatrixGrid.vue` into data grouping, matrix rendering, selection, comparison and viewer behavior. Split `LossChartCanvas.vue` into pure series processing, render geometry and interactions. Preserve chart zoom and selection, high-DPI output, live prompt isolation and bounded stream memory.
+- [ ] **P3.12** Move System and identify the one owner for stored preferences, GPU state and catalog data. Preserve theme switching on sign-in, compact density, font scaling and the current scope of settings. Verify rejected preference writes and device changes without a GPU.
+- [ ] **P3.13** Check the import graph. Remove circular feature imports, stale barrel re-exports and obsolete directories. Add a narrow automated check for shared UI importing feature endpoints or stores. Verify a deliberately invalid import fails the check in a throwaway copy.
+- [ ] **P3.exit** Run the WebUI gates and visual matrix after each feature. Confirm no lost unit or browser discovery. Compare production screenshots, browser request counts, action payloads and navigation. Explain any visual change individually. Confirm workspace docs and the scoped guide reference the new tree.
+
+**Rollback** — revert the last feature move and its import rewrites. Keep temporary compatibility exports only while real callers remain. Do not revert other features or erase operator drafts.
+
+## P4 Separate Python interfaces, runtime and external integrations
+
+**Goal** — make the existing Python project express the product’s responsibilities. Keep a single `backend/pyproject.toml` and `backend/uv.lock`. Keep code that depends on a transport out of pure business rules.
+
+| Current module | Target under `backend/src/podling/` |
+| --- | --- |
+| `fizgig_mcp/webui.py` | `api/app.py`, `api/dependencies.py`, `api/middleware/`, `api/routes/`, `domains/telemetry/`, `integrations/hardware/` |
+| `fizgig_mcp/server.py` | `mcp/server.py`, `mcp/auth.py` |
+| `fizgig_mcp/adapter.py` | `mcp/tools/`, `integrations/fizgig/{client,authentication,schemas}.py` and shared operations in P6 |
+| `fizgig_mcp/caption_jobs.py` | Initially move intact behind a compatible import. Extract `domains/captioning/` and `integrations/llama/` in P5. |
+| `fizgig_local/catalog.py` | `domains/catalog/` and narrowly shared path helpers |
+| `fizgig_local/__main__.py`, `offline.py` | `runtime/cli.py`, `runtime/offline.py` with compatible CLI and hook imports |
+| `fizgig_mcp/supervise.py` | `runtime/supervisor.py` |
+| `fizgig_mcp/smoke_test.py`, `tools/smoke.py` | Explicit read-only smoke commands under `scripts/smoke/` or thin wrappers calling installed package functions |
+
+- [ ] **P4.1** Before renaming, capture import paths, console entry points, CLI help, tool discovery, route table, installed package files and the supervisor’s child commands. Include environment references in Docker, scripts and external deployment instructions. Preserve externally used module entry points with thin shims where needed.
+- [ ] **P4.2** Introduce the `podling` namespace with setuptools discovery. Verify an installed wheel from outside the repository with development dependencies absent. Declare direct runtime imports explicitly. Check that a gateway-only install can import the gateway or document the required runtime extra. Keep existing `--extra mcp` consumers working until a coordinated dependency change.
+- [ ] **P4.3** Centralize typed configuration, path roots, redaction and domain errors in `core/`. Resolve configuration at the entry point, inject dependencies and avoid reading secrets on import. Preserve the distinct upstream and loopback URL rules. Test missing, malformed, conflicting and intentionally disabled configuration.
+- [ ] **P4.4** Extract ASGI composition and lifespan handling. Keep local caption and catalog routes ahead of generic proxy routes. Keep SPA fallback last. Preserve CSRF injection, independent browser cookies, auth failure behavior, private cache controls, static asset caching and safe file resolution. Test anonymous requests after authenticated requests.
+- [ ] **P4.5** Separate telemetry hardware probes from cache and selection logic. Keep single-flight refresh, timeout handling, missing hardware fallbacks and last-good readings. Use the physical GPU index even when it differs from the array position. Apply a preference only after success. Validate missing tools, multiple devices, malformed readings and no GPU.
+- [ ] **P4.6** Extract MCP bearer middleware, host checks, server lifecycle and tool registration. Group tools by training/queue, datasets, catalog and monitoring. Preserve descriptions, read/write annotations, named operations, input bounds and output redaction. Do not expose a generic arbitrary-request tool.
+- [ ] **P4.7** Extract the Fizgig integration. Keep user-session forwarding separate from service login. Preserve response size limits, transport timeouts, explicit auth refresh, binary responses and SSE streaming. Tests must prove that ambiguous mutating failures are never replayed.
+- [ ] **P4.8** Move catalog and offline runtime. Keep manifest paths confined to configured roots, detect duplicate selections, validate file sizes and header lengths, preflight all choices before replacing preferences and preserve unrelated preferences and existing web state. Test CLI and hook behavior with temporary files and mocked hooks.
+- [ ] **P4.9** Move supervisor and update Docker CMD plus child module paths together. Preserve child startup failure handling, process groups, signal propagation, bounded shutdown, forced termination and reaping. Verify no imported module launches a worker, installs global hooks or probes hardware on import.
+- [ ] **P4.10** Group Python tests by unit, integration and contract scope. Add package markers needed by `unittest discover` on Python 3.12. Ensure nested suites and sibling imports work on a fresh checkout. Update `backend/AGENTS.md` and `backend/README.md` with any changes to tools, adapter endpoints or catalog schema.
+- [ ] **P4.exit** Pass Python, image and compatibility gates. Compare actual discovery with the baseline. Exercise supervisor failure and health behavior in isolation. Verify compatibility imports, module execution, CLI, static assets, proxying and both authenticated interfaces.
+
+**Rollback** — restore the previous package entry points and Docker CMD as a unit. Retain compatibility imports until external references are accounted for. Avoid touching datasets, model weights or the caption database in this phase.
+
+## P5 Extract the captioning domain
+
+Keep one job owner, local SQLite and the existing inference protocol. The initial extraction requires no change to the database schema, prompts, preset semantics, image eligibility or published caption text.
+
+| Module | Owns | Tests to retain or add |
+| --- | --- | --- |
+| `domains/captioning/models.py` | Strict preset, stage, start and apply models, variants, job states | Unknown fields, missing profiles, invalid bounds, boolean-as-integer, unavailable variants |
+| `repository.py` | Schema initialization, transactions, status, counts, preview and latest-by-folder | Existing DB, isolation, rollback, interrupted jobs, preview cap and ordering |
+| `images.py` | Folder resolution, ordered eligibility, source stamps, EXIF and image sizing | Unicode paths, case-folded duplicate stems, hidden files, symlinks, sidecars, orientation, malformed and changed sources |
+| `integrations/llama/client.py` | Remote health and completion protocol | HTTP errors, invalid JSON, missing message, unfinished or empty output, timeout, model and generation parameters |
+| `integrations/llama/daemon.py` | Owned local process startup, liveness and cleanup | Port already used, child exit, startup timeout, cancellation, kill escalation. Never stop an externally managed service. |
+| `pipeline.py` | Witnesses, distillation, validation, formatting and per-image errors | Request ordering, image attachment, evidence isolation, draft flow, malformed formatter and partial failure |
+| `publishing.py` | Explicit variant publication, collision checks and trigger handling | Idempotency, edits after inference, deleted/renamed files, no partial output, no replacement of existing sidecars |
+| `service.py` | Start, cancel, close, recover, status and apply coordination | Simultaneous starts, immediate cancel, restart, terminal failure and cleanup |
+
+- [ ] **P5.1** Freeze a synthetic baseline using a temporary dataset, deterministic image fixtures, mocked inference, a pre-move SQLite file and public API responses. Record status fields, error codes, variant names and preview limits. Use a copy of the synthetic DB for migration testing.
+- [ ] **P5.2** Extract schemas and repository first. Keep a compatibility façade through the transition. Test database reopen, newest job per folder, recovery of running jobs only and exact success/failure counts. Preserve `jobs.sqlite3` and the original schema.
+- [ ] **P5.3** Extract image preparation. Verify container-visible `/datasets/...` paths and configured host roots. Keep the file checks at selection, inference and apply. Confirm `limit=0` remains unlimited among eligible inputs and a positive limit is applied after filtering.
+- [ ] **P5.4** Extract remote and local inference lifecycles. Validate configured URL and registry profiles, preserve loopback constraints for a private daemon and never attach to an existing listener. Mock process creation and HTTP transport. Verify closing before the first task step and cancellation during inference.
+- [ ] **P5.5** Extract pipeline stages without changing their order. Witness inputs remain independent. Distillation consumes observations. Validation receives the image, observations and available draft. Formatting uses the final text. An individual bad result must not end processing of unrelated images or publish its intermediate draft.
+- [ ] **P5.6** Extract publishing. Require explicit apply of a complete job. Recheck path, source identity, current unique stem and sidecar absence. Keep complete sibling temporary-file publication with exclusive creation, preserve new manual edits and skip repeated apply. Do not substitute overwriting rename for no-clobber publication. Verify missing variant, prefix deduplication and written/skipped counts.
+- [ ] **P5.7** Keep manual MCP caption editing separate. It intentionally replaces one approved sidecar atomically, enforces the UTF-8 byte limit and cleans up temporary files on failure. Test exact 65,536-byte and over-limit input. Preserve redaction and confinement.
+- [ ] **P5.8** Extract lifecycle and wire it to the gateway. Exercise options, latest, status, start, cancel and apply over ASGI. Check authentication, CSRF, JSON content type, the 8,192-byte request limit and validation errors. Keep the distinction between generation and writing files visible in the UI.
+- [ ] **P5.exit** Run all Python and browser gates. Reopen the baseline DB under the new code. Verify no sidecars on preview, failure or cancellation. Compare output bytes and counts after explicit apply. Verify no orphan processes, leaked files or stale running status.
+
+**Rollback** — return to the façade or previous image against the unchanged schema. If a future change needs a schema migration, plan backup, restoration and mixed-version behavior separately before writing to any operator state.
+
+## P6 Share training and dataset rules across interfaces
+
+**Goal** — one implementation of each common decision, with explicit differences between WebUI and MCP permissions. Migrate one operation at a time behind existing routes. Leave unsupported upstream operations on the compatibility proxy.
+
+- [ ] **P6.1** Build an operation matrix covering current HTTP and MCP reads, planning, mutations, retry handling, side effects, credentials, paths and response formats. Identify where the browser talks to a proxied Fizgig route and where Podling already owns the action. List any fields present only in one transport.
+- [ ] **P6.2** Introduce transport-independent request and result types for the first shared operation. Start with read-only plan interpretation. Normalize upstream results once. Keep validation independent from dispatch. Require recognizable problem and warning lists. Preserve the existing compatibility case of valid lists without an explicit `ok`. An explicit failed validation cannot authorize a launch.
+- [ ] **P6.3** Extract `domains/training/{models,service,validation}.py`. Preserve path and output limits, family schema allowlists, LoRA naming restrictions and separation of run-control fields from draft values. Validate the intended family, dataset and complete draft before sending a job. Exercise normal, rejected, changed and malformed plans against both interfaces.
+- [ ] **P6.4** Keep warning confirmation local to the specific UI action, snapshot, GPU and warning set. Invalidate it after use or any material change. MCP returns outstanding warnings for review without automatic submission. Never propagate an implicit override from one interface to the other.
+- [ ] **P6.5** Preserve explicit dispatch consent for an unheld queue. Recheck the hold immediately before adding if consent is absent. Test release during planning and two concurrent requests. Record the residual race between the final read and upstream add. Only an atomic upstream conditional add or equivalent protocol can close it across clients. Do not claim a local lock solves that race.
+- [ ] **P6.6** Define mutation outcome categories for success, rejection and uncertain outcome. On timeout, disconnect or ambiguous response after dispatch, return actionable guidance to read run/queue state before another submission. Test that no silent second mutation occurs. Keep explicit pause, resume, stop, hold and release semantics unchanged.
+- [ ] **P6.7** Extract common dataset path resolution, caption pairing and read/write validation where contracts match. Compare empty and absent captions, UTF-8, valid blank saves, corrupt input, missing files and folder changes. Bound batch concurrency. A save for a previous folder or older edit must not overwrite current drafts.
+- [ ] **P6.8** Wire HTTP handlers and named MCP tools through their respective authentication and permission checks. Avoid round trips through the same domain operation from both ends of a proxied call. Use test spies to count upstream reads and writes. Compare equivalent outputs using shared synthetic fixtures.
+- [ ] **P6.exit** Run unit, integration, parity and browser gates. Demonstrate zero dispatches for malformed/rejected inputs, exactly one for an accepted submission, no automatic replay after a timeout, and an explicit explanation of remaining cross-process limits.
+
+**Rollback** — switch the affected operation back to its previous adapter and rerun the same compatibility cases. Never mirror or replay write requests to compare implementations.
+
+## P7 Define owned contracts and converge development with production
+
+### P7A — Contracts and incremental rollout
+
+- [ ] **P7.1** Inventory every Podling-owned operation, proxy route and consumer. Choose the first versioned endpoint from a stable read such as caption options. Keep a mapping from old path, method and response to the proposed route. Do not prefix unowned Fizgig endpoints automatically.
+- [ ] **P7.2** Define Pydantic request, response and error models for owned operations, including authentication, enumeration, nullability, byte limits, conflict and cancellation behavior. Starlette does not generate the required OpenAPI document from these models by itself. Choose and document a deterministic schema export command, pin dependencies and preserve stable operation IDs.
+- [ ] **P7.3** Export `contracts/openapi.yaml` from the Python source and route metadata. Add a reproducible command to generate frontend TypeScript types from it. Keep generated code in a clearly labeled directory. Avoid hand-maintained copies of generated models. Validate actual network data at runtime for untrusted and variable responses.
+- [ ] **P7.4** Add shared JSON fixtures under `contracts/fixtures/{training,datasets,captioning}/`. Include valid, warning, rejected, truncated, missing-field, null, zero and legacy alias examples. Use anonymized, deterministic values. Verify fixtures against actual ASGI responses and frontend parsers. Explicitly classify intentionally invalid fixtures.
+- [ ] **P7.5** Introduce versioned aliases incrementally for Podling-owned capabilities. Update one frontend consumer at a time. Check response status, headers, query encoding, input validation, error shape and permission parity. Keep an inventory of remaining callers on old paths.
+- [ ] **P7.6** Add CI regeneration and drift checks, including missing or untracked generated files. Regenerate twice from clean inputs and compare results. Demonstrate that changing a required response field without updating clients or fixtures fails CI. Update route and developer docs with the same change.
+
+| Proposed namespace | Scope |
+| --- | --- |
+| `/api/v1/datasets/*` | Owned dataset operations |
+| `/api/v1/captioning/*` | Caption job discovery, lifecycle and publication |
+| `/api/v1/training/*` | Owned planning and orchestration |
+| `/api/v1/system/*` | Owned catalog and telemetry |
+| Existing `/api/*` and `/ui-api/local/bundles` | Upstream compatibility and existing callers during transition |
+| `/mcp` and `/health` | Existing MCP transport and health surface |
+
+### P7B — One gateway implementation for dev and production
+
+- [ ] **P7.7** Compare Node/Vite and Python behavior using the same fake upstream. Record login/CSRF handling, per-browser cookie isolation, catalog access, selected GPU, failed preference writes, auth expiry, streaming, disconnects and static media. Keep intentional development conveniences explicit.
+- [ ] **P7.8** Route Vite development API calls to the Python gateway. Preserve hot reload and asset handling. Plan how the Vite-served HTML gets the correct CSRF token before application startup. Keep browser sessions independent. If local auto-login is retained, isolate it behind an explicit loopback-only development setting. Never send secrets to the built JavaScript bundle.
+- [ ] **P7.9** Verify `/api/log` streams incrementally, reconnects with the right cursor, and closes on navigation. Check binary media and download byte identity, content types, cache and disposition. Check URL-encoded Unicode paths and multiple Set-Cookie headers. Test authenticated and anonymous sessions concurrently.
+- [ ] **P7.10** Remove duplicate Node telemetry, catalog, preference and auth behavior only after parity passes. Inventory `bun run start`, `bun run preview`, scripts and external consumers before retiring or replacing the standalone server. Preserve a documented local fallback during rollout. The container must continue to serve the production bundle through Python.
+- [ ] **P7.11** Enforce import direction with focused CI checks. Domain logic must not import HTTP or MCP transport objects. Shared UI must not import feature stores. Ensure contract checks, linting, type checks, unit suites and browser tests gate the image build. Keep publishing conditions unchanged.
+- [ ] **P7.exit** Verify fresh setup, dev login, hot reload, production image, all compatibility routes, generated artifacts, tests and documented smoke procedures. Record the remaining legacy surface, owner and retirement criteria. Do not delete compatibility paths solely because the current WebUI stopped calling them.
+
+**Rollback** — restore the prior proxy configuration and old consumer path. Leave compatibility routes active. Avoid schema changes and proxy removal in the same commit.
+
+## Validation playbook
+
+Run commands from the repository root unless the block changes directory. These commands describe the **current** tree. The directory selection below also works immediately after P2. Update native commands, test locations and extras when later phases change them. Use a clean copy for broad formatting, mutation testing and packaging if the operator has uncommitted work.
+
+### A. Inventory and isolated verification
+
+```sh
+git status -sb
+git log -5 --oneline
+git diff --stat
+git diff --cached --stat
+git ls-files '*AGENTS.md' '*spec.ts' '*.e2e.ts' '*/test_*.py'
+```
+
+For a clean copy of the staged result, inspect the index first. This exports tracked index content, including previously staged edits. It excludes ignored dependencies, unstaged files and untracked files. Use an isolated worktree instead when the index contains unrelated work or when tests need Git history.
+
+```sh
+check_dir=$(mktemp -d)
+git checkout-index --all --prefix="$check_dir/"
+printf '%s\n' "$check_dir"
+```
+
+Run the remaining checks inside the chosen checkout. Avoid broad cleanup commands in a shared workspace. Keep temporary credentials, models, SQLite files, test artifacts and private images out of source control.
+
+### B. WebUI gate
+
+```sh
+(
+  set -e
+  if [ -d frontend ]; then cd frontend; else cd webui; fi
+  bun install --frozen-lockfile
+  bun run format
+  bun run check
+  bun run typecheck
+  bun test --coverage
+  bun run test
+  bun run build
+  bunx playwright install --only-shell chromium
+  bun run test:browser
+)
+```
+
+Use `bunx playwright install --with-deps --only-shell chromium` in a clean CI environment that needs the system libraries. On subsequent local runs reuse installed dependencies and browser binaries. For timing-sensitive changes repeat `bun run test:browser --repeat-each=3 --workers=2` after building. Recheck the diff after formatting.
+
+| Change | Focused checks before the full gate |
+| --- | --- |
+| HTTP, session, encoding | `bun run test src/api server/fizgig-proxy.spec.ts` |
+| Composer and validation | `bun run test src/stores/dispatch.spec.ts src/stores/recipes.spec.ts src/stores/composer.spec.ts` |
+| Cockpit and logs | `bun run test src/stores/monitor.spec.ts src/stores/run.spec.ts` |
+| Captions and image viewer | `bun run test src/composables/dataset-captions.spec.ts src/utils/dataset-grid.spec.ts src/utils/image-viewport.spec.ts` |
+| Block editing | `bun run test src/composables/block-weights.spec.ts src/utils/block-layout.spec.ts` |
+| Browser workflows | `bun run build` then `bun run test:browser`. Playwright opens the production bundle against intercepted synthetic services. |
+
+### C. Python gate
+
+```sh
+(
+  set -e
+  if [ -d backend ]; then cd backend; else cd mcp; fi
+  uv sync --locked --extra mcp
+  uv run --locked --extra mcp ruff check
+  uv run --locked --extra mcp basedpyright
+  uv run --locked --extra mcp python -m unittest discover -s tests -v
+)
+```
+
+Use `uv run --locked --extra mcp python -m unittest discover -s tests -p 'test_caption*.py' -v` for focused caption checks. The equivalent patterns `test_mcp.py`, `test_gateway_contracts.py`, `test_webui.py`, `test_catalog.py` and `test_runtime.py` cover other areas. Repeat with Python 3.12 in a temporary environment for packaging changes. To compare the baseline coverage methodology, run from the Python workspace with a disposable coverage file.
+
+```sh
+(
+  set -e
+  export COVERAGE_FILE="$(mktemp -d)/.coverage"
+  uv run --extra mcp --with coverage coverage run --branch --source=src -m unittest discover -s tests
+  uv run --extra mcp --with coverage coverage report -m
+)
+```
+
+### D. Browser acceptance matrix
+
+Use synthetic data and the scoped WebUI guide. Rebuild after code changes. Capture before/after evidence for layout work. Confirm outcomes and attempted writes. A screenshot alone cannot establish correctness.
+
+| Area | Exercise | Pass condition |
+| --- | --- | --- |
+| Appearance | Light/dark, normal/large/xlarge text, both densities, sign-in, modal and initial load | No wrong-theme flash, clipped controls or unreadable chart labels. Theme and size survive reload. |
+| Geometry | 1280×800, 1440×900, 1920×1080, narrow 390×844, 799/800/801px, 1279/1280/1281px | Aligned panels and toolbars, no unwanted page scroll, no unreachable footer, expected tabs or filmstrip, working keyboard focus. |
+| Cockpit | Idle, active, paused, finished, archived, dismissed, overlapping history reads, log reconnect | Data belongs to the selected run. Stale responses do not overwrite it. Queue state survives resize and history deep links. |
+| Composer | Incomplete dataset, changed preset, nested edit or device switch during planning, stale confirmation, invalid JSON, timeout | Correctly blocked submissions, exact accepted payload once, no implicit changes to live sampling. |
+| Review | 10,000 synthetic rows, first/middle/end/back, resize, filtered next/previous, original failure, wheel, pinch, pan, fit, 100%, Escape | Current 1440×900 fixture mounts fewer than 100 grid images at sampled positions. Scrolling alone requests no additional originals. Correct selection, bounds, fallback label and focus return. |
+| Caption Studio | Scroll edited rows out and back, clear a caption, batch failures, edit during save, switch folders and return | Fewer than 40 editors at the fixture’s end. Failed and later drafts survive. Writes target only the intended files. |
+| Image Prep and Auto-Caption | Toggle overwrite after confirming, fail a job, cancel, retry, inspect/apply a variant | Options invalidate confirmation, failures remain visible, controls recover, generation alone creates no caption sidecars. |
+| Workbench | Switch checkpoints mid-load, change weights, reset, export, inspect metadata | Server IDs and target are correct. No invalid weights, inherited overwrite or hidden export. |
+| System and auth | Missing GPU, rejected preferences, expired session, failed login, fresh anonymous client | Correct device, no session leakage, no protected media before auth, clear recovery. |
+
+The existing nine Chromium cases cover a subset of this matrix. Add tests for missing cases as each relevant module moves. An earlier continuous-scroll check at 1440×900 requested all 10,000 synthetic JPEG thumbnails, peaked at 54 mounted grid thumbnails and observed 16.4–16.7 MiB of post-GC JavaScript heap after warm-up. These figures describe one local run. The automated browser test samples positions using synthetic SVG images, so it cannot reproduce the JPEG memory measurement. The current grid loads metadata for the whole dataset and virtualizes mounted rows. It does not implement server-side metadata pagination. When profiling, record viewport, fixture, browser, cold/warm state, mounted elements, original and thumbnail requests, frame intervals and post-GC heap. Track decoded image memory and GPU memory separately when available. Avoid timing gates tied to one developer machine.
+
+### E. Packaging and smoke
+
+```sh
+docker build --tag podling:migration-check .
+docker image inspect podling:migration-check --format '{{json .Config.Cmd}} {{json .Config.ExposedPorts}}'
+```
+
+Check that the configured dist directory contains `index.html` and assets. Test a disposable instance with a fake upstream, synthetic state, isolated credentials and non-conflicting loopback ports. Exercise startup, health, SPA deep links, API forwarding, signal shutdown and child cleanup. Check that production requires no Node process at runtime. Keep real volumes, GPU devices and operator credentials out of this instance.
+
+For an authorized, already running target, use the following read-only probes from the Python workspace. Supply the correct URL and credential-file paths through your environment. Verify deployment-specific assumptions in `tools/smoke.py`, including expected output directory and password mode, before running it. Do not print secret contents.
+
+```sh
+uv run --locked --extra mcp python -m fizgig_mcp.smoke_test --url "$MCP_URL" --token-file "$MCP_TOKEN_FILE"
+uv run --locked --extra mcp python tools/smoke.py --url "$WEBUI_URL" --password-file "$WEBUI_PASSWORD_FILE"
+```
+
+A running deployment may still contain the previous build. Record the tested image revision. Do not claim new-code coverage from an older live service. If an external dependency is unavailable, record the missing evidence, run unaffected checks and leave the dependent exit item open.
+
+### F. Phase close and handoff
+
+- Compare suite counts, check for skipped or undiscovered tests and review every changed contract. Run `git diff --check`, `git diff --cached --check` and `git status -sb`. Inspect the staged diff for unrelated files, generated output and sensitive data.
+- Include the test that would fail if the key guarantee were removed. For especially risky work, demonstrate that failure in an isolated copy and restore it there. Never inject faults into a real worker, real data or the shared worktree.
+- Record versions, commands, pass/fail counts, evidence locations, known limitations and rollback steps. Keep screenshots and logs sanitized. Do not check a phase exit on a partial pass.
+
+| Task | Revision or change | Evidence | Remaining work |
+| --- | --- | --- | --- |
+| P0.1–P0.2 | `d04f39d` and baseline commits above | Inventory, 96 WebUI specs, 47 Python tests, 9 Chromium scenarios, read-only MCP smoke and six negative controls | Re-establish current baseline when implementation starts. |
+| P0.3–P0.4 | Planning documents on top of `d04f39d` | Clean index export passed B and C, including 96 TypeScript tests, 9 Chromium scenarios and 47 Python tests. Checked 33 local links, tracker IDs, shell syntax and diff whitespace. | Begin P1.1. All architecture changes remain open. Packaging and live smoke were outside this documentation change. |
+
+Copy this block for each implementation handoff.
+
+```text
+Task ID and status
+Starting revision and pre-existing edits
+Files moved or changed
+Behavior preserved and intentional differences
+Checks run, counts, failures and evidence
+Outstanding risk or blocked dependency
+Rollback procedure
+Commit reference and next task ID
+```
