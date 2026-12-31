@@ -4,6 +4,7 @@ import { type CaptionEntry } from "@/shared/types";
 import AutoCaptionConfigBar from "./AutoCaptionConfigBar.vue";
 import AutoCaptionPreviewGrid from "./AutoCaptionPreviewGrid.vue";
 import AutoCaptionProgressCard from "./AutoCaptionProgressCard.vue";
+import AutoCaptionStageTrace from "./AutoCaptionStageTrace.vue";
 import { type CaptionJobState, useCaptionJob } from "./use-caption-job";
 
 const props = withDefaults(
@@ -77,6 +78,7 @@ const {
         :status-badge-variant="statusBadgeVariant"
       />
       <AutoCaptionPreviewGrid :preview="job.preview" :entries="entries" :variant="variant" />
+      <AutoCaptionStageTrace :job-id="job.id" :failed-count="job.failed" />
     </div>
   </div>
 </template>

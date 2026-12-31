@@ -102,6 +102,11 @@ def create_webui_app(
                 methods=["GET"],
             ),
             Route(
+                "/api/v1/captioning/jobs/{job}/images",
+                _build_v1_caption_action(caption_api, "images"),
+                methods=["GET"],
+            ),
+            Route(
                 "/api/v1/captioning/jobs/{job}/cancel",
                 _build_v1_caption_action(caption_api, "cancel"),
                 methods=["POST"],

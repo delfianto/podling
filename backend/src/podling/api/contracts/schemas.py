@@ -18,6 +18,8 @@ __all__ = [
     "ApplyJob",
     "CaptionApplyResponse",
     "CaptionCancelResponse",
+    "CaptionImageTraceItem",
+    "CaptionJobImagesResponse",
     "CaptionJobStatusResponse",
     "CaptionLatestJobResponse",
     "CaptionOptionsResponse",
@@ -57,6 +59,25 @@ class CaptionPreviewItem(BaseModel):
     error: str | None
 
 
+class CaptionImageTraceItem(BaseModel):
+    name: str
+    evidence: list[str]
+    draft: str | None
+    long: str | None
+    short: str | None
+    taggy: str | None
+    error: str | None
+
+
+class CaptionJobImagesResponse(BaseModel):
+    job_id: str
+    filter: Literal["all", "latest", "failed"]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=200)
+    offset: int = Field(ge=0)
+    items: list[CaptionImageTraceItem]
+
+
 class CaptionJobStatusResponse(BaseModel):
     id: str
     folder: str
@@ -68,6 +89,10 @@ class CaptionJobStatusResponse(BaseModel):
     total: int = Field(ge=0)
     generated: int = Field(ge=0)
     failed: int = Field(ge=0)
+    stage_index: int = Field(default=1, ge=1)
+    stage_count: int = Field(default=1, ge=1)
+    stage_done: int = Field(default=0, ge=0)
+    stage_total: int = Field(default=0, ge=0)
     preview: list[CaptionPreviewItem] = Field(max_length=12)
 
 

@@ -41,6 +41,10 @@ const CaptionJobStatusSchema = z.object({
   total: z.number().int().min(0),
   generated: z.number().int().min(0),
   failed: z.number().int().min(0),
+  stage_index: z.number().int().min(1).optional(),
+  stage_count: z.number().int().min(1).optional(),
+  stage_done: z.number().int().min(0).optional(),
+  stage_total: z.number().int().min(0).optional(),
   preview: z.array(CaptionPreviewItemSchema).max(12),
 });
 

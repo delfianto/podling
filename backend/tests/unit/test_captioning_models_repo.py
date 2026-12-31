@@ -184,7 +184,8 @@ class CaptionRepositoryTests(unittest.TestCase):
             repo.create_job("existing", "a", "direct", "", [("one.png", "s1")])
             with self.assertRaises(RuntimeError), repo.connect() as db:
                 db.execute(
-                    "INSERT INTO jobs VALUES ('rolled', 'a', 'direct', '', 'running', 's', NULL, 1)"
+                    "INSERT INTO jobs (id, folder, preset, trigger, status, stage, error, total) "
+                    "VALUES ('rolled', 'a', 'direct', '', 'running', 's', NULL, 1)"
                 )
                 raise RuntimeError("abort transaction")
             with self.assertRaises(CaptionJobError) as exc:

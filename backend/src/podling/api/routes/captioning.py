@@ -48,6 +48,23 @@ def build_caption_api_handler(
                     )
                 if action == "status":
                     return JSONResponse(deps.caption_jobs.status(job))
+                if action == "images":
+                    filter_mode = request.query_params.get("filter", "all")
+                    try:
+                        limit = int(request.query_params.get("limit", "50"))
+                        offset = int(request.query_params.get("offset", "0"))
+                    except ValueError:
+                        raise CaptionJobError(
+                            "limit and offset must be integers"
+                        ) from None
+                    return JSONResponse(
+                        deps.caption_jobs.images(
+                            job,
+                            filter_mode=filter_mode,
+                            limit=limit,
+                            offset=offset,
+                        )
+                    )
                 if action == "events":
                     # Validate existence and return JSON 404 before opening the SSE stream.
                     deps.caption_jobs.status(job)

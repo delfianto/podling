@@ -649,6 +649,26 @@ components:
           minimum: 0
           title: Failed
           type: integer
+        stage_index:
+          default: 1
+          minimum: 1
+          title: Stage Index
+          type: integer
+        stage_count:
+          default: 1
+          minimum: 1
+          title: Stage Count
+          type: integer
+        stage_done:
+          default: 0
+          minimum: 0
+          title: Stage Done
+          type: integer
+        stage_total:
+          default: 0
+          minimum: 0
+          title: Stage Total
+          type: integer
         preview:
           items:
             $ref: '#/components/schemas/CaptionPreviewItem'

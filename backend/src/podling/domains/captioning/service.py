@@ -199,6 +199,20 @@ class CaptionJobs:
     def status(self, job: str):
         return self.repo.get_status(job)
 
+    def images(
+        self,
+        job: str,
+        *,
+        filter_mode: str = "all",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        if filter_mode not in {"all", "latest", "failed"}:
+            raise CaptionJobError("filter must be one of: all, latest, failed")
+        return self.repo.list_job_images(
+            job, filter_mode=filter_mode, limit=limit, offset=offset
+        )
+
     def latest(self, folder: str):
         path = self.folder(folder).relative_to(self.root)
         return self.repo.get_latest_for_folder(str(path))

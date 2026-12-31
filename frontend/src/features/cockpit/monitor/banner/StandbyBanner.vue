@@ -162,7 +162,11 @@ watch(
                     </span>
                   </div>
                   <div class="mt-0.5 text-caption text-muted">
-                    {{ captionJobFor(ds)!.stage }}
+                    {{
+                      (captionJobFor(ds)!.stage_count ?? 1) > 1
+                        ? `Pass ${captionJobFor(ds)!.stage_index ?? 1}/${captionJobFor(ds)!.stage_count} · ${captionJobFor(ds)!.stage}`
+                        : captionJobFor(ds)!.stage
+                    }}
                   </div>
                   <div class="relative mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-hairline">
                     <div

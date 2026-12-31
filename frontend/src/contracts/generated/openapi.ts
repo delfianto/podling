@@ -30,6 +30,10 @@ export interface CaptionJobStatusResponse {
   total: number;
   generated: number;
   failed: number;
+  stage_index?: number;
+  stage_count?: number;
+  stage_done?: number;
+  stage_total?: number;
   preview: Array<CaptionPreviewItem>;
 }
 

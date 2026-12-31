@@ -16,7 +16,9 @@ PREVIEW_LIMIT = 12
 SCHEMA_SQL = """
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, folder TEXT, preset TEXT, trigger TEXT,
-                    status TEXT, stage TEXT, error TEXT, total INTEGER
+                    status TEXT, stage TEXT, error TEXT, total INTEGER,
+                    stage_index INTEGER DEFAULT 1, stage_count INTEGER DEFAULT 1,
+                    stage_done INTEGER DEFAULT 0, stage_total INTEGER DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS images (
                     job TEXT, name TEXT, stamp TEXT, evidence TEXT DEFAULT '[]',
@@ -24,6 +26,12 @@ SCHEMA_SQL = """
                     PRIMARY KEY (job, name)
                 );
             """
+_JOB_MIGRATIONS = (
+    ("stage_index", "INTEGER DEFAULT 1"),
+    ("stage_count", "INTEGER DEFAULT 1"),
+    ("stage_done", "INTEGER DEFAULT 0"),
+    ("stage_total", "INTEGER DEFAULT 0"),
+)
 
 
 class CaptionRepository:
@@ -39,6 +47,15 @@ class CaptionRepository:
         ):
             database.row_factory = sqlite3.Row
             database.executescript(SCHEMA_SQL)
+            existing_cols = {
+                row["name"]
+                for row in database.execute("PRAGMA table_info(jobs)").fetchall()
+            }
+            for col_name, col_def in _JOB_MIGRATIONS:
+                if col_name not in existing_cols:
+                    database.execute(
+                        f"ALTER TABLE jobs ADD COLUMN {col_name} {col_def}"
+                    )
             yield database
 
     def recover_interrupted(self) -> None:
@@ -58,8 +75,17 @@ class CaptionRepository:
     ) -> None:
         with self.connect() as database:
             database.execute(
-                "INSERT INTO jobs VALUES (?, ?, ?, ?, 'running', 'Starting inference', NULL, ?)",
-                (job_id, rel_folder, preset, trigger, len(image_stamps)),
+                "INSERT INTO jobs (id, folder, preset, trigger, status, stage, error, total, "
+                "stage_index, stage_count, stage_done, stage_total) "
+                "VALUES (?, ?, ?, ?, 'running', 'Starting inference', NULL, ?, 1, 1, 0, ?)",
+                (
+                    job_id,
+                    rel_folder,
+                    preset,
+                    trigger,
+                    len(image_stamps),
+                    len(image_stamps),
+                ),
             )
             database.executemany(
                 "INSERT INTO images (job, name, stamp) VALUES (?, ?, ?)",
@@ -110,6 +136,87 @@ class CaptionRepository:
                 "SELECT * FROM images WHERE job=? AND error IS NULL ORDER BY name",
                 (job_id,),
             ).fetchall()
+
+    def set_stage_meta(
+        self,
+        job_id: str,
+        stage_index: int,
+        stage_count: int,
+        stage_total: int,
+    ) -> None:
+        with self.connect() as database:
+            database.execute(
+                "UPDATE jobs SET stage_index=?, stage_count=?, stage_done=0, stage_total=? WHERE id=?",
+                (stage_index, stage_count, stage_total, job_id),
+            )
+
+    def increment_stage_done(self, job_id: str, amount: int = 1) -> None:
+        with self.connect() as database:
+            database.execute(
+                "UPDATE jobs SET stage_done=MIN(stage_total, stage_done + ?) WHERE id=?",
+                (amount, job_id),
+            )
+
+    def list_job_images(
+        self,
+        job_id: str,
+        *,
+        filter_mode: str = "all",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        safe_limit = max(1, min(200, limit))
+        safe_offset = max(0, offset)
+        where_clause = "WHERE job=?"
+        order_clause = "ORDER BY name"
+        if filter_mode == "failed":
+            where_clause += " AND error IS NOT NULL"
+        elif filter_mode == "latest":
+            where_clause += " AND (long IS NOT NULL OR draft IS NOT NULL OR evidence != '[]' OR error IS NOT NULL)"
+            order_clause = "ORDER BY rowid DESC"
+        with self.connect() as database:
+            exists = database.execute(
+                "SELECT 1 FROM jobs WHERE id=?", (job_id,)
+            ).fetchone()
+            if exists is None:
+                raise CaptionJobError("Caption job not found", 404)
+            total = int(
+                database.execute(
+                    f"SELECT count(*) FROM images {where_clause}", (job_id,)
+                ).fetchone()[0]
+            )
+            rows = database.execute(
+                f"SELECT name, evidence, draft, long, short, taggy, error "
+                f"FROM images {where_clause} {order_clause} LIMIT ? OFFSET ?",
+                (job_id, safe_limit, safe_offset),
+            ).fetchall()
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            try:
+                evidence = json.loads(row["evidence"])
+                if not isinstance(evidence, list):
+                    evidence = []
+            except (TypeError, ValueError):
+                evidence = []
+            items.append(
+                {
+                    "name": row["name"],
+                    "evidence": evidence,
+                    "draft": row["draft"],
+                    "long": row["long"],
+                    "short": row["short"],
+                    "taggy": row["taggy"],
+                    "error": row["error"],
+                }
+            )
+        return {
+            "job_id": job_id,
+            "filter": filter_mode,
+            "total": total,
+            "limit": safe_limit,
+            "offset": safe_offset,
+            "items": items,
+        }
 
     def list_succeeded_images(self, job_id: str) -> list[sqlite3.Row]:
         with self.connect() as database:

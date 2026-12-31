@@ -297,11 +297,32 @@ async def execute_caption_pipeline(
         and len(distinct_witness_models) >= 2
     )
 
+    plan_stages: list[tuple[str, StageKind, Stage]] = [
+        (label, kind, stage)
+        for label, kind, stage in build_stage_plan(preset)
+        if stage is not None and not (run_parallel_witnesses and kind == "witness")
+    ]
+    has_tagger_stage = preset.onnx_tagger is not None and tag_image_fn is not None
+    stage_count = (
+        (1 if has_tagger_stage else 0)
+        + (1 if run_parallel_witnesses else 0)
+        + len(plan_stages)
+    )
+    stage_index = 1 if has_tagger_stage else 0
+
     if run_parallel_witnesses:
+        stage_index += 1
         label = f"Witnesses 1–{len(preset.witnesses)}"
         rows = repo.set_stage_and_list_pending(job_id, label)
+        repo.set_stage_meta(job_id, stage_index, max(1, stage_count), len(rows))
         if on_progress:
             on_progress()
+
+        def _on_parallel_progress() -> None:
+            repo.increment_stage_done(job_id)
+            if on_progress:
+                on_progress()
+
         await _execute_parallel_witnesses(
             client=client,
             repo=repo,
@@ -313,13 +334,13 @@ async def execute_caption_pipeline(
             generate_fn=generate_fn,
             encode_image_fn=encode_image_fn,
             stamp_fn=stamp_fn,
-            on_progress=on_progress,
+            on_progress=_on_parallel_progress,
         )
 
-    for label, kind, stage in build_stage_plan(preset):
-        if stage is None or (run_parallel_witnesses and kind == "witness"):
-            continue
+    for label, kind, stage in plan_stages:
+        stage_index += 1
         rows = repo.set_stage_and_list_pending(job_id, label)
+        repo.set_stage_meta(job_id, stage_index, max(1, stage_count), len(rows))
         if on_progress:
             on_progress()
         for image in rows:
@@ -335,5 +356,8 @@ async def execute_caption_pipeline(
                 generate_fn=generate_fn,
                 encode_image_fn=encode_image_fn,
                 stamp_fn=stamp_fn,
-                on_progress=on_progress,
+                on_progress=None,
             )
+            repo.increment_stage_done(job_id)
+            if on_progress:
+                on_progress()

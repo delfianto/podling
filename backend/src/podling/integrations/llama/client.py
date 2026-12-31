@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 from collections.abc import AsyncGenerator, Iterable
@@ -270,17 +271,30 @@ async def generate_completion(
     ]
     if image_data_url:
         content.append({"type": "image_url", "image_url": {"url": image_data_url}})
-    response = await client.post(
-        "/v1/chat/completions",
-        json={
-            "model": model,
-            "messages": [{"role": "user", "content": content}],
-            "stream": False,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-        },
-    )
-    response.raise_for_status()
+    for attempt in range(5):
+        try:
+            response = await client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": content}],
+                    "stream": False,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                },
+            )
+        except httpx.ConnectError:
+            if attempt >= 4:
+                raise
+            await asyncio.sleep((0.5, 1.5, 3.0, 5.0)[attempt])
+            continue
+        if response.status_code in {502, 503, 504} and attempt < 4:
+            await asyncio.sleep((0.5, 1.5, 3.0, 5.0)[attempt])
+            continue
+        response.raise_for_status()
+        break
+    else:  # pragma: no cover - loop either breaks or raises
+        raise RuntimeError("Caption request failed after retries")
     data = response.json()
     choices = data.get("choices") if isinstance(data, dict) else None
     choice = choices[0] if isinstance(choices, list) and choices else None
