@@ -24,12 +24,19 @@ See [../../frontend/AGENTS.md](../../frontend/AGENTS.md) for layout rules, theme
 
 | Route prefix | Owner | Behavior |
 | --- | --- | --- |
-| `/ui-api/local/bundles` | Podling gateway | Reads `FIZGIG_MODEL_CATALOG` (`models.json` v1) only after verifying the caller's session against upstream `/api/state`. |
-| `/api/dataset-captioner/*` | Podling gateway (`CaptionJobs`) | Options, latest job by folder, status (capped at 12 preview rows), start, cancel, and explicit apply. `POST` routes require upstream session auth, matching `X-Fizgig-Token`, `application/json`, and `<= 8,192` bytes. |
+| `/api/v1/system/bundles` | Podling gateway (`podling.domains.catalog`) | Versioned read of `FIZGIG_MODEL_CATALOG` (`models.json` v1) only after verifying the caller's session against upstream `/api/state`. |
+| `/api/v1/datasets/inspect` | Podling gateway (`podling.domains.datasets`) | Versioned read-only dataset folder inspection (`?dataset=...`), mirroring MCP `get_dataset_info` with path confinement and the 10,000-image cap. |
+| `/api/v1/training/plan` | Podling gateway (`podling.domains.training`) | Normalized training plan preflight (`POST`), returning validated `ok`/`problems`/`warnings` lists without dispatching jobs. |
+| `/api/v1/captioning/*` | Podling gateway (`CaptionJobs`) | Versioned routes for caption options, latest job, job start (`202`), status (12-row preview cap), cancel (`202`), and explicit no-clobber apply (`200`). `POST` routes require upstream session auth, matching `X-Fizgig-Token`, `application/json`, and `<= 8,192` bytes. |
+| `/ui-api/local/bundles` | Compatibility alias | Preserved alias matching `GET /api/v1/system/bundles`. |
+| `/api/dataset-captioner/*` | Compatibility alias | Preserved aliases matching `/api/v1/captioning/*`. |
+| `/api/plan` | Compatibility alias | Preserved upstream path normalized identically to `POST /api/v1/training/plan`. |
 | `/api/stats` | Proxied + enriched | Proxies upstream stats and enriches with cached `nvidia-smi` multi-GPU and `/proc/stat` + `hwmon` CPU readings, tracking `active_cuda_device` only after accepted `/api/prefs` responses. |
 | `/api/log` (and SSE) | Proxied streaming | Streams incrementally with `no-cache, no-transform`, `X-Accel-Buffering: no`, and preserved `Last-Event-ID` cursor. |
 | Other `/api/*` | Proxied upstream Fizgig | Stateless per-request forwarding of cookies, `X-Fizgig-Token`, query encoding, binary bytes, `Content-Disposition`, `Cache-Control`, and multiple `Set-Cookie` headers. |
 | `/mcp` and `/health` | Podling MCP server | StreamableHTTP 28-tool surface (Bearer auth + DNS rebinding check) and unauthenticated upstream connectivity probe. |
+
+Owned `/api/v1/*` schemas are exported deterministically to [`contracts/openapi.yaml`](../../contracts/openapi.yaml) and [`frontend/src/contracts/generated/openapi.ts`](../../frontend/src/contracts/generated/openapi.ts) via `just contracts` and verified via `just check-contracts`.
 
 ## Dataset captioning safety rules
 

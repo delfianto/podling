@@ -18,7 +18,7 @@ just setup
 (cd backend && uv sync --locked --extra mcp)
 ```
 
-`--extra mcp` is required for the Python gateway, MCP server, and tests because `[project] dependencies` in `backend/pyproject.toml` is currently empty and `--extra mcp` provides `starlette`, `uvicorn`, `httpx2`, `pydantic`, `mcp`, `pillow`, and `pyyaml`.
+Gateway runtime dependencies (`httpx2`, `pillow`, `pydantic`, `pyyaml`, `starlette`, `uvicorn`) are declared directly under `[project] dependencies` in `backend/pyproject.toml`. `--extra mcp` adds the `mcp` dependency required for the MCP companion server and full test suite.
 
 ## Running locally without disrupting training
 
@@ -30,7 +30,7 @@ FIZGIG_UPSTREAM_URL=http://127.0.0.1:18081 \
 FIZGIG_WEBUI_DIST=../frontend/dist \
 FIZGIG_WEBUI_HOST=127.0.0.1 \
 FIZGIG_WEBUI_PORT=8081 \
-uv run --locked --extra mcp python -m fizgig_mcp.webui
+uv run --locked --extra mcp python -m podling.api.app
 ```
 
 In a second terminal, run Vite dev (with HMR) or preview:
@@ -72,8 +72,11 @@ cd backend
 uv run --locked --extra mcp ruff format --check src tests tools
 uv run --locked --extra mcp ruff check src tests tools
 uv run --locked --extra mcp basedpyright
+uv run --locked --extra mcp python -m podling.api.contracts.export --check
 uv run --locked --extra mcp python -m unittest discover -s tests -v
 ```
+
+Use `just contracts` to regenerate [`contracts/openapi.yaml`](../../contracts/openapi.yaml) and `frontend/src/contracts/generated/openapi.ts` after owned `/api/v1/*` schema changes, and `just check-contracts` to verify zero drift.
 
 ### Checking staged work alongside dirty edits
 

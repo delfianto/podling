@@ -118,13 +118,14 @@ Use primitives from `@/shared/ui`. Extend the smallest suitable primitive when a
 
 The workspace uses Vue 3 Composition API, strict TypeScript, Pinia, Vue Router, VueUse, Zod, Vite Plus, Bun, Oxlint, Oxfmt and Playwright. Read `package.json` and `bun.lock` for versions.
 
-| Location                                                             | Owns                                                                                                                                    |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`                                                           | Router (`router.ts`), bootstrap (`main.ts`), authentication gate, shell, global header, telemetry popover, and plan overlay state       |
-| `src/features/{cockpit,composer,datasets,workbench,system}/`         | Vertical feature modules owning pages, components, composables, feature stores, pure helpers, narrow `index.ts` exports, and specs      |
-| `src/shared/{ui,layout,navigation,api,types,utils,testing}/`         | Store-independent primitives, `WorkspaceLayout`, tab/bridge contracts, HTTP transport, shared types, formatting/hardware helpers, mocks |
-| `src/styles/index.css`                                               | Single global Tailwind v4 + DaisyUI 5 stylesheet, local IBM Plex fonts, tokens, and both light/dark theme definitions                   |
-| `tests/architecture-boundaries.spec.ts`, `tests/browser/`, `server/` | Automated boundary checks, isolated production-browser workflows, and the loopback Vite development proxy                               |
+| Location                                                                                 | Owns                                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                                                                               | Router (`router.ts`), bootstrap (`main.ts`), authentication gate, shell, global header, telemetry popover, and plan overlay state       |
+| `src/features/{cockpit,composer,datasets,workbench,system}/`                             | Vertical feature modules owning pages, components, composables, feature stores, pure helpers, narrow `index.ts` exports, and specs      |
+| `src/contracts/`                                                                         | Exported OpenAPI TypeScript types (`generated/openapi.ts`) and Zod runtime parsers (`runtime.ts`, `runtime.spec.ts`) for `/api/v1/*`    |
+| `src/shared/{ui,layout,navigation,api,types,utils,testing}/`                             | Store-independent primitives, `WorkspaceLayout`, tab/bridge contracts, HTTP transport, shared types, formatting/hardware helpers, mocks |
+| `src/styles/index.css`                                                                   | Single global Tailwind v4 + DaisyUI 5 stylesheet, local IBM Plex fonts, tokens, and both light/dark theme definitions                   |
+| `tests/{architecture-boundaries,contract-fixtures}.spec.ts`, `tests/browser/`, `server/` | Automated boundary and shared-fixture contract checks, isolated production-browser workflows, and the loopback Vite dev proxy           |
 
 - Use `<script setup lang="ts">`, typed props, emits and models. Prefer derived `computed` state. Use watchers for effects and explicit resets. Keep one owner per piece of state. Avoid redundant watchers copying props to stores and back.
 - Give each module one reason to change. Separate file/network I/O, reactive orchestration, pure math and rendering. Extract a component for an independently meaningful region, a composable for lifecycle-bound behavior and a plain function for deterministic logic. Keep related code near the feature. Avoid oversized stores, catch-all utilities and one-line wrappers with no purpose.
@@ -162,6 +163,7 @@ bun run test:browser
 ```
 
 - The install steps are needed on setup or dependency changes. CI installs browser OS dependencies with `--with-deps`. `bun test` and `bun run test` exercise the same specs under Bun and Vitest respectively. Run both for code changes. `bun test --coverage` only measures modules loaded by Bun.
+- Regenerate generated contract types after backend `/api/v1/*` schema changes with `just contracts` and verify drift with `just check-contracts` (never hand-edit `src/contracts/generated/openapi.ts`).
 - Rebuild before Playwright. It serves `dist/` with intercepted synthetic services and requires no GPU, credentials or running backend. Never let a test reach the operator’s worker or real datasets. Keep tests discoverable in both runners. For a new browser file use `tests/browser/*.e2e.ts` and check `playwright.config.ts`.
 - Use `bun run dev --host 127.0.0.1 --port 8084 --strictPort` for manual local development when that port is available. Check existing sessions first. The dev proxy may reach real services. Use mocks for mutations and never start, stop, queue, overwrite or publish real work during verification.
 - For a regression, show the failing behavior before the fix and the passing assertion afterward. Prefer outcomes, payloads, absence of unwanted writes, cleanup and race conditions over implementation snapshots. Cover realistic success, empty, malformed, failure and late-response paths. Use deferred requests or observed state in place of arbitrary sleeps.

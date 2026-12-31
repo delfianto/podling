@@ -75,7 +75,7 @@ Explicit top-level smoke wrappers live in [`../scripts/smoke/mcp_smoke.py`](../s
   - Enriches `/api/stats` via `TelemetryCollector` (`podling.domains.telemetry.collector` + `podling.integrations.hardware.{nvidia_smi,linux_cpu}`) with single-flight locking, timeout fallback, and last-good retention. Updates `active_cuda_device` only after an accepted `/api/prefs` response (never on error or `ok: false`).
   - Serves `/ui-api/local/bundles` only after verifying the browser session against upstream `/api/state`.
   - Owns `/api/dataset-captioner/*` via `CaptionJobs` (the sole writer to `jobs.sqlite3`), enforcing upstream session check, CSRF token check, `application/json`, and an 8,192-byte request body cap on `POST` actions.
-  - Ordered route table keeps `/ui-api/local/bundles` and `/api/dataset-captioner/*` ahead of generic `/api/{rest:path}`, with the SPA fallback `/{rest:path}` last.
+  - Ordered route table keeps `/api/v1/{system,datasets,training,captioning}/*`, `/ui-api/local/bundles`, and `/api/dataset-captioner/*` ahead of generic `/api/{rest:path}`, with the SPA fallback `/{rest:path}` last. Owned API contracts are defined in `podling/api/contracts/{schemas,openapi,ts_codegen,export}.py` and exported to `../contracts/openapi.yaml` and `../frontend/src/contracts/generated/openapi.ts` (`just contracts` / `just check-contracts`).
 - **MCP Companion (`podling.mcp.server` + `podling.mcp.tools`; `fizgig_mcp.{server,adapter}` shims)**:
   - Enforces constant-time `BearerAuth` (`Authorization: Bearer <token>`, sourced from `FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE`, default `/run/secrets/FIZGIG_PASSWORD`) on all requests except `/health`.
   - Enables DNS rebinding protection using `FIZGIG_MCP_ALLOWED_HOSTS` (default `localhost:*,127.0.0.1:*,fizgig:*`).

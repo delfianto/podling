@@ -53,6 +53,11 @@ jobs:
       - run: uv run --locked --extra mcp ruff format --check src tests tools
       - run: uv run --locked --extra mcp ruff check src tests tools
       - run: uv run --locked --extra mcp basedpyright
+      - run: uv run --locked --extra mcp python -m podling.api.contracts.export --check
+      - run: |
+          rm -f ../contracts/openapi.yaml ../frontend/src/contracts/generated/openapi.ts
+          uv run --locked --extra mcp python -m podling.api.contracts.export
+          test -z "$(git status --porcelain -- ../contracts ../frontend/src/contracts)"
       - run: uv run --locked --extra mcp python -m unittest discover -s tests -v
 
   image:

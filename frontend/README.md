@@ -77,9 +77,15 @@ frontend/
 │   └── fizgig-proxy.ts     # Loopback-only Vite dev proxy & local catalog resolver
 ├── tests/
 │   ├── architecture-boundaries.spec.ts
+│   ├── contract-fixtures.spec.ts
 │   └── browser/
 │       └── workspace.e2e.ts
 └── src/
+    ├── contracts/
+    │   ├── generated/
+    │   │   └── openapi.ts  # Generated from contracts/openapi.yaml (do not hand-edit)
+    │   ├── runtime.ts      # Zod runtime validators for owned /api/v1/* responses
+    │   └── runtime.spec.ts
     ├── app/
     │   ├── main.ts         # Vue 3 + Pinia + Vue Router bootstrap
     │   ├── router.ts       # Lazy-loaded route definitions
@@ -108,7 +114,7 @@ frontend/
 
 ## Correctness tests
 
-Run `bun run test` for the Vitest suite used by CI. `bun test --coverage` reports coverage of the modules loaded by Bun. This number excludes Vue templates and code reached only in the browser.
+Run `bun run test` for the Vitest suite used by CI. `bun test --coverage` reports coverage of the modules loaded by Bun. This number excludes Vue templates and code reached only in the browser. Owned Podling API routes (`/api/v1/{captioning,system,datasets,training}/*`) consume generated types and Zod parsers under `src/contracts/`, kept in sync with `contracts/openapi.yaml` via `just contracts` / `just check-contracts`, alongside proxied upstream `/api/*` endpoints.
 
 The Chromium suite uses the production bundle. Playwright intercepts requests and supplies synthetic datasets, job responses and media. No running development server, training service, model weights or credentials are required.
 

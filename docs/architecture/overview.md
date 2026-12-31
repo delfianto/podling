@@ -11,11 +11,12 @@ Podling is a two-workspace monorepo shipping a single container image that front
                         │                                              │
 Browser ───────────────►│  HTTP Gateway (:8081)                        │
 (cookie + X-Fizgig-Token│  ├─ Static Vue SPA (/opt/podling-webui)      │
+                        │  ├─ /api/v1/* owned routes (OpenAPI 3.1)     │
                         │  ├─ Stateless /api/* proxy + /api/log SSE    │───────► External Fizgig
                         │  ├─ /api/stats (nvidia-smi + /proc/stat)     │         (FIZGIG_UPSTREAM_URL,
-                        │  ├─ /ui-api/local/bundles (models.json)      │          default 127.0.0.1:18081)
-                        │  └─ /api/dataset-captioner/* (CaptionJobs)   │
-                        │        │                                     │
+                        │  ├─ /ui-api/local/bundles (alias)            │          default 127.0.0.1:18081)
+                        │  └─ /api/dataset-captioner/* (alias)         │
+                        │        │  (CaptionJobs)                      │
                         │        ├─► SQLite: jobs.sqlite3              │
                         │        └─► llama.rs daemon (:8094 loopback)  │
                         │            or remote FIZGIG_CAPTION_URL      │
@@ -33,10 +34,11 @@ MCP Client ────────────►│  MCP Server (:8083)       
 | Component | Owner | Responsibilities |
 | --- | --- | --- |
 | Browser SPA (`frontend/`) | Podling | User workflows (`Cockpit`, `Composer`, `Datasets`, `Workbench`, `System`), draft-vs-live isolation, schema-driven forms, virtualized dataset grids, and client-side validation. |
-| HTTP Gateway (`fizgig_mcp.webui`) | Podling | Compiled asset delivery, CSRF meta injection, per-request stateless cookie proxying, SSE streaming, cached GPU/CPU telemetry enrichment, read-only local bundle inspection, and sole ownership of batch caption jobs (`CaptionJobs` -> `jobs.sqlite3`). |
-| MCP Companion (`fizgig_mcp.server` + `adapter.py`) | Podling | StreamableHTTP endpoint (`/mcp`) with Bearer auth and DNS-rebinding host checks, 28 named tools, loopback service login to the HTTP gateway, preflight plan validation, queue-hold checks, and atomic manual `set_caption` edits. |
+| HTTP Gateway (`podling.api.app`) | Podling | Compiled asset delivery, CSRF meta injection, per-request stateless cookie proxying, SSE streaming, cached GPU/CPU telemetry enrichment, owned `/api/v1/*` routes (with `/ui-api/local/bundles`, `/api/dataset-captioner/*`, and `/api/plan` compatibility aliases), and sole ownership of batch caption jobs (`CaptionJobs` -> `jobs.sqlite3`). (`fizgig_mcp.webui` remains a compatibility shim.) |
+| MCP Companion (`podling.mcp.server`) | Podling | StreamableHTTP endpoint (`/mcp`) with Bearer auth and DNS-rebinding host checks, 28 named tools, loopback service login to the HTTP gateway, preflight plan validation via `podling.domains.training`, queue-hold checks, and atomic manual `set_caption` edits via `podling.domains.datasets`. (`fizgig_mcp.{server,adapter}` remain compatibility shims.) |
 | Supervisor (`podling.runtime.supervisor`) | Podling | Launches and reaps only the HTTP gateway (`podling.api.app`) and MCP companion (`podling.mcp.server`) as separate OS process groups. Terminates both groups if either exits. (`fizgig_mcp.supervise` remains a compatibility shim.) |
-| Local catalog & policy (`fizgig_local`) | Podling | CLI preflight (`list`, `validate`, `apply`) for `models.json` v1 against `/catalog` and `/models` without loading tensors, plus `FIZGIG_OFFLINE=1` Python audit hook. |
+| Local catalog & policy (`podling.domains.catalog` / `podling.runtime`) | Podling | CLI preflight (`list`, `validate`, `apply`) for `models.json` v1 against `/catalog` and `/models` without loading tensors, plus `FIZGIG_OFFLINE=1` Python audit hook. (`fizgig_local` remains a compatibility shim.) |
+| Owned API contracts (`contracts/`) | Podling | Deterministic OpenAPI 3.1.0 schema ([`contracts/openapi.yaml`](../../contracts/openapi.yaml)), generated TypeScript types (`frontend/src/contracts/generated/openapi.ts`), Zod runtime validators, and anonymized shared fixtures (`contracts/fixtures/`). |
 | Training engine & shared queue | Fizgig (external) | Active training subprocesses, checkpoint writing, live run state, and shared queue execution. |
 | Caption inference | `llama.rs` (optional) | Multi-stage vision/text completions via either a private loopback `llama daemon` spawned per job or an external HTTP endpoint (`FIZGIG_CAPTION_URL`). |
 
@@ -52,7 +54,7 @@ MCP Client ────────────►│  MCP Server (:8083)       
 
 ## Authentication and session isolation
 
-1. **Browser sessions** flow through the HTTP gateway statelessly. `fizgig_mcp.webui` clears cookies on its shared `httpx.AsyncClient` before and after every upstream call so cookies never bleed between anonymous and authenticated browsers. `<meta name="fizgig-token">` is injected per HTML response and forwarded via `X-Fizgig-Token`.
+1. **Browser sessions** flow through the HTTP gateway statelessly. `podling.api.app` clears cookies on its shared `httpx.AsyncClient` before and after every upstream call so cookies never bleed between anonymous and authenticated browsers. `<meta name="fizgig-token">` is injected per HTML response and forwarded via `X-Fizgig-Token`.
 2. **MCP service authentication** uses constant-time `Authorization: Bearer <token>` (`FIZGIG_PASSWORD` or `FIZGIG_AUTH_FILE`) plus `FIZGIG_MCP_ALLOWED_HOSTS`. `FizgigAPI` performs its own loopback login to `FIZGIG_API_URL` (`127.0.0.1`, `localhost`, or `::1` only).
 3. **Local Vite development proxy** (`frontend/server/fizgig-proxy.ts`) is loopback-only and reads credentials from environment or secret file solely for local host development. It is excluded from the production container image.
 

@@ -53,8 +53,8 @@ dev-frontend:
 dev-backend:
     cd {{backend_dir}} && FIZGIG_WEBUI_HOST="${FIZGIG_WEBUI_HOST:-127.0.0.1}" FIZGIG_WEBUI_PORT="${FIZGIG_WEBUI_PORT:-8081}" uv run --locked --extra mcp python -m podling.api.app
 
-# Non-mutating formatting, lint, and type checks across both workspaces
-check:
+# Non-mutating formatting, lint, contract drift, and type checks across both workspaces
+check: check-contracts
     cd {{frontend_dir}} && bun run check && bun run typecheck
     cd {{backend_dir}} && uv run --locked --extra mcp ruff format --check src tests tools && uv run --locked --extra mcp ruff check src tests tools && uv run --locked --extra mcp basedpyright
 
