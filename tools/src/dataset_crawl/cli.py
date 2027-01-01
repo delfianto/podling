@@ -63,6 +63,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_reddit.add_argument("--limit", type=int, default=None)
     p_reddit.add_argument(
+        "--title-contains",
+        default=None,
+        help="Only keep posts whose title contains this phrase (case-insensitive).",
+    )
+    p_reddit.add_argument(
         "--backend",
         choices=["auto", "reddit", "pullpush"],
         default=None,
@@ -162,6 +167,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     sort=args.sort,
                     timeframe=args.timeframe,
                     limit=args.limit,
+                    title_contains=args.title_contains,
                     backend=args.backend,
                     dry_run=not args.apply,
                     config=cfg,

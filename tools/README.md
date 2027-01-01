@@ -52,6 +52,11 @@ uv run --locked --extra mcp --extra face podling-crawl reddit \
   --intake-root /path/to/intake --slug subject_name \
   --query "portrait" --subreddit photography --sort top --timeframe all --limit 100 --apply
 
+# Subject-focused search: keep only posts whose title contains the exact phrase
+uv run --locked --extra mcp --extra face podling-crawl reddit \
+  --intake-root /path/to/intake --slug subject_name \
+  --query "Nicola Cavanis" --title-contains "Nicola Cavanis" --apply
+
 # Pinterest search or public board
 uv run --locked --extra mcp --extra face podling-crawl pinterest \
   --intake-root /path/to/intake --slug subject_name --query "portrait" --limit 100 --apply

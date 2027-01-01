@@ -317,6 +317,7 @@ def _iter_reddit_json(
     sort: str,
     timeframe: str,
     include_nsfw: bool,
+    title_contains: str | None,
 ) -> Iterator[CrawlMediaItem]:
     base = base_url.rstrip("/")
     params: dict[str, str] = {
@@ -374,6 +375,12 @@ def _iter_reddit_json(
                 continue
             if post_id:
                 seen_posts.add(post_id)
+            if (
+                title_contains
+                and title_contains.casefold()
+                not in str(post.get("title") or "").casefold()
+            ):
+                continue
             yield from extract_post_media(post)
         next_after = data.get("after")
         if not children or not isinstance(next_after, str) or not next_after:
@@ -390,6 +397,7 @@ def _iter_pullpush(
     user: str | None,
     sort: str,
     timeframe: str,
+    title_contains: str | None,
 ) -> Iterator[CrawlMediaItem]:
     endpoint = f"{base_url.rstrip('/')}/reddit/search/submission/"
     params: dict[str, str] = {"size": "100", "sort": "desc"}
@@ -443,6 +451,12 @@ def _iter_pullpush(
                 and (oldest is None or created < oldest)
             ):
                 oldest = float(created)
+            if (
+                title_contains
+                and title_contains.casefold()
+                not in str(post.get("title") or "").casefold()
+            ):
+                continue
             yield from extract_post_media(post)
         if len(posts) < 100 or new_posts == 0 or oldest is None:
             break
@@ -463,6 +477,7 @@ def crawl_reddit(
     timeframe: str = "all",
     limit: int | None = None,
     include_nsfw: bool = True,
+    title_contains: str | None = None,
     backend: RedditBackend | None = None,
     dry_run: bool = True,
     config: PrepConfig | None = None,
@@ -482,6 +497,9 @@ def crawl_reddit(
         else None
     )
     clean_user = clean_user or None
+    clean_title = (
+        title_contains.strip() if title_contains and title_contains.strip() else None
+    )
     if not any((clean_query, clean_subreddit, clean_user)):
         raise DatasetPrepError(
             "Reddit crawl requires at least one of query, subreddit, or user"
@@ -522,6 +540,8 @@ def crawl_reddit(
         label_parts.append(f"u/{clean_user}")
     if clean_query:
         label_parts.append(f"q={clean_query}")
+    if clean_title:
+        label_parts.append(f"title~={clean_title}")
     label_parts.append(f"sort={sort}")
     label_parts.append(f"t={timeframe}")
     query_label = " ".join(label_parts)
@@ -540,6 +560,7 @@ def crawl_reddit(
             "sort": sort,
             "timeframe": timeframe,
             "include_nsfw": include_nsfw,
+            "title_contains": clean_title,
             "backend": selected_backend,
         },
         dry_run=dry_run,
@@ -557,6 +578,7 @@ def crawl_reddit(
             sort=sort,
             timeframe=timeframe,
             include_nsfw=include_nsfw,
+            title_contains=clean_title,
         )
 
     def _fallback() -> Iterator[CrawlMediaItem]:
@@ -568,6 +590,7 @@ def crawl_reddit(
             user=clean_user,
             sort=sort,
             timeframe=timeframe,
+            title_contains=clean_title,
         )
 
     warnings: list[str] = []

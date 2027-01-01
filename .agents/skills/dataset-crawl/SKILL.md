@@ -34,6 +34,11 @@ uv --directory tools run --locked --extra mcp podling-crawl reddit \
   --intake-root /path/to/intake --slug <slug> \
   --query "..." --subreddit <sub> --sort top --timeframe all --limit 200 --apply
 
+# Subject-focused search: require the exact phrase in post titles to avoid RP/ranking/battle noise.
+uv --directory tools run --locked --extra mcp podling-crawl reddit \
+  --intake-root /path/to/intake --slug <slug> \
+  --query "Nicola Cavanis" --title-contains "Nicola Cavanis" --apply
+
 # Pinterest: public search or board URL / username/board-slug.
 uv --directory tools run --locked --extra mcp podling-crawl pinterest \
   --intake-root /path/to/intake --slug <slug> --query "..." --limit 200 --apply

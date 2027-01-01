@@ -421,6 +421,52 @@ class CrawlRedditTests(unittest.TestCase):
                 any("Discovery stopped" in warning for warning in explicit.warnings)
             )
 
+    def test_title_contains_filters_unrelated_posts(self) -> None:
+        payload = {
+            "data": [
+                {
+                    "id": "match1",
+                    "title": "Nicola Cavanis",
+                    "author": "a",
+                    "created_utc": 1700000000,
+                    "permalink": "/r/demo/comments/match1/nicola_cavanis/",
+                    "url_overridden_by_dest": "https://i.redd.it/match1.jpeg",
+                },
+                {
+                    "id": "other1",
+                    "title": "[F4M] My Top 10 crushes",
+                    "author": "b",
+                    "created_utc": 1700000100,
+                    "permalink": "/r/demo/comments/other1/crushes/",
+                    "url_overridden_by_dest": "https://i.redd.it/other1.jpeg",
+                },
+            ]
+        }
+
+        def handler(url: str, params: dict[str, list[str]]) -> HttpResponse:
+            if urlparse(url).netloc == "api.pullpush.io":
+                return _json_response(url, payload)
+            return _json_response(url, {}, status=404)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cfg = _crawl_config(base)
+            result = crawl_reddit(
+                base / "intake",
+                "filtered",
+                query="Nicola Cavanis",
+                title_contains="Nicola Cavanis",
+                backend="pullpush",
+                dry_run=True,
+                config=cfg,
+                transport=_FakeTransport(handler),
+            )
+            self.assertEqual(result.discovered, 1)
+            self.assertEqual(result.items[0].post_id, "match1")
+            self.assertEqual(
+                result.items[0].source_url, "https://i.redd.it/match1.jpeg"
+            )
+
 
 def _pinterest_pin(
     pin_id: str,
