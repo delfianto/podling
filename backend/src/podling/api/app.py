@@ -15,6 +15,7 @@ from starlette.routing import Route
 
 from podling.core.config import GatewayConfig
 from podling.domains.captioning.service import CaptionJobs
+from podling.domains.prep import BatchPrepJobs
 from podling.domains.telemetry.collector import TelemetryCollector
 
 from .dependencies import GatewayDependencies
@@ -24,6 +25,7 @@ from .routes.datasets import (
     build_dataset_entries_handler,
     build_dataset_inspect_handler,
 )
+from .routes.prep import build_prep_api_handler
 from .routes.proxy import build_proxy_api_handler
 from .routes.spa import build_spa_handler
 
@@ -45,6 +47,7 @@ def create_webui_app(
     telemetry: TelemetryCollector | None = None,
     caption_jobs: CaptionJobs | None = None,
     datasets_root: Path | None = None,
+    prep_jobs: BatchPrepJobs | None = None,
 ) -> Starlette:
     resolved_dist = dist_dir.resolve()
     deps = GatewayDependencies(
@@ -56,6 +59,7 @@ def create_webui_app(
         telemetry=telemetry or TelemetryCollector(),
         caption_jobs=caption_jobs,
         datasets_root=datasets_root,
+        prep_jobs=prep_jobs or BatchPrepJobs(datasets_root=datasets_root),
     )
 
     @asynccontextmanager
@@ -73,6 +77,7 @@ def create_webui_app(
     local_bundles = build_local_bundles_handler(deps)
     dataset_inspect = build_dataset_inspect_handler(deps)
     dataset_entries = build_dataset_entries_handler(deps)
+    prep_api = build_prep_api_handler(deps)
     proxy_api = build_proxy_api_handler(deps)
     return Starlette(
         lifespan=lifespan,
@@ -80,6 +85,31 @@ def create_webui_app(
             Route("/api/v1/system/bundles", local_bundles, methods=["GET"]),
             Route("/api/v1/datasets/inspect", dataset_inspect, methods=["GET"]),
             Route("/api/v1/datasets/entries", dataset_entries, methods=["GET"]),
+            Route(
+                "/api/v1/prep/jobs/latest",
+                _build_v1_caption_action(prep_api, "latest"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/prep/jobs",
+                _build_v1_caption_action(prep_api, "start"),
+                methods=["POST"],
+            ),
+            Route(
+                "/api/v1/prep/jobs/{job}",
+                _build_v1_caption_action(prep_api, "status"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/prep/jobs/{job}/events",
+                _build_v1_caption_action(prep_api, "events"),
+                methods=["GET"],
+            ),
+            Route(
+                "/api/v1/prep/jobs/{job}/cancel",
+                _build_v1_caption_action(prep_api, "cancel"),
+                methods=["POST"],
+            ),
             Route("/api/v1/training/plan", proxy_api, methods=["POST"]),
             Route(
                 "/api/v1/captioning/options",

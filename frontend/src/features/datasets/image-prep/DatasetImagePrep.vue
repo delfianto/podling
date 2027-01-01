@@ -11,6 +11,7 @@ import {
 } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseBadge, BaseButton, BaseCard, BaseInput, BaseSelect, BaseToggle } from "@/shared/ui";
+import BatchPrepPanel from "./BatchPrepPanel.vue";
 import { useImagePrep } from "./use-image-prep";
 
 const props = withDefaults(
@@ -91,7 +92,8 @@ const alreadyPrepared = computed(() => existingFaceCropCount.value > 0);
 </script>
 
 <template>
-  <div class="flex-1 overflow-y-auto">
+  <div class="flex-1 space-y-4 overflow-y-auto">
+    <BatchPrepPanel @refresh-datasets="emit('refresh-datasets')" />
     <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <BaseCard
         title="Image prep"

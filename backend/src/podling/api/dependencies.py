@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx2 as httpx
 
 from podling.domains.captioning.service import CaptionJobs
+from podling.domains.prep import BatchPrepJobs
 from podling.domains.telemetry.collector import TelemetryCollector
 
 
@@ -21,3 +22,4 @@ class GatewayDependencies:
     telemetry: TelemetryCollector
     caption_jobs: CaptionJobs | None
     datasets_root: Path | None = None
+    prep_jobs: BatchPrepJobs | None = None
