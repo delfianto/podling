@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, LayoutGrid, List, Scissors } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -52,15 +52,36 @@ function sendToComposer(folderPath: string): void {
   void router.push("/composer");
 }
 
+function applyRequestedDataset(queryDataset: unknown) {
+  if (typeof queryDataset !== "string" || !queryDataset || schemaStore.datasets.length === 0) {
+    return;
+  }
+  const requested = schemaStore.datasets.find((ds) => ds.name === queryDataset);
+  if (!requested) {
+    toast.warning("This dataset is no longer available. Choose a folder.");
+    return;
+  }
+  if (selectedFolder.value !== requested.path) {
+    selectedFolder.value = requested.path;
+  }
+}
+
+watch(
+  () => route.query.dataset,
+  (dataset) => {
+    applyRequestedDataset(dataset);
+  },
+);
+
 onMounted(async () => {
   await schemaStore.fetchDatasets();
-  if (!selectedFolder.value && schemaStore.datasets.length > 0) {
-    const requested = schemaStore.datasets.find((ds) => ds.name === route.query.dataset);
-    if (route.query.dataset && !requested) {
-      toast.warning("This dataset is no longer available. Choose a folder.");
-      return;
-    }
-    selectedFolder.value = (requested ?? schemaStore.datasets[0]!).path;
+  if (schemaStore.datasets.length === 0) return;
+  if (route.query.dataset) {
+    applyRequestedDataset(route.query.dataset);
+    return;
+  }
+  if (!selectedFolder.value) {
+    selectedFolder.value = schemaStore.datasets[0]!.path;
   }
 });
 </script>

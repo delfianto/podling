@@ -39,6 +39,12 @@ const triggerSummary = computed(() => {
   return "";
 });
 
+function datasetName(folder: string): string {
+  const cleaned = folder.replace(/\/+$/, "");
+  const parts = cleaned.split("/");
+  return parts[parts.length - 1] || folder;
+}
+
 function goTo(path: string, query?: Record<string, string>) {
   void router.push({ path, query });
 }
@@ -106,7 +112,9 @@ function goTo(path: string, query?: Record<string, string>) {
             <BaseButton
               size="compact"
               variant="ghost"
-              @click="goTo('/datasets', { tab: 'captions' })"
+              @click="
+                goTo('/datasets', { tab: 'captions', dataset: datasetName(captionJob.folder) })
+              "
             >
               Open Captions
             </BaseButton>
@@ -122,7 +130,18 @@ function goTo(path: string, query?: Record<string, string>) {
             <BaseBadge variant="info" mono>running</BaseBadge>
           </div>
           <div class="flex justify-end">
-            <BaseButton size="compact" variant="ghost" @click="goTo('/datasets', { tab: 'prep' })">
+            <BaseButton
+              size="compact"
+              variant="ghost"
+              @click="
+                goTo(
+                  '/datasets',
+                  prepJob.folder
+                    ? { tab: 'prep', dataset: datasetName(prepJob.folder) }
+                    : { tab: 'prep' },
+                )
+              "
+            >
               Open Prep
             </BaseButton>
           </div>
