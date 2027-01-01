@@ -8,8 +8,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dataset_prep.config import load_config
-from dataset_prep.paths import DatasetPrepError, allowed_roots_scope, check_allowed_root
+from dataset_core.config import load_config
+from dataset_core.paths import (
+    DatasetPrepError,
+    allowed_roots_scope,
+    check_allowed_root,
+)
 
 
 class ConfigTests(unittest.TestCase):
@@ -33,6 +37,11 @@ max_aspect_ratio = 2.0
 [face]
 min_score = 0.65
 min_face_size = 72
+
+[crawl]
+request_delay_seconds = 0.25
+lowres_short_side = 640
+reddit_backend = "pullpush"
 """,
                 encoding="utf-8",
             )
@@ -45,6 +54,9 @@ min_face_size = 72
                 self.assertEqual(cfg.audit.min_short_side, 640)
                 self.assertEqual(cfg.face.min_score, 0.65)
                 self.assertEqual(cfg.face.min_face_size, 72)
+                self.assertEqual(cfg.crawl.request_delay_seconds, 0.25)
+                self.assertEqual(cfg.crawl.lowres_short_side, 640)
+                self.assertEqual(cfg.crawl.reddit_backend, "pullpush")
 
             with patch.dict(
                 os.environ,

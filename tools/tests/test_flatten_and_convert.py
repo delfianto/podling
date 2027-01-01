@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PIL import Image, features
 
-from dataset_prep.convert import convert_avif_to_png, convert_images
-from dataset_prep.flatten import flatten_dataset
+from dataset_prep.dataset.convert import convert_avif_to_png, convert_images
+from dataset_prep.dataset.flatten import flatten_dataset
 
 
 def _save_image(

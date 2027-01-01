@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from dataset_prep.audit import audit_dataset
+from dataset_prep.dataset.audit import audit_dataset
 
 
 def _write_png(path: Path, size: tuple[int, int], color: tuple[int, int, int]) -> None:

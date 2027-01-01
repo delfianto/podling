@@ -12,8 +12,8 @@ from typing import Literal
 
 from PIL import Image, ImageStat
 
-from .models import VideoExtractResult, VideoInfo
-from .paths import (
+from dataset_core.models import VideoExtractResult, VideoInfo
+from dataset_core.paths import (
     DatasetPrepError,
     ensure_output_dir,
     require_existing_file,

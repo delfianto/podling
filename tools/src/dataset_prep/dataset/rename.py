@@ -9,8 +9,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
-from .models import FilePlanItem, RenameResult
-from .paths import (
+from dataset_core.models import FilePlanItem, RenameResult
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     is_image_ext,

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from dataset_prep.paths import DatasetPrepError
-from dataset_prep.rename import rename_dataset, validate_naming_pattern
+from dataset_core.paths import DatasetPrepError
+from dataset_prep.dataset.rename import rename_dataset, validate_naming_pattern
 
 
 def _write_png(path: Path, color: tuple[int, int, int]) -> None:

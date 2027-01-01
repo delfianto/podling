@@ -12,8 +12,8 @@ from typing import Literal
 
 from PIL import Image, ImageOps
 
-from .models import ConvertResult, FilePlanItem
-from .paths import (
+from dataset_core.models import ConvertResult, FilePlanItem
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     iter_regular_files,

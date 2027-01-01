@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .models import FilePlanItem, FlattenResult
-from .paths import (
+from dataset_core.models import FilePlanItem, FlattenResult
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     is_image_ext,

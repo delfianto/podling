@@ -19,7 +19,7 @@ def default_config_candidates() -> tuple[Path, ...]:
     """Search order when neither --config nor PODLING_PREP_CONFIG is set."""
     xdg_raw = os.environ.get("XDG_CONFIG_HOME", "").strip()
     xdg_base = Path(xdg_raw).expanduser() if xdg_raw else Path.home() / ".config"
-    tools_root = Path(__file__).resolve().parents[2]
+    tools_root = Path(__file__).resolve().parents[3]
     return (
         Path.cwd() / CONFIG_FILENAME,
         tools_root / CONFIG_FILENAME,
@@ -100,6 +100,28 @@ class ConvertConfig(BaseModel):
     quality: int = Field(default=95, ge=1, le=100)
 
 
+class CrawlConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_agent: str = (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 "
+        "podling-prep/0.1 (+https://github.com/delfianto/podling)"
+    )
+    request_delay_seconds: float = Field(default=1.0, ge=0.0)
+    timeout_seconds: float = Field(default=30.0, gt=0.0)
+    max_retries: int = Field(default=2, ge=0, le=10)
+    max_download_bytes: int = Field(default=200 * 1024 * 1024, ge=1)
+    lowres_short_side: int = Field(default=512, ge=1)
+    max_items: int = Field(default=200, ge=1, le=5000)
+    reddit_backend: Literal["auto", "reddit", "pullpush"] = "auto"
+    reddit_base_url: str = "https://www.reddit.com"
+    pullpush_base_url: str = "https://api.pullpush.io"
+    pinterest_base_url: str = "https://www.pinterest.com"
+    # Optional x-token for token-gated GirlsReleased sub-sites (from localStorage accessToken).
+    girlsreleased_token: str = ""
+
+
 class PrepConfig(BaseModel):
     """Typed runtime configuration resolved from TOML, env overrides, and defaults."""
 
@@ -114,6 +136,7 @@ class PrepConfig(BaseModel):
     archives: ArchivesConfig = Field(default_factory=ArchivesConfig)
     naming: NamingConfig = Field(default_factory=NamingConfig)
     convert: ConvertConfig = Field(default_factory=ConvertConfig)
+    crawl: CrawlConfig = Field(default_factory=CrawlConfig)
 
 
 def _apply_env_overrides(config: PrepConfig) -> PrepConfig:

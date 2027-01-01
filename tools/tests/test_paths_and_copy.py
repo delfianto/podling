@@ -10,12 +10,12 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from dataset_prep.copy import copy_to_dataset
-from dataset_prep.paths import (
+from dataset_core.paths import (
     DatasetPrepError,
     resolve_inside_root,
     validate_archive_member_path,
 )
+from dataset_prep.dataset.copy import copy_to_dataset
 
 
 def _write_png(

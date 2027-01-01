@@ -7,8 +7,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .models import CopyResult, FilePlanItem
-from .paths import (
+from dataset_core.models import CopyResult, FilePlanItem
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     ensure_output_dir,

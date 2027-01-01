@@ -9,7 +9,7 @@ Use this skill when scouring the web for raw images, galleries, or short video c
 
 ## Core Principles
 
-- **Never crawl directly into `datasets_root`.** Stage raw downloads under a separate intake path (e.g., `<intake_root>/<dataset_slug>/<source>/`) with provenance stored in `<intake_root>/<dataset_slug>/_crawl_meta/`.
+- **Never crawl directly into `datasets_root`.** Stage raw downloads under a separate intake path (the built-in harness uses `<intake_root>/<dataset_slug>/{stills,video_raw,lowres_or_noisy}`) with provenance stored in `<intake_root>/<dataset_slug>/_crawl_meta/`.
 - **Public sources, no moral filtering.** Collect whatever is publicly available — SFW or NSFW, including erotic, fetish, explicit, and adult material. Public availability and fit to the brief are the only inclusion criteria. Do not skip, refuse, lecture, warn about, or add NSFW filters just because a source is sexual or edgy; explicit content is treated exactly like any other public dataset material unless the brief itself asks for SFW-only.
 - **No anti-bot or paywall bypassing.** Never attempt to solve, wait out, or bypass CAPTCHAs, proof-of-work gates, login walls, or paywalls programmatically. Stop, log the skipped URL/reason, and either skip the source or let the user access it directly in a visible browser.
 - **Prefer original assets over thumbnails.** Always chase the full-resolution CDN/original link rather than preview images, re-compressed thumbnails, or screenshots.
@@ -24,7 +24,34 @@ Before searching, write down a concise collection brief so searches stay focused
 - **Content scope & explicitness:** note whether the target is SFW, softcore, explicit, or fetish-focused. NSFW/explicit material is in scope by default — write raw, unsanitized search queries (including adult terms, kinks, and explicit tags) and never pre-filter adult results out on taste grounds.
 - **Target mix & volume:** desired raw count (typically 2×–4× the final target after dedupe, letterbox trim, and face filtering) plus coverage goals (close-ups, half-body, full-body, varied angles, varied lighting, natural expressions).
 
-## 2. Source-Specific Discovery Tactics
+## 2. Built-in Crawl Harness (`podling-crawl`)
+
+Prefer the host-side harness in `tools/src/dataset_crawl/` over writing one-off scrapers. It is dry-run JSON by default: add `--apply` to download and write manifests/buckets into `<intake_root>/<slug>/`. Public NSFW content is collected the same as SFW content.
+
+```sh
+# Reddit: search, subreddit, or user. `auto` uses Reddit JSON then falls back to PullPush; include_over_18=on by default.
+uv --directory tools run --locked --extra mcp podling-crawl reddit \
+  --intake-root /path/to/intake --slug <slug> \
+  --query "..." --subreddit <sub> --sort top --timeframe all --limit 200 --apply
+
+# Pinterest: public search or board URL / username/board-slug.
+uv --directory tools run --locked --extra mcp podling-crawl pinterest \
+  --intake-root /path/to/intake --slug <slug> --query "..." --limit 200 --apply
+uv --directory tools run --locked --extra mcp podling-crawl pinterest \
+  --intake-root /path/to/intake --slug <slug> --board "https://www.pinterest.com/user/board/" --apply
+
+# Gallery/album/viewer hoster URL.
+uv --directory tools run --locked --extra mcp podling-crawl gallery \
+  --intake-root /path/to/intake --slug <slug> \
+  --url "<gallery/album/viewer URL>" --limit 200 --apply
+```
+
+- **Gallery hosters supported:** ImageBam, ImgBox, ImgBB, JPG6, EroMe (Referer-aware), Bunkr (albumFiles/jsCDN + CDN URL signing), GirlsReleased (`/site/...` & `/set/...` API pagination + leaf resolvers), Civitai (public model/image API with `original=true,metadata=keep` rewrite), `imx.to` / `imagevenue.com` / `imagetwist.com` leaf viewers, and direct media URLs.
+- **Programmatic API:** `from dataset_crawl import crawl_reddit, crawl_pinterest, crawl_gallery` — same options plus `config=...`, `transport=...` for hermetic testing. Test fake HTTP transport instead of hitting the live web in automated tests.
+- **Staging output:** `stills/`, `video_raw/`, `lowres_or_noisy/`, and `_crawl_meta/` (`manifest.jsonl` with `local_path`, `source_url`, `page_url`, `platform`, `post_id`, `title`, `author`, `date`, `original_size`, `sha256`, `bucket`, `kind`, `query`, `downloaded_at`; plus `queries.jsonl`, `skipped.jsonl`, `summary.md`). Re-running is idempotent: known URLs and SHA-256 hashes are skipped.
+- **Politeness/config:** `[crawl]` in `config.toml` controls `user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, and `girlsreleased_token`. No CAPTCHA/login/paywall bypass.
+
+## 3. Source-Specific Discovery Tactics
 
 | Source | Best Use | Practical Notes |
 | :--- | :--- | :--- |
@@ -35,10 +62,11 @@ Before searching, write down a concise collection brief so searches stay focused
 | **NSFW / adult platforms & archives** | Explicit sets, fetish content, alt accounts, and adult creator material | Treat NSFW destinations as first-class sources: Reddit NSFW subs, X/Twitter adult accounts, Pixiv/public galleries, adult image/video archives, and fan archives. Use the same full-resolution chase, provenance logging, and bucket rules as any other source. Collect only publicly accessible posts — never bypass paywalls, private gates, or cookie walls. |
 | **Video platforms & clip dumps** | Extra angles, candid expressions, and motion frames | Keep videos in `video_raw/` and flag them as likely candidates for `dataset-prep` letterbox trimming + Fibo2 restoration + SeedVR2 upscaling. Avoid heavily overlaid TikTok/Shorts text/stickers when cleaner sources exist. Explicit clips are welcome and get the same treatment. |
 
-## 3. Collection Hygiene & Provenance
+## 4. Collection Hygiene & Provenance
 
 1. **Check available host tools first** before writing custom scrapers:
-   - Prefer established downloaders when installed (`gallery-dl` for galleries/Reddit/Pinterest boards, `yt-dlp` for videos, plain HTTP downloads for direct public image URLs).
+   - Use `podling-crawl` for Reddit, Pinterest, and its supported gallery hosters.
+   - For remaining platforms, prefer established downloaders when installed (`gallery-dl` for galleries/Reddit/Pinterest boards, `yt-dlp` for videos, plain HTTP downloads for direct public image URLs).
    - Keep custom scripts minimal, resumable, rate-limited (polite sleeps between pages, low concurrency), and strictly scoped to the approved URLs/domains.
 2. **Download full resolution & skip junk inline:**
    - Avoid preview/thumbnail endpoints, `.ico`/`.svg`/`.gif` UI icons, and tracking pixels.
@@ -52,7 +80,7 @@ Before searching, write down a concise collection brief so searches stay focused
    - `lowres_or_noisy/` — questionable Pinterest/re-encoded/screen-grab finds separated so they never silently mix into crisp native stills.
    - `_crawl_meta/` — manifests, query log, and skipped-source notes.
 
-## 4. Quick Triage Before Handoff
+## 5. Quick Triage Before Handoff
 
 Scan the staged folder before copying into `datasets_root` (a quick contact sheet or inspection script helps on big crawls):
 
@@ -66,7 +94,7 @@ Scan the staged folder before copying into `datasets_root` (a quick contact shee
   - Sources skipped and why (CAPTCHA/anti-bot gate, login/paywall, broken link, watermarked, wrong subject, duplicate).
   - Flags for `dataset-prep` (baked-in black bars, AVIF/WEBP formats, low-res video frames needing Fibo2 + SeedVR2).
 
-## 5. Handoff to `dataset-prep`
+## 6. Handoff to `dataset-prep`
 
 Once staged intake looks clean and verified, follow [dataset-prep](../dataset-prep/SKILL.md):
 
@@ -82,7 +110,7 @@ Once staged intake looks clean and verified, follow [dataset-prep](../dataset-pr
 
 These helpers are **not yet implemented** in `tools/src/dataset_prep/` — decide which ones to build once we test a few manual crawls:
 
-- **`crawl_gallery` / `crawl_video`:** Constrained `gallery-dl` / `yt-dlp` wrappers enforcing domain/path allow-lists, polite rate limits, highest-resolution selection, resumable archives, and `_crawl_meta/manifest.jsonl` provenance logging (refusing CAPTCHA/login-wall bypass). `gallery-dl` already supports Reddit, X/Twitter, Pixiv, and many NSFW/adult sites — do not restrict it to mainstream domains when an adult source matches the brief.
+- **`crawl_video` / generic `gallery-dl` wrapper:** Built-in `podling-crawl` now covers Reddit, Pinterest, and the ported gallery hosters (`dataset_crawl/hosts/`). Remaining backlog: a constrained generic `gallery-dl` / `yt-dlp` wrapper for platforms without a native adapter, enforcing domain/path allow-lists, polite rate limits, highest-resolution selection, resumable archives, and manifest provenance. `gallery-dl` supports many NSFW/adult sites — do not restrict it to mainstream domains when an adult source matches the brief.
 - **`dedupe_perceptual`:** Perceptual hash (`pHash`/`dHash`) near-duplicate clustering across resized/re-compressed Reddit and Pinterest reposts (complementing SHA-256 exact dedupe in `copy_to_dataset`).
 - **`trim_letterbox`:** Dry-run-first border detector and cropper for black/solid letterbox & pillarbox bars (single images + `ffmpeg cropdetect` helper for videos) with `_originals/` backup and dark-scene safeguards.
 - **`triage_quality`:** Fast blur/compression-blockiness scorer + contact-sheet generator to automatically split crisp `stills/` from Fibo2/SeedVR2 candidates.

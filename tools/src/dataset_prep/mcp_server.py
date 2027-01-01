@@ -8,16 +8,17 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from .archives import extract_comic_archive
-from .audit import audit_dataset
-from .config import load_config
-from .convert import convert_avif_to_png, convert_images
-from .copy import copy_to_dataset
-from .face import filter_faces
-from .flatten import flatten_dataset
-from .paths import DatasetPrepError, allowed_roots_scope
-from .rename import rename_dataset
-from .video import extract_video_frames, probe_video
+from dataset_core.config import load_config
+from dataset_core.paths import DatasetPrepError, allowed_roots_scope
+
+from .dataset.audit import audit_dataset
+from .dataset.convert import convert_avif_to_png, convert_images
+from .dataset.copy import copy_to_dataset
+from .dataset.flatten import flatten_dataset
+from .dataset.rename import rename_dataset
+from .face.detection import filter_faces
+from .media.archives import extract_comic_archive
+from .media.video import extract_video_frames, probe_video
 
 SERVER_INSTRUCTIONS = (
     "Local host-side dataset preparation MCP for Podling/Fizgig. "

@@ -8,9 +8,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from dataset_prep.audit import audit_dataset
+from dataset_core.models import FaceBox
+from dataset_prep.dataset.audit import audit_dataset
 from dataset_prep.face import decode_scrfd_outputs, filter_faces
-from dataset_prep.models import FaceBox
 
 
 class _FakeDetector:
@@ -58,7 +58,7 @@ def _box(
 class FaceDetectionTests(unittest.TestCase):
     def test_decode_scrfd_outputs_with_synthetic_tensors(self) -> None:
         try:
-            import numpy as np
+            import numpy as np  # pyright: ignore[reportMissingImports]
         except ImportError:
             self.skipTest("numpy not installed in this environment")
 

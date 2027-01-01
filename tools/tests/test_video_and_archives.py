@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from dataset_prep.archives import extract_comic_archive
-from dataset_prep.paths import DatasetPrepError
-from dataset_prep.video import extract_video_frames, probe_video
+from dataset_core.paths import DatasetPrepError
+from dataset_prep.media.archives import extract_comic_archive
+from dataset_prep.media.video import extract_video_frames, probe_video
 
 
 def _png_bytes(
@@ -126,8 +126,8 @@ class ArchivesAndVideoTests(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
             with (
-                patch("dataset_prep.video.shutil.which", side_effect=fake_which),
-                patch("dataset_prep.video.subprocess.run", side_effect=fake_run),
+                patch("dataset_prep.media.video.shutil.which", side_effect=fake_which),
+                patch("dataset_prep.media.video.subprocess.run", side_effect=fake_run),
             ):
                 info = probe_video(video)
                 self.assertEqual(info.width, 1280)

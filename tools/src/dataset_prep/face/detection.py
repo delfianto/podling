@@ -9,8 +9,8 @@ from typing import Any, Protocol
 
 from PIL import Image, ImageOps
 
-from .models import FaceBox, FaceCheckResult, FaceFilterResult, FilePlanItem
-from .paths import (
+from dataset_core.models import FaceBox, FaceCheckResult, FaceFilterResult, FilePlanItem
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     is_supported_image_ext,
@@ -56,7 +56,7 @@ def resolve_face_model_path(model_path: str | Path | None = None) -> Path:
 
 def _nms_indices(boxes: Any, scores: Any, iou_threshold: float) -> list[int]:
     """Pure-NumPy greedy Non-Maximum Suppression."""
-    import numpy as np
+    import numpy as np  # pyright: ignore[reportMissingImports]
 
     if len(scores) == 0:
         return []
@@ -96,7 +96,7 @@ def decode_scrfd_outputs(
     input_size: int = _INPUT_SIZE,
 ) -> list[FaceBox]:
     """Decode SCRFD 9-tensor outputs (3 strides x score/bbox/kps) into FaceBox list."""
-    import numpy as np
+    import numpy as np  # pyright: ignore[reportMissingImports]
 
     if len(outputs) < 6:
         raise DatasetPrepError(
@@ -201,8 +201,8 @@ class ScrfdFaceDetector:
         cuda_device_id: int = 0,
     ) -> None:
         try:
-            import numpy as _np  # noqa: F401
-            import onnxruntime as ort
+            import numpy as _np  # noqa: F401  # pyright: ignore[reportMissingImports]
+            import onnxruntime as ort  # pyright: ignore[reportMissingImports]
         except ImportError as exc:
             raise DatasetPrepError(
                 "Face detection requires numpy and onnxruntime (`--extra face` or `--extra face-gpu`)."
@@ -229,7 +229,7 @@ class ScrfdFaceDetector:
         self._input_name = self._session.get_inputs()[0].name
 
     def detect(self, image_path: Path) -> tuple[int, int, list[FaceBox]]:
-        import numpy as np
+        import numpy as np  # pyright: ignore[reportMissingImports]
 
         size = self.input_size
         with Image.open(image_path) as raw:

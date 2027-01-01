@@ -7,9 +7,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from .face import FaceDetectorProtocol, ScrfdFaceDetector, evaluate_face_presence
-from .models import AuditResult, DuplicateGroup, ImageIssue
-from .paths import (
+from dataset_core.models import AuditResult, DuplicateGroup, ImageIssue
+from dataset_core.paths import (
     DEFAULT_SKIP_DIRS,
     DatasetPrepError,
     is_archive_path,
@@ -21,6 +20,12 @@ from .paths import (
     iter_regular_files,
     require_existing_dir,
     sha256_file,
+)
+
+from ..face.detection import (
+    FaceDetectorProtocol,
+    ScrfdFaceDetector,
+    evaluate_face_presence,
 )
 
 

@@ -56,3 +56,23 @@ skip_prefixes = ["FaceCrop_"]
 [convert]
 target_format = "png" # "png" | "jpg" | "webp"
 quality = 95          # used when target_format is "jpg" or "webp"
+
+[crawl]
+# Used by `podling-prep crawl-reddit` / `crawl-pinterest` and the crawl_* MCP tools.
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 podling-prep/0.1 (+https://github.com/delfianto/podling)"
+request_delay_seconds = 1.0
+timeout_seconds = 30.0
+max_retries = 2
+# Cap on a single downloaded media file (default 200 MiB).
+max_download_bytes = 209715200
+# Images whose short side is below this are staged into lowres_or_noisy/.
+lowres_short_side = 512
+# Default discovery limit when --limit / limit is not supplied.
+max_items = 200
+# "auto" tries Reddit's JSON API first and falls back to the PullPush archive API.
+reddit_backend = "auto" # "auto" | "reddit" | "pullpush"
+reddit_base_url = "https://www.reddit.com"
+pullpush_base_url = "https://api.pullpush.io"
+pinterest_base_url = "https://www.pinterest.com"
+# Optional x-token for token-gated GirlsReleased sub-sites.
+girlsreleased_token = ""

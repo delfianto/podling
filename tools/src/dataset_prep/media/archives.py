@@ -10,8 +10,8 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from .models import ArchiveExtractResult
-from .paths import (
+from dataset_core.models import ArchiveExtractResult
+from dataset_core.paths import (
     DatasetPrepError,
     ensure_output_dir,
     is_hidden_name,

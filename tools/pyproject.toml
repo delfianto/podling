@@ -1,7 +1,7 @@
 [project]
 name = "dataset-prep"
 version = "0.1.0"
-description = "Local host-side dataset intake, hygiene, audit, frame/archive extraction, and AVIF-to-PNG tooling for Podling/Fizgig"
+description = "Local host-side dataset crawling, intake, hygiene, audit, frame/archive extraction, and AVIF-to-PNG tooling for Podling/Fizgig"
 requires-python = ">=3.12"
 dependencies = [
     "pillow>=11",
@@ -30,6 +30,7 @@ conflicts = [
 [project.scripts]
 podling-prep = "dataset_prep.cli:main"
 podling-prep-mcp = "dataset_prep.mcp_server:main"
+podling-crawl = "dataset_crawl.cli:main"
 
 [build-system]
 requires = ["setuptools>=84.2.1"]
