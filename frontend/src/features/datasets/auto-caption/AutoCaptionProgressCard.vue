@@ -23,6 +23,23 @@ const fillColorClass = computed(() => {
   return "bg-primary";
 });
 
+const runModeSummary = computed(() => {
+  if (props.compact) return "";
+  const parts: string[] = [];
+  if (props.job.batch_size !== undefined) {
+    parts.push(props.job.batch_size > 0 ? `Chunk ${props.job.batch_size}` : "Zero-swap");
+  }
+  if (props.job.parallel_requests !== undefined) {
+    parts.push(`${props.job.parallel_requests} req/GPU`);
+  }
+  if (props.job.auto_apply_variant) {
+    parts.push(`Auto-save ${props.job.auto_apply_variant}`);
+  } else if (props.job.auto_apply_variant === null) {
+    parts.push("Draft only");
+  }
+  return parts.join(" · ");
+});
+
 function segmentWidth(segmentNumber: number): string {
   if (props.job.status === "complete") return "100%";
   if (segmentNumber < metrics.value.stageIndex) return "100%";
@@ -47,6 +64,9 @@ function segmentWidth(segmentNumber: number): string {
         <BaseBadge v-if="!compact && job.trigger" variant="outline" mono>
           trigger: {{ job.trigger }}
         </BaseBadge>
+        <span v-if="!compact && runModeSummary" class="text-caption text-muted">
+          {{ runModeSummary }}
+        </span>
       </div>
       <div class="flex shrink-0 items-center gap-2 font-mono-num text-caption text-muted">
         <span v-if="metrics.isMultiStage && job.status === 'running'">
@@ -69,7 +89,7 @@ function segmentWidth(segmentNumber: number): string {
       <div
         v-for="seg in metrics.stageCount"
         :key="seg"
-        class="h-1.5 overflow-hidden rounded-full bg-base-100"
+        class="h-1.5 overflow-hidden rounded-full bg-base-300"
       >
         <div
           class="h-full transition-all duration-300"
@@ -79,7 +99,7 @@ function segmentWidth(segmentNumber: number): string {
       </div>
     </div>
 
-    <div v-else class="h-1.5 w-full overflow-hidden rounded-full bg-base-100">
+    <div v-else class="h-1.5 w-full overflow-hidden rounded-full bg-base-300">
       <div
         class="h-full transition-all duration-300"
         :class="fillColorClass"

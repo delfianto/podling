@@ -618,6 +618,175 @@ test("interrupted auto-caption job offers one-click resume and completes cleanly
   ]);
 });
 
+test("auto-caption keeps advanced options collapsed, avoids select truncation, and pins Cancel Job far right", async ({
+  page,
+  workerApi,
+}) => {
+  await page.route("**/api/v1/captioning/options*", (route) =>
+    route.fulfill({
+      json: {
+        presets: [{ id: "detailed", label: "Detailed Dual Witness", variants: ["long", "short"] }],
+      },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/latest*", (route) =>
+    route.fulfill({ json: { job: null } }),
+  );
+  await page.route("**/api/v1/captioning/jobs", (route) => {
+    workerApi.writes.push({
+      path: "/api/v1/captioning/jobs",
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({
+      status: 202,
+      json: {
+        id: "cap-running",
+        folder: "studies",
+        preset: "detailed",
+        trigger: "studies",
+        status: "running",
+        stage: "Witnesses 1–2",
+        stage_index: 1,
+        stage_count: 4,
+        stage_done: 10,
+        stage_total: 100,
+        batch_size: 0,
+        parallel_requests: 2,
+        auto_apply_variant: null,
+        failure: null,
+        total: 100,
+        generated: 10,
+        failed: 0,
+        written: 0,
+        preview: [],
+      },
+    });
+  });
+  await page.route("**/api/v1/captioning/jobs/cap-running*", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/images")) {
+      return route.fulfill({
+        json: {
+          job_id: "cap-running",
+          filter: "latest",
+          total: 0,
+          limit: 50,
+          offset: 0,
+          items: [],
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        id: "cap-running",
+        folder: "studies",
+        preset: "detailed",
+        trigger: "studies",
+        status: "running",
+        stage: "Witnesses 1–2",
+        stage_index: 1,
+        stage_count: 4,
+        stage_done: 10,
+        stage_total: 100,
+        batch_size: 0,
+        parallel_requests: 2,
+        auto_apply_variant: null,
+        failure: null,
+        total: 100,
+        generated: 10,
+        failed: 0,
+        written: 0,
+        preview: [],
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/datasets?tab=autocaption&dataset=studies");
+  const optionsToggle = page.getByRole("button", { name: "Options" });
+  await expect(optionsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Pipeline mode")).toHaveCount(0);
+
+  await optionsToggle.click();
+  await expect(optionsToggle).toHaveAttribute("aria-expanded", "true");
+
+  // Pipeline select must fit "Zero-swap (recommended)" cleanly even in compact + xlarge typography.
+  await page.locator("html").evaluate((el) => {
+    el.setAttribute("data-density", "compact");
+    el.setAttribute("data-font-size", "xlarge");
+  });
+  const pipelineSelect = page.getByLabel("Pipeline mode");
+  await expect(pipelineSelect).toBeVisible();
+  const selectFit = await pipelineSelect.evaluate((el) => {
+    const win = globalThis as unknown as {
+      getComputedStyle: (node: unknown) => {
+        fontWeight: string;
+        fontSize: string;
+        fontFamily: string;
+        paddingLeft: string;
+        paddingRight: string;
+      };
+      document: {
+        createElement: (tag: string) => {
+          getContext: (type: string) => {
+            font: string;
+            measureText: (s: string) => { width: number };
+          };
+        };
+      };
+    };
+    const select = el as unknown as {
+      clientWidth: number;
+      selectedOptions: ArrayLike<{ textContent: string | null }>;
+    };
+    const text = select.selectedOptions[0]?.textContent ?? "";
+    const style = win.getComputedStyle(select);
+    const ctx = win.document.createElement("canvas").getContext("2d");
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const needed =
+      ctx.measureText(text).width +
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    return { text, clientWidth: select.clientWidth, needed };
+  });
+  expect(selectFit.clientWidth, JSON.stringify(selectFit)).toBeGreaterThanOrEqual(selectFit.needed);
+
+  await page.locator("html").evaluate((el) => {
+    el.removeAttribute("data-density");
+    el.removeAttribute("data-font-size");
+  });
+  await page.getByRole("button", { name: "Draft only" }).click();
+  await page.getByRole("button", { name: /Start Auto-Caption/ }).click();
+
+  expect(workerApi.writes[0]).toMatchObject({
+    path: "/api/v1/captioning/jobs",
+    body: {
+      batch_size: 0,
+      parallel_requests: 2,
+      auto_apply_variant: null,
+    },
+  });
+
+  // Running state collapses config dropdowns, replaces Use in run with Cancel Job, and pins it far right in the toolbar.
+  await expect(page.getByLabel("Pipeline mode")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Use in run/ })).toHaveCount(0);
+  const cancelBtn = page.getByRole("button", { name: "Cancel Job" });
+  await expect(cancelBtn).toBeVisible();
+  const toolbarBox = await cancelBtn.locator("xpath=ancestor::div[1]").boundingBox();
+  const cancelBox = await cancelBtn.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(toolbarBox).not.toBeNull();
+  expect(cancelBox).not.toBeNull();
+  const rightGap = viewport.width - (cancelBox!.x + cancelBox!.width);
+  expect(rightGap).toBeLessThanOrEqual(32);
+
+  // Switching to Review keeps the single Cancel Job button in the toolbar without duplicating it in the banner.
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Cancel/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Cancel Job" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Auto-Caption" })).toBeVisible();
+});
+
 test("image prep exposes detector/identity controls and tests face detection on one photo", async ({
   page,
   workerApi,

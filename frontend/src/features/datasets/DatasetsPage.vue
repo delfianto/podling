@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ArrowRight, Check, LayoutGrid, List, RotateCcw, Scissors, Wand2 } from "@lucide/vue";
+import { ArrowRight, Check, LayoutGrid, List, RotateCcw, Scissors, Wand2, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type DatasetSummary } from "@/shared/types";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
@@ -152,8 +152,10 @@ const otherJobProgress = computed(() =>
   busyOtherFolder.value ? computeCaptionProgress(globalActiveCaptionJob.value) : null,
 );
 
+const isRunningHere = computed(() => captionJob.job.value?.status === "running");
+
 const showRunningBanner = computed(
-  () => activeSubTab.value !== "autocaption" && captionJob.job.value?.status === "running",
+  () => activeSubTab.value !== "autocaption" && isRunningHere.value,
 );
 const showResumableBanner = computed(
   () =>
@@ -261,7 +263,18 @@ onMounted(async () => {
           @refresh="schemaStore.fetchDatasets()"
         />
         <BaseButton
-          v-if="selectedDataset"
+          v-if="selectedDataset && isRunningHere"
+          class="shrink-0"
+          variant="error"
+          :disabled="captionJob.busy.value"
+          :title="`Cancel active caption job on ${selectedDataset.name}`"
+          @click="captionJob.runAction('cancel')"
+        >
+          <template #icon-left><X class="size-3.5" /></template>
+          <span>Cancel Job</span>
+        </BaseButton>
+        <BaseButton
+          v-else-if="selectedDataset"
           class="shrink-0"
           variant="outline"
           :disabled="!isFullyCaptioned"
@@ -288,17 +301,9 @@ onMounted(async () => {
           compact
         />
       </div>
-      <div class="flex shrink-0 items-center gap-1.5">
+      <div class="ml-auto flex shrink-0 items-center gap-1.5">
         <BaseButton size="compact" variant="outline" @click="activeSubTab = 'autocaption'">
           Open Auto-Caption
-        </BaseButton>
-        <BaseButton
-          size="compact"
-          variant="error"
-          :disabled="captionJob.busy.value"
-          @click="captionJob.runAction('cancel')"
-        >
-          Cancel
         </BaseButton>
       </div>
     </div>

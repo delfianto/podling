@@ -53,11 +53,17 @@ const {
 } = props.state ?? useCaptionJob(toRef(props, "folder"), () => emit("applied"));
 
 const selectedPreset = computed(() => presets.value.find((item) => item.id === preset.value));
+const isRunning = computed(() => job.value?.status === "running");
 </script>
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-3">
-    <div class="panel shrink-0 p-3.5">
+    <!-- Active run: pure progress header (Cancel Job lives in the workspace toolbar slot) -->
+    <div v-if="isRunning && job" class="panel shrink-0 px-4 py-3">
+      <AutoCaptionProgressCard :job="job" :status-badge-variant="statusBadgeVariant" />
+    </div>
+
+    <div v-else class="panel shrink-0 p-3.5">
       <AutoCaptionConfigBar
         :folder="folder"
         :presets="presets"
@@ -98,7 +104,7 @@ const selectedPreset = computed(() => presets.value.find((item) => item.id === p
     </p>
 
     <template v-if="job">
-      <div class="panel shrink-0 px-3.5 py-2.5">
+      <div v-if="!isRunning" class="panel shrink-0 px-4 py-2.5">
         <AutoCaptionProgressCard :job="job" :status-badge-variant="statusBadgeVariant" />
       </div>
 
@@ -129,9 +135,8 @@ const selectedPreset = computed(() => presets.value.find((item) => item.id === p
         </template>
       </p>
       <p class="max-w-md text-caption text-muted">
-        Step 1: Start Auto-Caption to generate job drafts and inspect stage traces. Step 2: Click
-        Apply to Dataset to write <code class="font-mono">.txt</code> sidecars without overwriting
-        existing files.
+        With Auto-save .txt enabled, sidecars write automatically as images finish without
+        overwriting existing files. Switch to Draft only in Options to review before applying.
       </p>
     </div>
   </div>
