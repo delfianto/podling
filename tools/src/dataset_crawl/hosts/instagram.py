@@ -15,6 +15,7 @@ from urllib.parse import quote, unquote, urlparse
 from dataset_core.config import PrepConfig, load_config
 from dataset_core.paths import DatasetPrepError, allowed_roots_scope
 
+from ..auth import load_auth_cookies
 from ..collector import CrawlRunner
 from ..http import CrawlHttpClient, CrawlHttpError, HttpTransport
 from ..models import CrawlMediaItem, CrawlResult
@@ -98,58 +99,12 @@ def parse_instagram_target(raw: str) -> InstagramTarget:
     return InstagramTarget(kind="profile", username=username)
 
 
-def _load_cookie_file(path_value: str) -> dict[str, str]:
-    path = Path(path_value).expanduser()
-    if not path.is_file():
-        raise DatasetPrepError(f"Instagram cookie file not found: {path}")
-    text = path.read_text(encoding="utf-8", errors="replace")
-    cookies: dict[str, str] = {}
-    if path.suffix.lower() == ".json":
-        try:
-            parsed: object = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise DatasetPrepError(
-                f"Invalid Instagram cookie JSON {path}: {exc}"
-            ) from exc
-        entries: object
-        if isinstance(parsed, list):
-            entries = parsed
-        elif isinstance(parsed, dict):
-            entries = parsed.get("cookies")
-        else:
-            entries = None
-        if isinstance(entries, list):
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    continue
-                name = str(entry.get("name") or "")
-                value = str(entry.get("value") or "")
-                domain = str(entry.get("domain") or "instagram.com")
-                if name and "instagram.com" in domain:
-                    cookies[name] = value
-        return cookies
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        if line.startswith("#HttpOnly_"):
-            line = line[len("#HttpOnly_") :]
-        elif line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        if len(parts) < 7:
-            continue
-        domain, name, value = parts[0], parts[5], parts[6]
-        if "instagram.com" in domain and name:
-            cookies[name] = value
-    return cookies
-
-
 def _instagram_cookies(config: PrepConfig) -> dict[str, str]:
-    cookies: dict[str, str] = {}
-    cookie_file = config.crawl.instagram_cookie_file.strip()
-    if cookie_file:
-        cookies.update(_load_cookie_file(cookie_file))
+    cookies = load_auth_cookies(
+        "instagram",
+        config.crawl.instagram_cookie_file,
+        domain="instagram.com",
+    )
     overrides = (
         ("instagram_sessionid", "sessionid"),
         ("instagram_csrftoken", "csrftoken"),

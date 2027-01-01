@@ -9,3 +9,4 @@ dist/
 .env
 tools/config.toml
 backend/config.toml
+tools/auth/

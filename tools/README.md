@@ -102,6 +102,11 @@ Instagram uses the public web profile/feed API and usually needs browser session
 cookies. Set `[crawl] instagram_sessionid`, `instagram_csrftoken`,
 `instagram_ds_user_id`, or `instagram_cookie_file` (Netscape `cookies.txt` or JSON
 export), or the corresponding `PODLING_INSTAGRAM_*` environment variables.
+Default cookie file: `tools/auth/instagram.json` — auto-detected when
+`instagram_cookie_file` is empty. Any cookie-authenticated host looks up its
+service name in `tools/auth/<service>.json`; the whole `tools/auth/` directory is
+gitignored. Relative `instagram_cookie_file` paths resolve under `tools/` or
+`tools/auth/`.
 
 Supported gallery hosters: ImageBam, ImgBox, ImgBB, JPG6, EroMe (Referer-aware), Bunkr (albumFiles/jsCDN extraction + CDN URL signing), GirlsReleased (site/set API pagination + leaf resolvers), Civitai (public model/image API with original-media URL rewrite), `imx.to` / `imagevenue.com` / `imagetwist.com` viewers, and direct media URLs.
 
