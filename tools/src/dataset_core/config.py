@@ -96,7 +96,7 @@ class NamingConfig(BaseModel):
 class ConvertConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    target_format: Literal["png", "jpg", "webp"] = "png"
+    target_format: Literal["png", "jpg", "webp"] = "webp"
     quality: int = Field(default=95, ge=1, le=100)
 
 

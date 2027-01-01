@@ -245,7 +245,7 @@ def create_server() -> MCPServer:
         delete_originals: bool = False,
         originals_dir_name: str | None = None,
     ) -> dict[str, Any]:
-        """Convert images to target_format (default from config: lossless PNG), quarantining originals to _originals/ by default."""
+        """Convert images to target_format (default from config: WebP), quarantining originals to _originals/ by default."""
         try:
             cfg = load_config()
             with allowed_roots_scope(cfg.paths.allowed_roots):

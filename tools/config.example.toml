@@ -54,7 +54,7 @@ sort_by = "name" # "name" | "mtime" | "sha256"
 skip_prefixes = ["FaceCrop_"]
 
 [convert]
-target_format = "png" # "png" | "jpg" | "webp"
+target_format = "webp" # "png" | "jpg" | "webp" (default: WebP q95)
 quality = 95 # used when target_format is "jpg" or "webp"
 
 [dedupe]

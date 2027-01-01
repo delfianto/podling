@@ -117,7 +117,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_cimg = sub.add_parser(
         "convert",
-        help="Convert images to the configured target format (default: lossless PNG).",
+        help="Convert images to the configured target format (default: WebP).",
     )
     p_cimg.add_argument("dataset", help="Path to the dataset directory.")
     p_cimg.add_argument("--apply", action="store_true", help="Write converted files.")

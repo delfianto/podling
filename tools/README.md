@@ -6,7 +6,7 @@ Standalone host-side Python packages for preparing and crawling image/video data
 
 - **`dataset_core/`** — shared `PrepConfig`/`CrawlConfig` TOML loader, Pydantic models, and path-safety helpers (`DatasetPrepError`, allowed roots, hashing, unique naming).
 - **`dataset_prep/`** — dataset preparation toolkit:
-  - `dataset/` — `audit`, `copy`, `flatten`, `dedupe`, `convert`, `rename`
+  - `dataset/` — `audit`, `copy`, `flatten`, `dedupe`, `convert` (default target: WebP), `rename`
   - `face/` — ONNX SCRFD face detection and `filter_faces`
   - `media/` — video frame extraction and comic/image archive extraction
   - `cli.py` (`podling-prep`), `mcp_server.py` (`podling-prep-mcp`)
@@ -125,7 +125,7 @@ Copy [config.example.toml](config.example.toml) to `~/.config/podling-prep/confi
 3. TOML config (`./config.toml`, then `~/.config/podling-prep/config.toml`, then `tools/config.toml`)
 4. Built-in defaults
 
-`[crawl]` configures the crawl harness (`user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, base URLs, `girlsreleased_token`, and Instagram `instagram_*` auth/cookie settings). `[dedupe]` configures exact/near-duplicate detection (`dhash_max_distance`, `max_mae`, `max_aspect_delta`, `quarantine_dir`). Inspect the resolved config with `podling-prep show-config`, `podling-crawl show-config`, or the `get_config` MCP tool.
+`[convert]` selects the image conversion target (`target_format` defaults to `webp` at quality `95`; `png` and `jpg` are also supported; `png` remains the lossless option). `[crawl]` configures the crawl harness (`user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, base URLs, `girlsreleased_token`, and Instagram `instagram_*` auth/cookie settings). `[dedupe]` configures exact/near-duplicate detection (`dhash_max_distance`, `max_mae`, `max_aspect_delta`, `quarantine_dir`, `skip_prefixes`). Inspect the resolved config with `podling-prep show-config`, `podling-crawl show-config`, or the `get_config` MCP tool.
 
 ## Local stdio MCP (`podling-prep-mcp`)
 

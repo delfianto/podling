@@ -40,10 +40,10 @@ Use Podling's standalone host-side toolkit under `tools/` (`podling-prep` CLI or
    - Detect contiguous near-black border rows/columns conservatively (e.g., mean luma `<= 16` across nearly the entire row/column, plus a 1–2 px inward safety margin to avoid gray compression halos).
    - Guard against false crops on dark, low-key, or black-backdrop studio shots: skip any image where cropping would remove an implausibly large fraction of the frame or drop either side below sane bounds, and spot-check edge cases visually before applying.
    - Preserve untouched pre-crop copies in `_originals/` and keep paired `.txt` sidecars aligned. Re-check image sizes afterward — trimmed frames that drop below `768` px (or `512` px) short side move into the restoration/upscale triage below.
-7. **Convert image format (default: lossless PNG)**
+7. **Convert image format (default: WebP)**
    - Run `convert_images` / `podling-prep convert <dir> --from jpg,jpeg,avif` (or `convert_avif_to_png` / `convert-avif`), dry-run first then `--apply`.
-   - Convert to lossless PNG **before** any restoration or upscaling pass so JPEG re-compression artifacts are never compounded.
-   - Target format and quality default from `[convert]` in `config.toml` (`target_format = "png"`, `quality = 95`; supports `"png"`, `"jpg"`, `"webp"`). Moves originals into `_originals/` by default; only pass `--delete-originals` / `delete_originals=True` when explicitly asked.
+   - Target format and quality default from `[convert]` in `config.toml` (`target_format = "webp"`, `quality = 95`; supports `"png"`, `"jpg"`, `"webp"`). Moves originals into `_originals/` by default; only pass `--delete-originals` / `delete_originals=True` when explicitly asked.
+   - WebP is Fizgig-compatible for training, face detection, ONNX taggers, and VLM captioning (Podling re-encodes to JPEG for VLMs). Use `--format png` for lossless masters before heavy restoration/upscaling if re-compression loss matters.
 8. **Restore blurry/blocky images & upscale low-res frames (dataset-selective, external GPU pass)**
    - Apply **only** to datasets or subsets that need it (especially low-res video-captured frames, screen grabs, and heavily re-compressed gallery downloads). Do **not** blindly run restoration/upscaling over crisp native DSLR/studio photos — unnecessary generative restoration can subtly drift facial identity and skin texture.
    - **Pre-filter tip for large raw video dumps:** Run a preliminary `filter_faces` pass (step 8) *before* spending GPU time restoring/upscaling frames that lack a usable face, then re-verify with `audit_dataset --check-faces` afterward.

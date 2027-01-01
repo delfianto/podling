@@ -1,4 +1,4 @@
-"""Convert images to a configurable target format (default: lossless PNG) for Fizgig."""
+"""Convert images to a configurable target format (default: WebP) for Fizgig."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def convert_images(
     dataset_dir: str | Path,
     *,
     dry_run: bool = True,
-    target_format: str = "png",
+    target_format: str = "webp",
     source_formats: Sequence[str] | None = None,
     quality: int = 95,
     recursive: bool = False,
@@ -150,7 +150,7 @@ def convert_images(
     max_workers: int = 0,
     skip_dirs: frozenset[str] = DEFAULT_SKIP_DIRS,
 ) -> ConvertResult:
-    """Convert matching images to target_format (default: lossless PNG)."""
+    """Convert matching images to target_format (default: WebP)."""
     if not (1 <= quality <= 100):
         raise DatasetPrepError("quality must be between 1 and 100")
     fmt = _normalize_target_format(target_format)

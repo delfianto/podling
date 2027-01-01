@@ -114,6 +114,19 @@ class FlattenAndConvertTests(unittest.TestCase):
             self.assertFalse((root / "_originals").exists())
             self.assertTrue((root / "only.png").is_file())
 
+    def test_convert_images_defaults_to_webp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ds"
+            _save_image(root / "photo.png", "PNG", size=(512, 512), color=(20, 40, 60))
+
+            result = convert_images(root, dry_run=False, source_formats=("png",))
+            self.assertEqual(result.converted, 1)
+            self.assertTrue((root / "photo.webp").is_file())
+            self.assertFalse((root / "photo.png").exists())
+            self.assertTrue((root / "_originals" / "photo.png").is_file())
+            with Image.open(root / "photo.webp") as webp:
+                self.assertEqual(webp.format, "WEBP")
+
     def test_convert_images_jpg_to_png_and_rgba_png_to_jpg_and_webp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "ds"
