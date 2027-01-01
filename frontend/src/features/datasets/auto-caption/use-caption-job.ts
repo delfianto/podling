@@ -2,6 +2,7 @@ import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { apiGet, apiPost } from "@/shared/api/client";
+import { computeCaptionProgress } from "@/shared/utils/caption-progress";
 
 import {
   type CaptionJobStatusResponse,
@@ -32,7 +33,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   const presets = ref<CaptionPreset[]>([]);
   const preset = ref("");
   const variant = ref<CaptionVariant>("long");
-  const limit = ref("12");
+  const limit = ref("0");
   const trigger = ref("");
   const job = ref<CaptionJob | null>(null);
   const busy = ref(false);
@@ -45,13 +46,8 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
       ],
   );
 
-  const progressPct = computed(() => {
-    if (!job.value || job.value.total <= 0) return 0;
-    return Math.min(
-      100,
-      Math.round(((job.value.generated + job.value.failed) / job.value.total) * 100),
-    );
-  });
+  const progress = computed(() => computeCaptionProgress(job.value));
+  const progressPct = computed(() => progress.value.overallPct);
 
   const statusBadgeVariant = computed(() => {
     switch (job.value?.status) {
@@ -238,7 +234,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
         const started = parseCaptionJobStatusResponse(rawStarted);
         if (activeFolder === folder.value) job.value = started;
       } else if (action === "cancel") {
-        await apiPost(`${CAPTIONER_ROUTE}/jobs/${id}/cancel`);
+        await apiPost(`${CAPTIONER_ROUTE}/jobs/${id}/cancel`, {});
       } else {
         const rawApplied = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs/${id}/apply`, {
           variant: variant.value,
@@ -266,6 +262,7 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     job,
     busy,
     error,
+    progress,
     progressPct,
     statusBadgeVariant,
     fetchJob,

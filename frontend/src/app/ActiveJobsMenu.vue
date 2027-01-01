@@ -5,6 +5,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka
 import { Activity, Crop, Wand2 } from "@lucide/vue";
 import { BaseBadge, BaseButton } from "@/shared/ui";
 import { ACTIVE_CAPTION_JOB_KEY, ACTIVE_PREP_JOB_KEY } from "@/shared/navigation/workspace-bridges";
+import { computeCaptionProgress } from "@/shared/utils/caption-progress";
 import { useRunStore } from "@/features/cockpit";
 
 const router = useRouter();
@@ -13,11 +14,8 @@ const captionJob = inject(
   ACTIVE_CAPTION_JOB_KEY,
   computed(() => null),
 );
-const captionProgressPct = computed(() => {
-  const job = captionJob.value;
-  if (!job || job.total <= 0) return 0;
-  return Math.min(100, Math.round(((job.generated + job.failed) / job.total) * 100));
-});
+const captionProgress = computed(() => computeCaptionProgress(captionJob.value));
+const captionProgressPct = computed(() => captionProgress.value.overallPct);
 const prepJob = inject(
   ACTIVE_PREP_JOB_KEY,
   computed(() => null),
@@ -32,7 +30,7 @@ const activeCount = computed(
 const triggerSummary = computed(() => {
   if (activeCount.value > 1) return `${activeCount.value} jobs running`;
   if (captionJob.value) {
-    return `${captionJob.value.folder} · ${captionJob.value.generated}/${captionJob.value.total} (${captionProgressPct.value}%)`;
+    return `${captionJob.value.folder} · ${captionProgress.value.countSummary} (${captionProgressPct.value}%)`;
   }
   if (prepJob.value) return `Prep · ${prepJob.value.label}`;
   if (trainingActive.value) return `Training · ${runStore.run?.lora || "run"}`;
@@ -93,9 +91,9 @@ function goTo(path: string, query?: Record<string, string>) {
             <BaseBadge variant="info" mono>{{ captionProgressPct }}%</BaseBadge>
           </div>
           <div class="flex items-center justify-between gap-2 text-caption text-subtle">
-            <span class="truncate">{{ captionJob.stage }}</span>
+            <span class="truncate">{{ captionProgress.stageSummary }}</span>
             <span class="shrink-0 font-mono-num">
-              {{ captionJob.generated }}/{{ captionJob.total }}
+              {{ captionProgress.countSummary }}
               <span v-if="captionJob.failed > 0" class="text-error">
                 · {{ captionJob.failed }} failed
               </span>
@@ -113,10 +111,10 @@ function goTo(path: string, query?: Record<string, string>) {
               size="compact"
               variant="ghost"
               @click="
-                goTo('/datasets', { tab: 'captions', dataset: datasetName(captionJob.folder) })
+                goTo('/datasets', { tab: 'autocaption', dataset: datasetName(captionJob.folder) })
               "
             >
-              Open Captions
+              Open Auto-Caption
             </BaseButton>
           </div>
         </div>

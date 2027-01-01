@@ -16,11 +16,14 @@ describe("caption-filter", () => {
     expect(countUncaptionedEntries(entries)).toBe(2);
   });
 
-  it("filters by uncaptioned, dirty, and draft text while keeping uncaptioned drafts visible", () => {
+  it("filters by captioned, uncaptioned, dirty, and draft text while keeping uncaptioned drafts visible", () => {
     const edited = { "/d/b.jpg": "blue hat draft" };
     const dirty = new Set(["/d/b.jpg"]);
 
     expect(filterCaptionEntries(entries, edited, dirty, "", "all")).toHaveLength(3);
+    expect(
+      filterCaptionEntries(entries, edited, dirty, "", "captioned").map((e) => e.name),
+    ).toEqual(["a.jpg", "b.jpg"]);
     expect(
       filterCaptionEntries(entries, edited, dirty, "", "uncaptioned").map((e) => e.name),
     ).toEqual(["b.jpg", "c.jpg"]);

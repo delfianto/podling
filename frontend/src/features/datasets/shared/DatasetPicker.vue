@@ -70,8 +70,8 @@ function handleKeydown(event: KeyboardEvent) {
     <PopoverTrigger as-child>
       <BaseButton
         variant="outline"
-        size="compact"
-        class="max-w-xs min-w-0 justify-between gap-2 border-hairline-strong bg-base-100 px-2.5 text-xs font-semibold text-base-content hover:bg-surface-hover"
+        size="default"
+        class="max-w-xs min-w-0 justify-between gap-2 border-hairline-strong bg-base-100 px-3 text-xs font-semibold text-base-content hover:bg-surface-hover"
         aria-label="Dataset folder"
         :title="selected?.path || 'Select dataset'"
       >

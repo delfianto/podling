@@ -11,6 +11,7 @@ import RecentRuns from "../RecentRuns.vue";
 import { parseCaptionEntriesResponse } from "@/shared/api/datasets";
 import { apiGet, thumbUrl } from "@/shared/api/client";
 import { formatBytes } from "@/shared/utils/format";
+import { computeCaptionProgress } from "@/shared/utils/caption-progress";
 
 const emit = defineEmits<{
   (e: "inspect", run: HistoricalRun): void;
@@ -42,7 +43,17 @@ function savedPct(ds: { count: number; captioned?: number }): number {
 function draftedPct(ds: { name: string; path: string; count: number }): number {
   const job = captionJobFor(ds);
   if (!job) return 0;
-  return Math.min(100, (job.generated / Math.max(ds.count, 1)) * 100);
+  return computeCaptionProgress(job).overallPct;
+}
+
+function captionJobReadout(ds: { name: string; path: string; count: number }): string {
+  const job = captionJobFor(ds);
+  if (!job) return `${ds.count}`;
+  const metrics = computeCaptionProgress(job);
+  if (metrics.isMultiStage) {
+    return `Pass ${metrics.stageIndex}/${metrics.stageCount} · ${metrics.overallPct}%`;
+  }
+  return `${metrics.countSummary} · ${metrics.overallPct}%`;
 }
 const gpus = computed(() => resolveAvailableGpus(run.stats));
 const datasetFilter = ref("");
@@ -145,7 +156,11 @@ watch(
           <router-link
             v-for="ds in filteredDatasets"
             :key="ds.path"
-            :to="{ path: '/datasets', query: { dataset: ds.name } }"
+            :to="
+              captionJobFor(ds)
+                ? { path: '/datasets', query: { dataset: ds.name, tab: 'autocaption' } }
+                : { path: '/datasets', query: { dataset: ds.name } }
+            "
             class="block group"
             :class="
               isDenseLibrary
@@ -200,9 +215,7 @@ watch(
                     "
                   >
                     {{
-                      captionJobFor(ds)
-                        ? `${captionJobFor(ds)!.generated}/${ds.count}`
-                        : `${ds.captioned ?? 0}/${ds.count}`
+                      captionJobFor(ds) ? captionJobReadout(ds) : `${ds.captioned ?? 0}/${ds.count}`
                     }}
                   </span>
                 </div>
@@ -213,15 +226,11 @@ watch(
                     <span class="font-mono-num text-muted">{{ ds.captioned ?? 0 }} saved</span>
                     <span class="text-muted">·</span>
                     <span class="font-mono-num text-primary">
-                      {{ captionJobFor(ds)!.generated }}/{{ ds.count }} drafted
+                      {{ captionJobReadout(ds) }}
                     </span>
                   </div>
                   <div class="mt-0.5 text-caption text-muted">
-                    {{
-                      (captionJobFor(ds)!.stage_count ?? 1) > 1
-                        ? `Pass ${captionJobFor(ds)!.stage_index ?? 1}/${captionJobFor(ds)!.stage_count} · ${captionJobFor(ds)!.stage}`
-                        : captionJobFor(ds)!.stage
-                    }}
+                    {{ computeCaptionProgress(captionJobFor(ds)).stageSummary }}
                   </div>
                   <div class="relative mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-hairline">
                     <div

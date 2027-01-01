@@ -1,65 +1,86 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { BaseBadge } from "@/shared/ui";
+import { computeCaptionProgress } from "@/shared/utils/caption-progress";
 import { type CaptionJob } from "./use-caption-job";
 
-const props = defineProps<{
-  job: CaptionJob;
-  progressPct: number;
-  statusBadgeVariant: "info" | "success" | "error" | "warning" | "neutral";
-}>();
+const props = withDefaults(
+  defineProps<{
+    job: CaptionJob;
+    statusBadgeVariant: "info" | "success" | "error" | "warning" | "neutral";
+    compact?: boolean;
+  }>(),
+  {
+    compact: false,
+  },
+);
 
-const hasStageProgress = computed(
-  () =>
-    props.job.status === "running" &&
-    typeof props.job.stage_total === "number" &&
-    props.job.stage_total > 0,
-);
-const stageDone = computed(() => props.job.stage_done ?? 0);
-const stageTotal = computed(() => props.job.stage_total ?? props.job.total);
-const displayPct = computed(() =>
-  hasStageProgress.value
-    ? Math.min(100, Math.round((stageDone.value / Math.max(stageTotal.value, 1)) * 100))
-    : props.progressPct,
-);
-const stageLabel = computed(() => {
-  if (props.job.status !== "running") return `Job ${props.job.status}`;
-  const idx = props.job.stage_index ?? 1;
-  const count = props.job.stage_count ?? 1;
-  return count > 1 ? `Pass ${idx}/${count} · ${props.job.stage}` : props.job.stage;
+const metrics = computed(() => computeCaptionProgress(props.job));
+
+const fillColorClass = computed(() => {
+  if (props.job.status === "failed") return "bg-error";
+  if (props.job.status === "complete") return "bg-success";
+  return "bg-primary";
 });
+
+function segmentWidth(segmentNumber: number): string {
+  if (props.job.status === "complete") return "100%";
+  if (segmentNumber < metrics.value.stageIndex) return "100%";
+  if (segmentNumber === metrics.value.stageIndex) return `${metrics.value.passPct}%`;
+  return "0%";
+}
 </script>
 
 <template>
   <div class="space-y-2">
     <div class="flex flex-wrap items-center justify-between gap-2" role="status">
-      <div class="flex items-center gap-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
         <BaseBadge :variant="statusBadgeVariant" mono>
           {{ job.status }}
         </BaseBadge>
-        <span class="text-xs font-medium text-base-content">
-          {{ stageLabel }}
+        <span class="truncate text-xs font-medium text-base-content">
+          {{ metrics.stageSummary }}
         </span>
+        <BaseBadge v-if="!compact && job.preset" variant="neutral" mono>
+          {{ job.preset }}
+        </BaseBadge>
+        <BaseBadge v-if="!compact && job.trigger" variant="outline" mono>
+          trigger: {{ job.trigger }}
+        </BaseBadge>
       </div>
-      <div class="flex items-center gap-2 font-mono-num text-[11px] text-muted">
-        <span v-if="hasStageProgress">{{ stageDone }}/{{ stageTotal }} in pass</span>
-        <span v-else>{{ job.generated }}/{{ job.total }} generated</span>
+      <div class="flex shrink-0 items-center gap-2 font-mono-num text-caption text-muted">
+        <span v-if="metrics.isMultiStage && job.status === 'running'">
+          {{ metrics.countSummary }} in pass
+        </span>
+        <span v-else>{{ metrics.countSummary }} generated</span>
         <span v-if="job.failed > 0" class="text-error">· {{ job.failed }} failed</span>
-        <span>({{ displayPct }}%)</span>
+        <span class="font-semibold text-base-content">({{ metrics.overallPct }}%)</span>
       </div>
     </div>
 
-    <div class="h-1.5 w-full overflow-hidden rounded-full bg-base-100">
+    <div
+      v-if="metrics.isMultiStage"
+      class="grid gap-1.5"
+      :style="{ gridTemplateColumns: `repeat(${metrics.stageCount}, minmax(0, 1fr))` }"
+    >
+      <div
+        v-for="seg in metrics.stageCount"
+        :key="seg"
+        class="h-1.5 overflow-hidden rounded-full bg-base-100"
+      >
+        <div
+          class="h-full transition-all duration-300"
+          :class="fillColorClass"
+          :style="{ width: segmentWidth(seg) }"
+        />
+      </div>
+    </div>
+
+    <div v-else class="h-1.5 w-full overflow-hidden rounded-full bg-base-100">
       <div
         class="h-full transition-all duration-300"
-        :class="
-          job.status === 'failed'
-            ? 'bg-error'
-            : job.status === 'complete'
-              ? 'bg-success'
-              : 'bg-primary'
-        "
-        :style="{ width: `${displayPct}%` }"
+        :class="fillColorClass"
+        :style="{ width: `${metrics.overallPct}%` }"
       />
     </div>
   </div>

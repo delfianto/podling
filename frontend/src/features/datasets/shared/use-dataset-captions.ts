@@ -19,7 +19,7 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
 
   let request: AbortController | undefined;
   onScopeDispose(() => request?.abort());
-  async function loadDatasetCaptions(folderPath: string): Promise<void> {
+  async function loadDatasetCaptions(folderPath: string, preserveDirty = false): Promise<void> {
     request?.abort();
     if (!folderPath) {
       loadingCaptions.value = false;
@@ -50,8 +50,24 @@ export function useDatasetCaptions(selectedFolder: Ref<string>) {
       const parsed = parseCaptionEntriesResponse(res);
       entriesCache.set(folderPath, parsed);
       entries.value = parsed;
-      editedCaptions.value = {};
-      dirtyPaths.value = new Set();
+      if (preserveDirty && dirtyPaths.value.size > 0) {
+        const freshByPath = new Map(parsed.map((item) => [item.path, item]));
+        const nextEdited: Record<string, string> = {};
+        const nextDirty = new Set<string>();
+        for (const path of dirtyPaths.value) {
+          const fresh = freshByPath.get(path);
+          const draft = editedCaptions.value[path];
+          if (fresh && draft !== undefined && draft !== fresh.caption) {
+            nextEdited[path] = draft;
+            nextDirty.add(path);
+          }
+        }
+        editedCaptions.value = nextEdited;
+        dirtyPaths.value = nextDirty;
+      } else {
+        editedCaptions.value = {};
+        dirtyPaths.value = new Set();
+      }
     } catch (err) {
       if (!signal.aborted && !cached)
         toast.error(err instanceof Error ? err.message : "Failed to load dataset captions");

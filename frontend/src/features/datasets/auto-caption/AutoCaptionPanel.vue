@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { toRef } from "vue";
+import { computed, toRef } from "vue";
+import { Wand2 } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import AutoCaptionConfigBar from "./AutoCaptionConfigBar.vue";
-import AutoCaptionPreviewGrid from "./AutoCaptionPreviewGrid.vue";
 import AutoCaptionProgressCard from "./AutoCaptionProgressCard.vue";
 import AutoCaptionStageTrace from "./AutoCaptionStageTrace.vue";
 import { type CaptionJobState, useCaptionJob } from "./use-caption-job";
@@ -11,16 +11,29 @@ const props = withDefaults(
   defineProps<{
     folder: string;
     entries?: CaptionEntry[];
+    totalCount?: number;
+    uncaptionedCount?: number;
+    entriesLoaded?: boolean;
+    busyOtherFolder?: string | null;
     dirty: boolean;
     state?: CaptionJobState;
   }>(),
   {
     entries: () => [],
+    totalCount: 0,
+    uncaptionedCount: 0,
+    entriesLoaded: false,
+    busyOtherFolder: null,
     state: undefined,
   },
 );
 
-const emit = defineEmits<{ applied: [] }>();
+const emit = defineEmits<{
+  applied: [];
+  "save-dirty": [];
+  "review-captioned": [];
+  "open-busy-folder": [];
+}>();
 
 const {
   presets,
@@ -32,53 +45,84 @@ const {
   job,
   busy,
   error,
-  progressPct,
   statusBadgeVariant,
   runAction,
 } = props.state ?? useCaptionJob(toRef(props, "folder"), () => emit("applied"));
+
+const selectedPreset = computed(() => presets.value.find((item) => item.id === preset.value));
 </script>
 
 <template>
-  <div class="space-y-3">
-    <AutoCaptionConfigBar
-      :folder="folder"
-      :presets="presets"
-      :preset="preset"
-      :variant="variant"
-      :variants="variants"
-      :limit="limit"
-      :trigger="trigger"
-      :job="job"
-      :busy="busy"
-      :dirty="dirty"
-      @update:preset="preset = $event"
-      @update:variant="variant = $event"
-      @update:limit="limit = $event"
-      @update:trigger="trigger = $event"
-      @start="runAction('start')"
-      @cancel="runAction('cancel')"
-      @apply="runAction('apply')"
-    />
+  <div class="flex min-h-0 flex-1 flex-col gap-3">
+    <div class="panel shrink-0 p-3.5">
+      <AutoCaptionConfigBar
+        :folder="folder"
+        :presets="presets"
+        :preset="preset"
+        :variant="variant"
+        :variants="variants"
+        :limit="limit"
+        :trigger="trigger"
+        :total-count="totalCount"
+        :uncaptioned-count="uncaptionedCount"
+        :entries-loaded="entriesLoaded"
+        :busy-other-folder="busyOtherFolder"
+        :job="job"
+        :busy="busy"
+        :dirty="dirty"
+        @update:preset="preset = $event"
+        @update:variant="variant = $event"
+        @update:limit="limit = $event"
+        @update:trigger="trigger = $event"
+        @start="runAction('start')"
+        @cancel="runAction('cancel')"
+        @apply="runAction('apply')"
+        @save-dirty="emit('save-dirty')"
+        @review-captioned="emit('review-captioned')"
+        @open-busy-folder="emit('open-busy-folder')"
+      />
+    </div>
 
-    <p
-      v-if="dirty && job?.status === 'complete' && job.generated > 0"
-      class="text-[11px] text-warning"
-    >
-      Save your manual caption edits before applying generated captions.
-    </p>
-
-    <p v-if="error || job?.failure" class="text-xs text-error" role="alert">
+    <p v-if="error || job?.failure" class="shrink-0 text-xs text-error" role="alert">
       {{ error || job?.failure }}
     </p>
 
-    <div v-if="job" class="space-y-2 rounded-lg border border-hairline bg-base-200/80 p-2.5">
-      <AutoCaptionProgressCard
+    <template v-if="job">
+      <div class="panel shrink-0 px-3.5 py-2.5">
+        <AutoCaptionProgressCard :job="job" :status-badge-variant="statusBadgeVariant" />
+      </div>
+
+      <AutoCaptionStageTrace
         :job="job"
-        :progress-pct="progressPct"
-        :status-badge-variant="statusBadgeVariant"
+        :entries="entries"
+        :variant="variant"
+        :variants="variants"
+        @update:variant="variant = $event"
       />
-      <AutoCaptionPreviewGrid :preview="job.preview" :entries="entries" :variant="variant" />
-      <AutoCaptionStageTrace :job-id="job.id" :failed-count="job.failed" />
+    </template>
+
+    <div
+      v-else
+      class="panel flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
+    >
+      <Wand2 class="size-6 text-muted" />
+      <h2 class="text-sm font-semibold text-base-content">No caption job for this dataset yet</h2>
+      <p class="max-w-md text-xs leading-relaxed text-subtle">
+        <template v-if="entriesLoaded && totalCount > 0">
+          {{ uncaptionedCount }} of {{ totalCount }} images are uncaptioned.
+        </template>
+        <template v-else>Choose a preset and scope above to start drafting captions.</template>
+        <template v-if="selectedPreset">
+          Preset <strong class="font-medium text-base-content">{{ selectedPreset.label }}</strong>
+          produces
+          <code class="font-mono">{{ selectedPreset.variants.join(", ") }}</code> variants.
+        </template>
+      </p>
+      <p class="max-w-md text-caption text-muted">
+        Step 1: Start Auto-Caption to generate job drafts and inspect stage traces. Step 2: Click
+        Apply to Dataset to write <code class="font-mono">.txt</code> sidecars without overwriting
+        existing files.
+      </p>
     </div>
   </div>
 </template>

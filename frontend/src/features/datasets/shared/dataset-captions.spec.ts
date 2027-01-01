@@ -155,4 +155,36 @@ describe("dataset editing", () => {
     expect(session.editedCaptions.value[item.path]).toBe("draft");
     expect(session.dirtyPaths.value.has(item.path)).toBe(true);
   });
+
+  it("updates clean rows while preserving in-progress dirty edits when preserveDirty is true", async () => {
+    const { session, folder } = setup(2);
+    await flush();
+    const first = session.entries.value[0];
+    session.onCaptionChange({ path: first.path, value: "local edit", original: first.caption });
+    intercept(() =>
+      Response.json({
+        items: [
+          { name: "0.jpg", path: "folder/0.jpg", caption: "disk update" },
+          { name: "1.jpg", path: "folder/1.jpg", caption: "fresh caption" },
+        ],
+      }),
+    );
+    await session.loadDatasetCaptions(folder.value, true);
+    expect(session.entries.value[1].caption).toBe("fresh caption");
+    expect(session.dirtyPaths.value.has(first.path)).toBe(true);
+    expect(session.editedCaptions.value[first.path]).toBe("local edit");
+
+    // If disk now matches the draft verbatim, dirty clears automatically.
+    intercept(() =>
+      Response.json({
+        items: [
+          { name: "0.jpg", path: "folder/0.jpg", caption: "local edit" },
+          { name: "1.jpg", path: "folder/1.jpg", caption: "fresh caption" },
+        ],
+      }),
+    );
+    await session.loadDatasetCaptions(folder.value, true);
+    expect(session.dirtyPaths.value.size).toBe(0);
+    expect(session.editedCaptions.value).toEqual({});
+  });
 });

@@ -2,20 +2,15 @@
 import { Replace, Sparkles } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput } from "@/shared/ui";
-import AutoCaptionPanel from "../auto-caption/AutoCaptionPanel.vue";
-import { type CaptionJobState } from "../auto-caption/use-caption-job";
 import ShotBalancePanel from "./ShotBalancePanel.vue";
 import { type CaptionUtilityMode } from "./caption-filter";
 import { type ShotBalanceBucket } from "./shot-balance";
 
 defineProps<{
   activeUtility: CaptionUtilityMode;
-  selectedFolder: string;
   entries: CaptionEntry[];
-  captionJob?: CaptionJobState;
   editedCaptions?: Record<string, string>;
   balanceBucket?: ShotBalanceBucket | null;
-  dirty: boolean;
   family: string;
   triggerWord: string;
   triggerResult: Record<string, unknown> | null;
@@ -38,7 +33,6 @@ const emit = defineEmits<{
   checkTokens: [];
   runAffix: [apply: boolean];
   runReplace: [dryRun: boolean];
-  applied: [];
 }>();
 </script>
 
@@ -47,17 +41,8 @@ const emit = defineEmits<{
     v-if="activeUtility !== 'none'"
     class="max-h-[45dvh] overflow-auto border-b border-hairline bg-base-300/60 px-4 py-3 text-xs"
   >
-    <AutoCaptionPanel
-      v-if="activeUtility === 'autocaption'"
-      :folder="selectedFolder"
-      :entries="entries"
-      :dirty="dirty"
-      :state="captionJob"
-      @applied="emit('applied')"
-    />
-
     <ShotBalancePanel
-      v-else-if="activeUtility === 'balance'"
+      v-if="activeUtility === 'balance'"
       :entries="entries"
       :edited-captions="editedCaptions ?? {}"
       :active-bucket="balanceBucket ?? null"
@@ -65,7 +50,7 @@ const emit = defineEmits<{
     />
 
     <div v-else-if="activeUtility === 'tokens'" class="flex flex-wrap items-center gap-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <span class="text-caption font-semibold uppercase tracking-wider text-muted">
         Trigger Token Check ({{ family || "krea2" }}):
       </span>
       <div class="w-44">
@@ -100,7 +85,7 @@ const emit = defineEmits<{
     </div>
 
     <div v-else-if="activeUtility === 'affix'" class="flex flex-wrap items-center gap-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <span class="text-caption font-semibold uppercase tracking-wider text-muted">
         Bulk Prepend / Append:
       </span>
       <div class="w-48">
@@ -141,7 +126,7 @@ const emit = defineEmits<{
     </div>
 
     <div v-else-if="activeUtility === 'replace'" class="flex flex-wrap items-center gap-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">
+      <span class="text-caption font-semibold uppercase tracking-wider text-muted">
         Bulk Find &amp; Replace:
       </span>
       <div class="w-44">

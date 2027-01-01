@@ -2,12 +2,13 @@
 import { useMediaQuery } from "@vueuse/core";
 import VirtualDatasetGrid from "../shared/VirtualDatasetGrid.vue";
 import { computed, ref, watch } from "vue";
-import { ArrowLeft, ArrowRight, Check, Maximize2, Search, Save } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, Check, Maximize2, Search, Save, Wand2 } from "@lucide/vue";
 import { type CaptionEntry } from "@/shared/types";
 import DatasetImage from "./DatasetImage.vue";
 import DatasetLightbox from "./DatasetLightbox.vue";
 import { thumbUrl } from "@/shared/api/client";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
+import { countCaptionWords } from "../caption-editor/caption-filter";
 
 const props = defineProps<{
   folder: string;
@@ -21,18 +22,25 @@ const emit = defineEmits<{
   change: [edit: { path: string; value: string; original: string }];
   save: [item: CaptionEntry];
   "save-all": [];
+  "open-autocaption": [];
 }>();
-const filter = ref("all");
+const filter = ref<"captioned" | "all" | "missing" | "drafts">("captioned");
 const query = ref("");
 const index = ref(0);
 const zoom = ref(false);
 const compact = useMediaQuery("(max-width: 800px)");
 const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
+const captioned = computed(
+  () => props.entries.filter((item) => Boolean(item.caption.trim())).length,
+);
 const missing = computed(() => props.entries.filter((item) => !item.caption.trim()).length);
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase();
   if (!term && filter.value === "all") return props.entries;
   return props.entries.filter((item) => {
+    if (filter.value === "captioned" && !item.caption.trim() && !props.dirty.has(item.path)) {
+      return false;
+    }
     if (filter.value === "missing" && item.caption.trim()) return false;
     if (filter.value === "drafts" && !props.dirty.has(item.path)) return false;
     return (
@@ -44,7 +52,10 @@ const current = computed(() => matches.value[index.value]);
 const text = computed(() =>
   current.value ? (props.drafts[current.value.path] ?? current.value.caption) : "",
 );
-const wordCount = computed(() => (text.value.trim() ? text.value.trim().split(/\s+/).length : 0));
+const wordCount = computed(() => countCaptionWords(text.value));
+const showNoCaptionedEmpty = computed(
+  () => matches.value.length === 0 && filter.value === "captioned" && !query.value.trim(),
+);
 watch([matches, query, filter], ([items, term, mode], [previous, oldTerm, oldMode]) => {
   if (term !== oldTerm || mode !== oldMode) {
     index.value = 0;
@@ -87,15 +98,16 @@ function save() {
       Add a folder of training images to the datasets directory, then refresh.
     </p>
   </div>
-  <div v-else class="review-layout">
-    <section aria-label="Contact sheet" class="flex min-w-0 min-h-0 flex-col">
+  <div v-else :class="current ? 'review-layout' : 'flex min-h-0 flex-1 flex-col'">
+    <section aria-label="Contact sheet" class="flex min-w-0 min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
         <BasePillGroup
           v-model="filter"
           :options="[
+            { value: 'captioned', label: 'Captioned ' + captioned },
             { value: 'all', label: 'All ' + entries.length },
-            { value: 'missing', label: 'Missing ' + missing },
-            { value: 'drafts', label: 'Drafts ' + dirty.size },
+            { value: 'missing', label: 'Uncaptioned ' + missing },
+            { value: 'drafts', label: 'Unsaved ' + dirty.size },
           ]"
         />
         <div class="flex min-w-0 gap-1.5 items-center">
@@ -114,7 +126,28 @@ function save() {
           >
         </div>
       </div>
+
+      <div
+        v-if="showNoCaptionedEmpty"
+        class="panel flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+      >
+        <h2 class="text-sm font-semibold text-base-content">No captioned images yet</h2>
+        <p class="text-xs text-muted">
+          0 of {{ entries.length }} images have saved <code class="font-mono">.txt</code> captions.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <BaseButton size="compact" variant="primary" @click="emit('open-autocaption')">
+            <template #icon-left><Wand2 class="size-3.5" /></template>
+            <span>Open Auto-Caption</span>
+          </BaseButton>
+          <BaseButton size="compact" variant="outline" @click="filter = 'all'">
+            Show All {{ entries.length }} Images
+          </BaseButton>
+        </div>
+      </div>
+
       <VirtualDatasetGrid
+        v-else
         ref="grid"
         :mode="compact ? 'strip' : 'sheet'"
         :items="matches"
@@ -145,15 +178,22 @@ function save() {
             /></span>
             <span class="flex items-center justify-between gap-2 w-full text-caption">
               <span class="truncate">{{ item.name }}</span>
-              <span v-if="dirty.has(item.path)" class="text-warning">Draft</span>
+              <span v-if="dirty.has(item.path)" class="shrink-0 text-warning">Unsaved</span>
               <span
                 v-else-if="!item.caption.trim()"
-                class="text-warning"
+                class="shrink-0 text-warning"
                 title="Missing caption"
                 aria-label="Missing caption"
                 >—</span
               >
-              <Check v-else class="size-3.5 shrink-0 text-muted" aria-label="Captioned" />
+              <span
+                v-else
+                class="flex shrink-0 items-center gap-0.5 font-mono-num text-muted"
+                aria-label="Captioned"
+              >
+                {{ countCaptionWords(drafts[item.path] ?? item.caption) }}w
+                <Check class="size-3.5 shrink-0" />
+              </span>
             </span>
           </BaseButton>
         </template>
@@ -279,12 +319,11 @@ function save() {
 }
 @media (max-width: 800px) {
   .review-layout {
-    display: block;
-    overflow: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .btn.preview {
-    flex: none;
-    height: 40dvh;
+    min-height: 180px;
   }
 }
 </style>

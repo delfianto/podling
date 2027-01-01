@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   AlertTriangle,
   BarChart3,
@@ -14,8 +14,6 @@ import { type CaptionEntry } from "@/shared/types";
 import { BaseButton, BaseInput, BasePillGroup } from "@/shared/ui";
 import { useComposerStore } from "@/features/composer";
 import VirtualDatasetGrid from "../shared/VirtualDatasetGrid.vue";
-import AutoCaptionProgressCard from "../auto-caption/AutoCaptionProgressCard.vue";
-import { useCaptionJob } from "../auto-caption/use-caption-job";
 import CaptionEditorRow from "./CaptionEditorRow.vue";
 import CaptionUtilityDrawer from "./CaptionUtilityDrawer.vue";
 import {
@@ -46,6 +44,7 @@ const emit = defineEmits<{
   (e: "save-caption", item: CaptionEntry): void;
   (e: "save-all-dirty"): void;
   (e: "reload-captions"): void;
+  (e: "open-autocaption"): void;
 }>();
 
 const composerStore = useComposerStore();
@@ -58,47 +57,6 @@ const grid = ref<InstanceType<typeof VirtualDatasetGrid>>();
 
 const selectedFolderRef = computed(() => props.selectedFolder);
 const familyRef = computed(() => composerStore.family || "krea2");
-
-const captionJob = useCaptionJob(selectedFolderRef, () => emit("reload-captions"));
-const runningCaptionJob = computed(() =>
-  captionJob.job.value?.status === "running" ? captionJob.job.value : null,
-);
-
-// Keep rows fresh as captions complete/apply (without clobbering active manual drafts).
-const settleTimers: Array<ReturnType<typeof setTimeout>> = [];
-function clearSettleTimers(): void {
-  while (settleTimers.length > 0) {
-    clearTimeout(settleTimers.pop());
-  }
-}
-function scheduleSettledReloads(): void {
-  clearSettleTimers();
-  for (const delay of [2000, 6000, 12000]) {
-    settleTimers.push(
-      setTimeout(() => {
-        if (props.dirtyPaths.size === 0) emit("reload-captions");
-      }, delay),
-    );
-  }
-}
-onBeforeUnmount(clearSettleTimers);
-
-watch(
-  () => [captionJob.job.value?.status, captionJob.job.value?.generated] as const,
-  ([status, generated], [prevStatus, prevGenerated]) => {
-    if (props.dirtyPaths.size > 0) return;
-    const finished = prevStatus === "running" && (status === "complete" || status === "cancelled");
-    const progressed =
-      generated !== undefined && prevGenerated !== undefined && generated > prevGenerated;
-    if (finished) {
-      emit("reload-captions");
-      // External runners/MCP call /apply shortly after status flips to complete.
-      scheduleSettledReloads();
-    } else if (progressed) {
-      emit("reload-captions");
-    }
-  },
-);
 
 const {
   triggerWord,
@@ -116,6 +74,7 @@ const {
 } = useBulkCaptionTools(selectedFolderRef, familyRef, () => emit("reload-captions"));
 
 const uncaptionedCount = computed(() => countUncaptionedEntries(props.entries));
+const captionedCount = computed(() => props.entries.length - uncaptionedCount.value);
 
 const filteredEntries = computed(() =>
   filterCaptionEntries(
@@ -161,6 +120,7 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
           :model-value="filterMode"
           :options="[
             { value: 'all', label: `All (${entries.length})`, variant: 'neutral' },
+            { value: 'captioned', label: `Captioned (${captionedCount})` },
             { value: 'uncaptioned', label: `Uncaptioned (${uncaptionedCount})` },
             { value: 'dirty', label: `Unsaved (${dirtyPaths.size})`, variant: 'warning' },
           ]"
@@ -168,21 +128,6 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
         />
 
         <div class="flex flex-wrap items-center gap-1.5 pl-1">
-          <BaseButton
-            size="compact"
-            :variant="activeUtility === 'autocaption' ? 'primary' : 'ghost'"
-            :active="activeUtility === 'autocaption'"
-            @click="toggleUtility('autocaption')"
-          >
-            <template #icon-left><Wand2 class="size-3.5" /></template>
-            <span>Auto-Caption</span>
-            <span
-              v-if="runningCaptionJob && activeUtility !== 'autocaption'"
-              class="ml-0.5 size-1.5 rounded-full bg-primary"
-              aria-hidden="true"
-            />
-          </BaseButton>
-
           <BaseButton
             size="compact"
             :variant="activeUtility === 'balance' ? 'primary' : 'ghost'"
@@ -227,6 +172,16 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
 
       <div class="flex items-center gap-2">
         <BaseButton
+          v-if="uncaptionedCount > 0"
+          size="compact"
+          variant="outline"
+          @click="emit('open-autocaption')"
+        >
+          <template #icon-left><Wand2 class="size-3.5" /></template>
+          <span>Auto-Caption ({{ uncaptionedCount }})</span>
+        </BaseButton>
+
+        <BaseButton
           v-if="dirtyPaths.size > 0"
           variant="primary"
           :disabled="savingAll"
@@ -238,40 +193,11 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
       </div>
     </div>
 
-    <div
-      v-if="runningCaptionJob && activeUtility !== 'autocaption'"
-      class="flex flex-wrap items-center gap-3 border-b border-hairline bg-base-200/80 px-4 py-2"
-    >
-      <div class="min-w-0 flex-1">
-        <AutoCaptionProgressCard
-          :job="runningCaptionJob"
-          :progress-pct="captionJob.progressPct.value"
-          :status-badge-variant="captionJob.statusBadgeVariant.value"
-        />
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <BaseButton size="compact" variant="ghost" @click="activeUtility = 'autocaption'">
-          Details
-        </BaseButton>
-        <BaseButton
-          size="compact"
-          variant="error"
-          :disabled="captionJob.busy.value"
-          @click="captionJob.runAction('cancel')"
-        >
-          Cancel
-        </BaseButton>
-      </div>
-    </div>
-
     <CaptionUtilityDrawer
       :active-utility="activeUtility"
-      :selected-folder="selectedFolder"
       :entries="entries"
-      :caption-job="captionJob"
       :edited-captions="editedCaptions"
       :balance-bucket="balanceBucket"
-      :dirty="dirtyPaths.size > 0"
       :family="familyRef"
       :trigger-word="triggerWord"
       :trigger-result="triggerResult"
@@ -291,7 +217,6 @@ function toggleUtility(mode: Exclude<CaptionUtilityMode, "none">) {
       @check-tokens="checkTriggerTokens"
       @run-affix="runBulkAffix"
       @run-replace="runFindReplace"
-      @applied="emit('reload-captions')"
     />
 
     <div class="flex min-h-0 flex-1 flex-col p-4">

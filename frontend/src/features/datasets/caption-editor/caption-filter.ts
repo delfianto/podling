@@ -1,14 +1,8 @@
 import { type CaptionEntry } from "@/shared/types";
 import { matchesBalanceBucket, type ShotBalanceBucket } from "./shot-balance";
 
-export type CaptionFilterMode = "all" | "uncaptioned" | "dirty";
-export type CaptionUtilityMode =
-  | "none"
-  | "autocaption"
-  | "balance"
-  | "tokens"
-  | "affix"
-  | "replace";
+export type CaptionFilterMode = "all" | "captioned" | "uncaptioned" | "dirty";
+export type CaptionUtilityMode = "none" | "balance" | "tokens" | "affix" | "replace";
 
 export function countCaptionWords(text: string | null | undefined): number {
   if (!text) return 0;
@@ -32,6 +26,9 @@ export function filterCaptionEntries(
   const q = searchQuery.trim().toLowerCase();
   if (!q && filterMode === "all" && !balanceBucket) return entries;
   return entries.filter((item) => {
+    if (filterMode === "captioned" && !item.caption.trim() && !dirtyPaths.has(item.path)) {
+      return false;
+    }
     if (filterMode === "uncaptioned" && item.caption.trim()) {
       return false;
     }

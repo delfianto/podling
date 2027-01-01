@@ -120,6 +120,8 @@ test("10,000 images stay virtualized and the viewer follows selection and filter
   const grid = sheet.locator(".virtual-grid");
   const preview = page.getByTitle("View original");
   await expect(preview.locator("img")).toHaveJSProperty("naturalWidth", 2400);
+  await expect(page.getByText("1 / 10")).toBeVisible();
+  await sheet.getByRole("button", { name: "All 10000" }).click();
   expect(workerApi.originals.size).toBe(1);
   expect(workerApi.thumbnails.size).toBeLessThan(100);
   for (const position of [0.5, 1, 0, 1]) {
@@ -359,7 +361,7 @@ test("a failed prep job leaves the UI ready for a new review", async ({ page, wo
   expect(workerApi.writes).toHaveLength(1);
 });
 
-test("auto-caption drawer polls to completion and blocks apply while drafts are dirty", async ({
+test("auto-caption tab polls to completion and blocks apply while drafts are dirty", async ({
   page,
   workerApi,
 }) => {
@@ -391,6 +393,18 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
       },
     });
   });
+  await page.route("**/api/v1/captioning/jobs/cap-1/images*", (route) =>
+    route.fulfill({
+      json: {
+        job_id: "cap-1",
+        filter: "latest",
+        total: 0,
+        limit: 30,
+        offset: 0,
+        items: [],
+      },
+    }),
+  );
   await page.route("**/api/v1/captioning/jobs/cap-1", (route) => {
     polled++;
     return route.fulfill({
@@ -426,21 +440,22 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
   });
 
   await page.goto("/datasets?tab=captions&dataset=studies");
-  await page.getByRole("button", { name: "Auto-Caption" }).click();
-  await page.getByRole("button", { name: "Generate" }).click();
+  const first = page.locator(".virtual-grid textarea").first();
+  await first.fill("manual edit");
+  await page.getByRole("button", { name: "Auto-Caption", exact: true }).click();
+  await expect(page).toHaveURL(/tab=autocaption/);
+  await page.getByRole("button", { name: /Start Auto-Caption/ }).click();
   const apply = page.getByRole("button", { name: "Apply to Dataset" });
   await expect(apply).toBeVisible();
   expect(polled).toBeGreaterThanOrEqual(1);
   await expect(page.getByText("golden hills")).toBeVisible();
 
-  const first = page.locator(".virtual-grid textarea").first();
-  await first.fill("manual edit");
   await expect(apply).toBeDisabled();
   await expect(
     page.getByText("Save your manual caption edits before applying generated captions."),
   ).toBeVisible();
 
-  await first.press("Control+s");
+  await page.getByRole("button", { name: "Save manual edits" }).click();
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect.poll(() => workerApi.writes.length).toBe(3);
@@ -448,6 +463,76 @@ test("auto-caption drawer polls to completion and blocks apply while drafts are 
     path: "/api/v1/captioning/jobs/cap-1/apply",
     body: { variant: "long" },
   });
+});
+
+test("auto-caption stage trace auto-loads next page on scroll without clicking load more", async ({
+  page,
+}) => {
+  const traceTotal = 75;
+  const offsets: number[] = [];
+  await page.route("**/api/v1/captioning/options*", (route) =>
+    route.fulfill({
+      json: { presets: [{ id: "detailed", label: "Detailed", variants: ["long"] }] },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/latest*", (route) =>
+    route.fulfill({
+      json: {
+        job: {
+          id: "cap-scroll",
+          folder: "studies",
+          preset: "detailed",
+          trigger: "",
+          status: "complete",
+          stage: "done",
+          failure: null,
+          total: traceTotal,
+          generated: traceTotal,
+          failed: 0,
+          preview: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/cap-scroll/images*", (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset") ?? "0");
+    const limit = Number(url.searchParams.get("limit") ?? "50");
+    offsets.push(offset);
+    const items = Array.from(
+      { length: Math.max(0, Math.min(limit, traceTotal - offset)) },
+      (_, idx) => {
+        const n = offset + idx + 1;
+        return {
+          name: `frame_${String(n).padStart(5, "0")}.jpg`,
+          evidence: [],
+          draft: null,
+          long: `caption number ${n}`,
+          short: null,
+          taggy: null,
+          error: null,
+        };
+      },
+    );
+    return route.fulfill({
+      json: { job_id: "cap-scroll", filter: "latest", total: traceTotal, limit, offset, items },
+    });
+  });
+
+  await page.goto("/datasets?tab=autocaption&dataset=studies");
+  const queue = page.getByRole("region", { name: "Trace image queue" });
+  const list = queue.locator("ul");
+  await expect(queue.getByText("50 / 75 loaded")).toBeVisible();
+  await expect(queue.getByRole("button", { name: /Load .* more/ })).toHaveCount(0);
+
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+
+  await expect(queue.getByText("75 / 75 loaded")).toBeVisible();
+  await expect(queue.getByText("All loaded")).toBeVisible();
+  await expect(queue.getByRole("button", { name: /frame_00075\.jpg/ })).toBeAttached();
+  expect(offsets).toEqual([0, 50]);
 });
 
 test("image prep exposes detector/identity controls and tests face detection on one photo", async ({

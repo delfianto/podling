@@ -60,6 +60,7 @@ describe("useCaptionJob", () => {
     await flush();
 
     expect(state.preset.value).toBe("detailed");
+    expect(state.limit.value).toBe("0");
     expect(state.trigger.value).toBe("new");
     expect(state.job.value?.id).toBe("job-1");
     expect(state.progressPct.value).toBe(100);
@@ -148,5 +149,28 @@ describe("useCaptionJob", () => {
 
     expect(state.error.value).toBe("");
     expect(state.busy.value).toBe(false);
+  });
+
+  it("posts an empty JSON body when cancelling a running job", async () => {
+    const folder = ref("/datasets/a");
+    const calls = intercept(({ url }) => {
+      if (url.pathname.endsWith("/options")) {
+        return Response.json({
+          presets: [{ id: "detailed", label: "Detailed", variants: ["long"] }],
+        });
+      }
+      if (url.pathname.endsWith("/latest")) {
+        return Response.json({ job: makeJob({ id: "run-9", status: "running" }) });
+      }
+      return Response.json({ cancelled: true });
+    });
+
+    const state = scope.run(() => useCaptionJob(folder, vi.fn()))!;
+    await flush();
+    await state.runAction("cancel");
+
+    const cancelCall = calls.find((c) => c.url.pathname === "/api/v1/captioning/jobs/run-9/cancel");
+    expect(cancelCall?.method).toBe("POST");
+    expect(cancelCall?.body).toEqual({});
   });
 });

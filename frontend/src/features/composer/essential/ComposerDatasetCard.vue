@@ -96,10 +96,10 @@ const filteredDatasets = computed(() => {
         @click="
           router.push({
             path: '/datasets',
-            query: { dataset: selectedDatasetInfo?.name, tab: 'captions' },
+            query: { dataset: selectedDatasetInfo?.name, tab: 'autocaption' },
           })
         "
-        >Caption Studio <ArrowRight class="size-3.5"
+        >Auto-Caption <ArrowRight class="size-3.5"
       /></BaseButton>
     </div>
     <!-- LoRA Name & Trigger Word Inputs -->
