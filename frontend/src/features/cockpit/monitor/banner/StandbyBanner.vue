@@ -191,19 +191,11 @@ watch(
                 >
                   {{ ds.name }}
                 </h3>
-                <p class="text-muted text-caption">{{ ds.count }} images</p>
-                <div v-if="isDenseLibrary" class="mt-1.5 flex items-center gap-2">
-                  <div class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-hairline">
-                    <div
-                      v-if="captionJobFor(ds)"
-                      class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
-                      :style="{ width: draftedPct(ds) + '%' }"
-                    />
-                    <div
-                      class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
-                      :style="{ width: savedPct(ds) + '%' }"
-                    />
-                  </div>
+                <div
+                  v-if="isDenseLibrary"
+                  class="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
+                >
+                  <p class="text-caption text-muted">{{ ds.count }} images</p>
                   <span
                     class="shrink-0 font-mono-num text-caption"
                     :class="
@@ -219,8 +211,23 @@ watch(
                     }}
                   </span>
                 </div>
+                <p v-else class="text-caption text-muted">{{ ds.count }} images</p>
+                <div
+                  v-if="isDenseLibrary"
+                  class="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-hairline"
+                >
+                  <div
+                    v-if="captionJobFor(ds)"
+                    class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
+                    :style="{ width: draftedPct(ds) + '%' }"
+                  />
+                  <div
+                    class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
+                    :style="{ width: savedPct(ds) + '%' }"
+                  />
+                </div>
               </div>
-              <div v-if="!isDenseLibrary" class="text-right text-xs">
+              <div v-if="!isDenseLibrary" class="shrink-0 text-right text-xs">
                 <template v-if="captionJobFor(ds)">
                   <div class="flex flex-wrap items-center justify-end gap-1.5">
                     <span class="font-mono-num text-muted">{{ ds.captioned ?? 0 }} saved</span>
@@ -232,25 +239,25 @@ watch(
                   <div class="mt-0.5 text-caption text-muted">
                     {{ computeCaptionProgress(captionJobFor(ds)).stageSummary }}
                   </div>
-                  <div class="relative mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-hairline">
-                    <div
-                      class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
-                      :style="{ width: draftedPct(ds) + '%' }"
-                    />
-                    <div
-                      class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
-                      :style="{ width: savedPct(ds) + '%' }"
-                    />
-                  </div>
                 </template>
-                <template v-else>
-                  <span :class="(ds.captioned ?? 0) < ds.count ? 'text-warning' : 'text-success'"
-                    >{{ ds.captioned ?? 0 }} / {{ ds.count }} captioned</span
-                  >
-                  <div class="mt-2 h-1 bg-hairline rounded-full overflow-hidden">
-                    <div class="h-full bg-primary" :style="{ width: savedPct(ds) + '%' }" />
-                  </div>
-                </template>
+                <span
+                  v-else
+                  :class="(ds.captioned ?? 0) < ds.count ? 'text-warning' : 'text-success'"
+                  >{{ ds.captioned ?? 0 }} / {{ ds.count }} captioned</span
+                >
+                <div
+                  class="relative mt-1.5 ml-auto h-1.5 w-36 overflow-hidden rounded-full bg-hairline"
+                >
+                  <div
+                    v-if="captionJobFor(ds)"
+                    class="absolute inset-y-0 left-0 bg-primary/35 transition-all duration-300"
+                    :style="{ width: draftedPct(ds) + '%' }"
+                  />
+                  <div
+                    class="absolute inset-y-0 left-0 bg-primary transition-all duration-300"
+                    :style="{ width: savedPct(ds) + '%' }"
+                  />
+                </div>
               </div>
             </div>
             <div
