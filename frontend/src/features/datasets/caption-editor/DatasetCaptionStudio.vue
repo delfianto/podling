@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import {
   AlertTriangle,
   BarChart3,
@@ -65,6 +65,24 @@ const runningCaptionJob = computed(() =>
 );
 
 // Keep rows fresh as captions complete/apply (without clobbering active manual drafts).
+const settleTimers: Array<ReturnType<typeof setTimeout>> = [];
+function clearSettleTimers(): void {
+  while (settleTimers.length > 0) {
+    clearTimeout(settleTimers.pop());
+  }
+}
+function scheduleSettledReloads(): void {
+  clearSettleTimers();
+  for (const delay of [2000, 6000, 12000]) {
+    settleTimers.push(
+      setTimeout(() => {
+        if (props.dirtyPaths.size === 0) emit("reload-captions");
+      }, delay),
+    );
+  }
+}
+onBeforeUnmount(clearSettleTimers);
+
 watch(
   () => [captionJob.job.value?.status, captionJob.job.value?.generated] as const,
   ([status, generated], [prevStatus, prevGenerated]) => {
@@ -72,7 +90,11 @@ watch(
     const finished = prevStatus === "running" && (status === "complete" || status === "cancelled");
     const progressed =
       generated !== undefined && prevGenerated !== undefined && generated > prevGenerated;
-    if (finished || progressed) {
+    if (finished) {
+      emit("reload-captions");
+      // External runners/MCP call /apply shortly after status flips to complete.
+      scheduleSettledReloads();
+    } else if (progressed) {
       emit("reload-captions");
     }
   },

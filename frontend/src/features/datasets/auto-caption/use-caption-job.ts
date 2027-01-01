@@ -137,18 +137,47 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     });
   }
 
+  const { pause: pauseLatestCheck, resume: resumeLatestCheck } = useIntervalFn(
+    async () => {
+      if (busy.value || !folder.value || job.value?.status === "running") return;
+      const currentFolder = folder.value;
+      try {
+        const rawLatest = await apiGet<unknown>(`${CAPTIONER_ROUTE}/jobs/latest`, {
+          folder: currentFolder,
+        });
+        if (folder.value !== currentFolder) return;
+        const latest = parseCaptionLatestJobResponse(rawLatest).job;
+        if (!latest) return;
+        if (latest.id !== job.value?.id || latest.status !== job.value?.status) {
+          job.value = latest;
+        }
+      } catch {
+        // Ignore transient lookup failures
+      }
+    },
+    4000,
+    { immediate: false },
+  );
+
   watch(
     () => [job.value?.id, job.value?.status] as const,
     ([id, status]) => {
       if (status === "running" && id) {
+        pauseLatestCheck();
         pause();
         openStream(id, folder.value);
       } else {
         closeStream();
         pause();
+        if (folder.value) resumeLatestCheck();
+        else pauseLatestCheck();
       }
     },
   );
+
+  onScopeDispose(() => {
+    pauseLatestCheck();
+  });
 
   watch(
     folder,
