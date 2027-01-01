@@ -31,3 +31,8 @@ profiles:
     config: gemma4-12b-heretic.yaml
     idle_timeout_seconds: 180
     min_free_mib: 11000
+  # Dual-GPU profile (headroom checks require a single CUDA device, so min_free_mib must be 0)
+  muse-glimmer-1.5-30b:
+    config: muse-glimmer-1.5-30b.yaml
+    idle_timeout_seconds: 180
+    min_free_mib: 0

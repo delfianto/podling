@@ -27,12 +27,13 @@ When connected to a `llama.rs 0.4.x` daemon, Podling:
 
 - **GPU0 (RTX 4080):** `joycaption-beta-one`, `gemma4-12b-heretic`
 - **GPU1 (RTX 3060):** `caprl-qwen3vl-4b`, `toriigate-0.5`, `opencaption-4b`, `qwen3-vl-8b-instruct`
+- **Dual-GPU (GPU0 + GPU1, `tensor_split: "12,10"`, `min_free_mib: 0`):** `muse-glimmer-1.5-30b` (stock `UD-Q4_K_XL` + `Q8_0` `mmproj` + FlashAlign `profile.gguf` at scale `1.0` + DFlash2 draft head, `reasoning_effort=low`)
 - **ONNX CPU taggers (`FIZGIG_TAGGER_MODELS_ROOT`):** `wd-eva02-v3` (`selected_tags.csv`, probabilities), `camie-v2` (`camie-tagger-v2-metadata.json`, `refined_predictions` logits with sigmoid). Rating/meta/year/artist/copyright tags and pre-existing Danbooru character names are stripped by default so trigger tokens stay clean.
 
 Configured presets in `presets.yaml`:
 
 - **General:** `joycaption`, `caprl`, `opencaption`, `toriigate`, `qwen3vl_formatted`, `validated_dual`
-- **Character LoRA (shot framing + angle disentanglement):** `character_lora_dual` (GPU0 + GPU1 → Gemma 4 12B), `character_lora_anime` (ToriiGate + CapRL + WD EVA02 Booru → Gemma 4 12B)
+- **Character LoRA (shot framing + angle disentanglement):** `character_lora_dual` (GPU0 + GPU1 → Gemma 4 12B), `character_lora_muse15` (GPU0 + GPU1 → Muse Glimmer 1.5 30B w/ FlashAlign), `character_lora_anime` (ToriiGate + CapRL + WD EVA02 Booru → Gemma 4 12B)
 - **Fast booru tags only:** `wd_eva02_tags`, `camie_v2_tags`
 
 ## Standalone per-job fallback

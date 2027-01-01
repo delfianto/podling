@@ -155,6 +155,65 @@ presets:
         garments, and setting while dropping minor prop and lighting details.
         Write comma-separated tags in taggy. Use only facts from the supplied
         caption. Do not use Markdown.
+  character_lora_muse15:
+    label: Character LoRA Dual-GPU · Framing & Angle → Muse Glimmer 1.5 30B (FlashAlign)
+    witnesses:
+      - model: joycaption-beta-one
+        prompt: >-
+          You are captioning one image in a Character LoRA training set that mixes
+          full shots and close-up face crops. Start with exact shot framing
+          (close-up portrait, head-and-shoulders portrait, upper-body medium shot,
+          cowboy shot, or full-body shot) and camera/head angle (front view,
+          three-quarter view, side profile, from behind, high-angle, or low-angle).
+          Describe changeable traits clearly: expression and gaze only when the
+          face is clearly visible (write an honest body-only description when the
+          face is cropped or turned away), pose, hand placement, exact garments and
+          exposed areas (never contradict garment and nudity words), lighting, and
+          background. Do not guess names, identity, or backstory, do not write
+          trigger tokens, avoid subjective quality praise, and avoid verbose
+          paragraphs about permanent facial bone structure. Return only the caption.
+      - model: caprl-qwen3vl-4b
+        prompt: >-
+          Report visible facts for a Character LoRA dataset combining face crops
+          and body shots. Lead with shot framing (close-up portrait,
+          head-and-shoulders, upper body, cowboy shot, or full body) and view
+          angle (front view, three-quarter view, side profile, from behind,
+          high-angle, or low-angle). Capture pose, hand placement, exact clothing
+          and accessories, lighting direction, setting, and expression/gaze only
+          if the face is clearly visible. Omit names, trigger tokens, quality
+          praise, and speculative details about permanent facial structure.
+          Return factual prose only.
+    distill:
+      model: muse-glimmer-1.5-30b
+      max_tokens: 1024
+      prompt: >-
+        Merge the witness observations into one concise Character LoRA caption
+        draft (40 to 70 words). Begin with the agreed shot framing and camera/head
+        angle. Keep changeable attributes (pose, expression, gaze if visible,
+        garments, lighting, background) and drop contradictions, trigger tokens,
+        names, quality praise, and long descriptions of permanent facial features.
+        Return only the draft.
+    validate_image:
+      model: muse-glimmer-1.5-30b
+      max_tokens: 1024
+      prompt: >-
+        Verify the observations and draft against this exact image. Confirm the
+        opening shot framing (never label a close-up face crop as full body) and
+        view angle match the pixels. If the face is cropped out, obscured, or
+        turned away, remove any invented expression or gaze and write a body-only
+        caption. Never include trigger tokens, names, or garment+nudity
+        contradictions. Return only the final factual Character LoRA caption.
+    format_caption:
+      model: muse-glimmer-1.5-30b
+      max_tokens: 1024
+      prompt: >-
+        Return only a JSON object with two string keys, "short" and "taggy".
+        Keep the exact opening shot framing and camera/head angle in both.
+        Write a single concise sentence (15 to 25 words, strictly shorter than
+        the supplied caption) in short, keeping pose, expression if visible,
+        garments, and setting while dropping minor prop and lighting details.
+        Write comma-separated tags in taggy. Use only facts from the supplied
+        caption. Do not use Markdown.
   character_lora_anime:
     label: Character LoRA Anime · ToriiGate + CapRL + WD EVA02 Booru
     onnx_tagger: wd-eva02-v3
