@@ -64,6 +64,20 @@ const runningCaptionJob = computed(() =>
   captionJob.job.value?.status === "running" ? captionJob.job.value : null,
 );
 
+// Keep rows fresh as captions complete/apply (without clobbering active manual drafts).
+watch(
+  () => [captionJob.job.value?.status, captionJob.job.value?.generated] as const,
+  ([status, generated], [prevStatus, prevGenerated]) => {
+    if (props.dirtyPaths.size > 0) return;
+    const finished = prevStatus === "running" && (status === "complete" || status === "cancelled");
+    const progressed =
+      generated !== undefined && prevGenerated !== undefined && generated > prevGenerated;
+    if (finished || progressed) {
+      emit("reload-captions");
+    }
+  },
+);
+
 const {
   triggerWord,
   triggerResult,
