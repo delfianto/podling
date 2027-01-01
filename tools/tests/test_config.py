@@ -64,6 +64,8 @@ reddit_backend = "pullpush"
                     "PODLING_PREP_CONFIG": str(cfg_path),
                     "PODLING_PREP_ALLOWED_ROOTS": "/tmp/override_a:/tmp/override_b",
                     "PODLING_FACE_MODEL": "/tmp/override.onnx",
+                    "PODLING_INSTAGRAM_SESSIONID": "env-session",
+                    "PODLING_INSTAGRAM_COOKIE_FILE": "/tmp/cookies.txt",
                 },
                 clear=True,
             ):
@@ -72,6 +74,8 @@ reddit_backend = "pullpush"
                     cfg2.paths.allowed_roots, ["/tmp/override_a", "/tmp/override_b"]
                 )
                 self.assertEqual(cfg2.models.face_detector, "/tmp/override.onnx")
+                self.assertEqual(cfg2.crawl.instagram_sessionid, "env-session")
+                self.assertEqual(cfg2.crawl.instagram_cookie_file, "/tmp/cookies.txt")
 
     def test_rejects_unknown_keys_and_inverted_thresholds(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

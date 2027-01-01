@@ -3,6 +3,13 @@
 from .collector import CrawlRunner
 from .gallery import crawl_gallery
 from .hosts import HOSTERS, get_hoster
+from .hosts.instagram import (
+    crawl_instagram,
+    parse_instagram_node,
+    parse_instagram_target,
+)
+from .hosts.pinterest import crawl_pinterest
+from .hosts.reddit import crawl_reddit, extract_post_media
 from .http import (
     CrawlHttpClient,
     CrawlHttpError,
@@ -17,8 +24,6 @@ from .models import (
     CrawlResult,
     CrawlSkip,
 )
-from .pinterest import crawl_pinterest
-from .reddit import crawl_reddit, extract_post_media
 from .staging import BUCKETS, META_DIR, CrawlStaging
 
 __all__ = [
@@ -38,8 +43,11 @@ __all__ = [
     "HttpTransport",
     "MediaDownload",
     "crawl_gallery",
+    "crawl_instagram",
     "crawl_pinterest",
     "crawl_reddit",
     "extract_post_media",
     "get_hoster",
+    "parse_instagram_node",
+    "parse_instagram_target",
 ]

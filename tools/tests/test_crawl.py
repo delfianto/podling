@@ -17,10 +17,10 @@ from PIL import Image
 
 from dataset_core.config import PrepConfig, load_config
 from dataset_crawl.cli import main as crawl_cli_main
+from dataset_crawl.hosts.pinterest import crawl_pinterest
+from dataset_crawl.hosts.reddit import crawl_reddit, extract_post_media
 from dataset_crawl.http import CrawlHttpClient, CrawlHttpError, HttpResponse
 from dataset_crawl.models import CrawlItemResult, CrawlResult
-from dataset_crawl.pinterest import crawl_pinterest
-from dataset_crawl.reddit import crawl_reddit, extract_post_media
 
 _Handler = Callable[[str, dict[str, list[str]]], HttpResponse]
 

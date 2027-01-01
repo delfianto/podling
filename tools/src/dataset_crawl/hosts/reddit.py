@@ -14,10 +14,10 @@ from urllib.parse import quote, unquote, urlparse
 from dataset_core.config import PrepConfig, load_config
 from dataset_core.paths import DatasetPrepError, allowed_roots_scope
 
-from .collector import CrawlRunner
-from .http import CrawlHttpClient, CrawlHttpError, HttpTransport
-from .models import CrawlMediaItem, CrawlResult
-from .staging import CrawlStaging
+from ..collector import CrawlRunner
+from ..http import CrawlHttpClient, CrawlHttpError, HttpTransport
+from ..models import CrawlMediaItem, CrawlResult
+from ..staging import CrawlStaging
 
 RedditBackend = Literal["auto", "reddit", "pullpush"]
 

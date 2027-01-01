@@ -11,8 +11,7 @@ Standalone host-side Python packages for preparing and crawling image/video data
   - `media/` — video frame extraction and comic/image archive extraction
   - `cli.py` (`podling-prep`), `mcp_server.py` (`podling-prep-mcp`)
 - **`dataset_crawl/`** — public web crawling harness (`podling-crawl`):
-  - `reddit.py`, `pinterest.py` — platform search/board discovery, dedupe, staging buckets, provenance manifests
-  - `hosts/` — gallery/image hoster adapters ported from [`clanker-media-dl`](https://github.com/delfianto/clanker-media-dl): ImageBam, ImgBox, ImgBB, JPG6, EroMe, Bunkr, GirlsReleased, Civitai, leaf resolvers (`imx`, `imagevenue`, `imagetwist`), and a direct-media fallback
+  - `hosts/` — all discovery hosts: Reddit (`reddit.py`), Pinterest (`pinterest.py`), Instagram profiles/posts/reels (`instagram.py`; authenticated cookie support), plus gallery/image hoster adapters ported from [`clanker-media-dl`](https://github.com/delfianto/clanker-media-dl): ImageBam, ImgBox, ImgBB, JPG6, EroMe, Bunkr, GirlsReleased, Civitai, leaf resolvers (`imx`, `imagevenue`, `imagetwist`), and a direct-media fallback
   - `http.py` — polite rate-limited HTTP client (retries, cookie jar, bounded downloads, POST forms, HLS via ffmpeg)
   - `staging.py` / `collector.py` — `<intake_root>/<slug>/{stills,video_raw,lowres_or_noisy,_crawl_meta}/` staging and `manifest.jsonl` provenance
   - `cli.py` (`podling-crawl`)
@@ -60,6 +59,11 @@ uv run --locked --extra mcp --extra face podling-crawl pinterest \
   --intake-root /path/to/intake --slug subject_name \
   --board "https://www.pinterest.com/user/board/" --apply
 
+# Instagram profile or post/reel (requires authenticated cookies, see [crawl] below)
+uv run --locked --extra mcp --extra face podling-crawl instagram \
+  --intake-root /path/to/intake --slug subject_name \
+  --url "https://www.instagram.com/NiCola/" --limit 200 --apply
+
 # Gallery/album/viewer hoster URL
 uv run --locked --extra mcp --extra face podling-crawl gallery \
   --intake-root /path/to/intake --slug subject_name \
@@ -83,7 +87,7 @@ uv run --locked --extra mcp --extra face podling-crawl gallery \
 Programmatic API:
 
 ```python
-from dataset_crawl import crawl_gallery, crawl_pinterest, crawl_reddit
+from dataset_crawl import crawl_gallery, crawl_instagram, crawl_pinterest, crawl_reddit
 
 result = crawl_reddit(
     "/path/to/intake",
@@ -93,6 +97,11 @@ result = crawl_reddit(
     dry_run=True,  # pass config=... or transport=... for hermetic runs
 )
 ```
+
+Instagram uses the public web profile/feed API and usually needs browser session
+cookies. Set `[crawl] instagram_sessionid`, `instagram_csrftoken`,
+`instagram_ds_user_id`, or `instagram_cookie_file` (Netscape `cookies.txt` or JSON
+export), or the corresponding `PODLING_INSTAGRAM_*` environment variables.
 
 Supported gallery hosters: ImageBam, ImgBox, ImgBB, JPG6, EroMe (Referer-aware), Bunkr (albumFiles/jsCDN extraction + CDN URL signing), GirlsReleased (site/set API pagination + leaf resolvers), Civitai (public model/image API with original-media URL rewrite), `imx.to` / `imagevenue.com` / `imagetwist.com` viewers, and direct media URLs.
 
@@ -105,7 +114,7 @@ Copy [config.example.toml](config.example.toml) to `~/.config/podling-prep/confi
 3. TOML config (`./config.toml`, then `~/.config/podling-prep/config.toml`, then `tools/config.toml`)
 4. Built-in defaults
 
-`[crawl]` configures the crawl harness (`user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, base URLs, `girlsreleased_token`). Inspect the resolved config with `podling-prep show-config`, `podling-crawl show-config`, or the `get_config` MCP tool.
+`[crawl]` configures the crawl harness (`user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, base URLs, `girlsreleased_token`, and Instagram `instagram_*` auth/cookie settings). Inspect the resolved config with `podling-prep show-config`, `podling-crawl show-config`, or the `get_config` MCP tool.
 
 ## Local stdio MCP (`podling-prep-mcp`)
 

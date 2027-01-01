@@ -11,8 +11,9 @@ from dataset_core.config import load_config
 from dataset_core.paths import DatasetPrepError, allowed_roots_scope
 
 from .gallery import crawl_gallery
-from .pinterest import crawl_pinterest
-from .reddit import crawl_reddit
+from .hosts.instagram import crawl_instagram
+from .hosts.pinterest import crawl_pinterest
+from .hosts.reddit import crawl_reddit
 
 
 def _print_json(data: object) -> None:
@@ -24,9 +25,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="podling-crawl",
         description=(
-            "Discover and stage public Reddit/Pinterest/gallery media into a crawl "
-            "intake inbox (dry-run by default; pass --apply to download and write "
-            "manifests)."
+            "Discover and stage public Reddit/Pinterest/Instagram/gallery media into "
+            "a crawl intake inbox (dry-run by default; pass --apply to download and "
+            "write manifests)."
         ),
     )
     parser.add_argument(
@@ -111,6 +112,34 @@ def _build_parser() -> argparse.ArgumentParser:
         "--apply", action="store_true", help="Download files and write manifests."
     )
 
+    p_instagram = sub.add_parser(
+        "instagram",
+        help=(
+            "Discover media from an Instagram profile or post/reel URL "
+            "(requires authenticated cookies via [crawl] or PODLING_INSTAGRAM_* env)."
+        ),
+    )
+    p_instagram.add_argument(
+        "--intake-root",
+        required=True,
+        help="Crawl intake root; files stage under <intake-root>/<slug>/.",
+    )
+    p_instagram.add_argument("--slug", required=True, help="Dataset slug for staging.")
+    p_instagram.add_argument(
+        "--username",
+        default=None,
+        help="Instagram username (e.g. NiCola) or omit and pass --url.",
+    )
+    p_instagram.add_argument(
+        "--url",
+        default=None,
+        help="Instagram profile or /p/ /reel/ post URL.",
+    )
+    p_instagram.add_argument("--limit", type=int, default=None)
+    p_instagram.add_argument(
+        "--apply", action="store_true", help="Download files and write manifests."
+    )
+
     return parser
 
 
@@ -162,6 +191,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 _print_json(gallery_res.model_dump(mode="json"))
                 return 1 if gallery_res.skipped_errors else 0
+            if args.command == "instagram":
+                instagram_res = crawl_instagram(
+                    args.intake_root,
+                    args.slug,
+                    username=args.username,
+                    url=args.url,
+                    limit=args.limit,
+                    dry_run=not args.apply,
+                    config=cfg,
+                )
+                _print_json(instagram_res.model_dump(mode="json"))
+                return 1 if instagram_res.skipped_errors else 0
         parser.error(f"Unknown command: {args.command}")
         return 2
     except DatasetPrepError as exc:

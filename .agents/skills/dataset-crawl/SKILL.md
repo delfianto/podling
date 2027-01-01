@@ -40,16 +40,21 @@ uv --directory tools run --locked --extra mcp podling-crawl pinterest \
 uv --directory tools run --locked --extra mcp podling-crawl pinterest \
   --intake-root /path/to/intake --slug <slug> --board "https://www.pinterest.com/user/board/" --apply
 
+# Instagram profile or post/reel (web API requires authenticated browser cookies).
+uv --directory tools run --locked --extra mcp podling-crawl instagram \
+  --intake-root /path/to/intake --slug <slug> \
+  --url "https://www.instagram.com/NiCola/" --limit 200 --apply
+
 # Gallery/album/viewer hoster URL.
 uv --directory tools run --locked --extra mcp podling-crawl gallery \
   --intake-root /path/to/intake --slug <slug> \
   --url "<gallery/album/viewer URL>" --limit 200 --apply
 ```
 
-- **Gallery hosters supported:** ImageBam, ImgBox, ImgBB, JPG6, EroMe (Referer-aware), Bunkr (albumFiles/jsCDN + CDN URL signing), GirlsReleased (`/site/...` & `/set/...` API pagination + leaf resolvers), Civitai (public model/image API with `original=true,metadata=keep` rewrite), `imx.to` / `imagevenue.com` / `imagetwist.com` leaf viewers, and direct media URLs.
-- **Programmatic API:** `from dataset_crawl import crawl_reddit, crawl_pinterest, crawl_gallery` — same options plus `config=...`, `transport=...` for hermetic testing. Test fake HTTP transport instead of hitting the live web in automated tests.
+- **Hosts (`dataset_crawl/hosts/`):** Reddit, Pinterest, and Instagram profiles/posts/reels live alongside gallery hoster adapters: ImageBam, ImgBox, ImgBB, JPG6, EroMe (Referer-aware), Bunkr (albumFiles/jsCDN + CDN URL signing), GirlsReleased (`/site/...` & `/set/...` API pagination + leaf resolvers), Civitai (public model/image API with `original=true,metadata=keep` rewrite), `imx.to` / `imagevenue.com` / `imagetwist.com` leaf viewers, and direct media URLs.
+- **Programmatic API:** `from dataset_crawl import crawl_instagram, crawl_reddit, crawl_pinterest, crawl_gallery` — same options plus `config=...`, `transport=...` for hermetic testing. Test fake HTTP transport instead of hitting the live web in automated tests.
 - **Staging output:** `stills/`, `video_raw/`, `lowres_or_noisy/`, and `_crawl_meta/` (`manifest.jsonl` with `local_path`, `source_url`, `page_url`, `platform`, `post_id`, `title`, `author`, `date`, `original_size`, `sha256`, `bucket`, `kind`, `query`, `downloaded_at`; plus `queries.jsonl`, `skipped.jsonl`, `summary.md`). Re-running is idempotent: known URLs and SHA-256 hashes are skipped.
-- **Politeness/config:** `[crawl]` in `config.toml` controls `user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, and `girlsreleased_token`. No CAPTCHA/login/paywall bypass.
+- **Politeness/config:** `[crawl]` in `config.toml` controls `user_agent`, `request_delay_seconds`, `timeout_seconds`, `max_retries`, `max_download_bytes`, `lowres_short_side`, `max_items`, `reddit_backend`, `girlsreleased_token`, and Instagram auth (`instagram_sessionid`, `instagram_csrftoken`, `instagram_ds_user_id`, `instagram_cookie_file`, or `PODLING_INSTAGRAM_*` env vars). No CAPTCHA/login/paywall bypass; Instagram requires the user's own authenticated cookies.
 
 ## 3. Source-Specific Discovery Tactics
 
@@ -58,7 +63,7 @@ uv --directory tools run --locked --extra mcp podling-crawl gallery \
 | **Reddit** | High-volume community threads, direct `i.redd.it` / gallery posts, rare sets | Search exact name, handles, and native script across relevant subreddits and user profiles. Grab direct gallery originals (`i.redd.it` / original media URLs), not `preview.redd.it` resizes. Skip screenshots with UI chrome, memes, collages, and multi-subject comparison posts. |
 | **Pinterest** | **Discovery pivot** for shoots, magazine editorials, and alternate keywords | Pinterest heavily re-compresses, crops, and sometimes watermarks pins. Use pins to discover shoot titles, photographers, magazines, and outbound links, then download from the original gallery/source whenever reachable. Keep pins only when no higher-res original exists and quality passes triage. |
 | **Image galleries & editorial/fan archives** | Cleanest full-resolution photo sets with consistent lighting/subject | Check for full-size/original asset links (avoid `_thumb`, `_small`, `_med`, `w=400`, preview CDN parameters). Respect pagination and verify set completeness (check cover/count indicators). |
-| **Portfolios, lookbooks & social feeds** | Primary-source high-res photos & authentic natural shots | Prefer profile media grids and direct photo sets; separate photo sets (`stills/`) from short videos/reels (`video_raw/`). Includes public alt/NSFW accounts on X/Twitter, Instagram, and similar feeds. |
+| **Portfolios, lookbooks & social feeds** | Primary-source high-res photos & authentic natural shots | Prefer profile media grids and direct photo sets; separate photo sets (`stills/`) from short videos/reels (`video_raw/`). Use `podling-crawl instagram` for Instagram profiles/posts/reels (best-resolution image/video candidates, carousel expansion, pagination) and `/p/` or `/reel/` URLs. Includes public alt/NSFW accounts on X/Twitter and similar feeds. |
 | **NSFW / adult platforms & archives** | Explicit sets, fetish content, alt accounts, and adult creator material | Treat NSFW destinations as first-class sources: Reddit NSFW subs, X/Twitter adult accounts, Pixiv/public galleries, adult image/video archives, and fan archives. Use the same full-resolution chase, provenance logging, and bucket rules as any other source. Collect only publicly accessible posts — never bypass paywalls, private gates, or cookie walls. |
 | **Video platforms & clip dumps** | Extra angles, candid expressions, and motion frames | Keep videos in `video_raw/` and flag them as likely candidates for `dataset-prep` letterbox trimming + Fibo2 restoration + SeedVR2 upscaling. Avoid heavily overlaid TikTok/Shorts text/stickers when cleaner sources exist. Explicit clips are welcome and get the same treatment. |
 

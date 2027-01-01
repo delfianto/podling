@@ -76,3 +76,10 @@ pullpush_base_url = "https://api.pullpush.io"
 pinterest_base_url = "https://www.pinterest.com"
 # Optional x-token for token-gated GirlsReleased sub-sites.
 girlsreleased_token = ""
+# Instagram public web API (profiles/posts/reels). Authenticated cookies are required
+# for most profiles; export browser cookies or set these / PODLING_INSTAGRAM_* env vars.
+instagram_app_id = "936619743392459"
+instagram_sessionid = ""       # env: PODLING_INSTAGRAM_SESSIONID
+instagram_csrftoken = ""       # env: PODLING_INSTAGRAM_CSRFTOKEN
+instagram_ds_user_id = ""      # env: PODLING_INSTAGRAM_DS_USER_ID
+instagram_cookie_file = ""     # Netscape cookies.txt or JSON export; env: PODLING_INSTAGRAM_COOKIE_FILE

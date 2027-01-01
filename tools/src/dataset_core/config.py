@@ -120,6 +120,13 @@ class CrawlConfig(BaseModel):
     pinterest_base_url: str = "https://www.pinterest.com"
     # Optional x-token for token-gated GirlsReleased sub-sites (from localStorage accessToken).
     girlsreleased_token: str = ""
+    # Instagram web app id plus optional authenticated cookies for web_profile_info/feed APIs.
+    instagram_app_id: str = "936619743392459"
+    instagram_sessionid: str = ""
+    instagram_csrftoken: str = ""
+    instagram_ds_user_id: str = ""
+    # Netscape cookies.txt or JSON cookie export; overridden by the explicit fields above.
+    instagram_cookie_file: str = ""
 
 
 class PrepConfig(BaseModel):
@@ -147,6 +154,17 @@ def _apply_env_overrides(config: PrepConfig) -> PrepConfig:
     face_model_env = os.environ.get("PODLING_FACE_MODEL", "").strip()
     if face_model_env:
         config.models.face_detector = face_model_env
+    crawl_env = {
+        "PODLING_INSTAGRAM_APP_ID": "instagram_app_id",
+        "PODLING_INSTAGRAM_SESSIONID": "instagram_sessionid",
+        "PODLING_INSTAGRAM_CSRFTOKEN": "instagram_csrftoken",
+        "PODLING_INSTAGRAM_DS_USER_ID": "instagram_ds_user_id",
+        "PODLING_INSTAGRAM_COOKIE_FILE": "instagram_cookie_file",
+    }
+    for env_name, attr_name in crawl_env.items():
+        value = os.environ.get(env_name, "").strip()
+        if value:
+            setattr(config.crawl, attr_name, value)
     return config
 
 
