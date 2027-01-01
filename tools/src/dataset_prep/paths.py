@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path, PurePosixPath
 
 # Formats Fizgig accepts reliably for training datasets.
@@ -36,23 +39,38 @@ DEFAULT_SKIP_DIRS = frozenset({"_reject", "_originals", "originals"})
 
 _SAFE_SEGMENT_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _MULTI_UNDERSCORE_RE = re.compile(r"_{3,}")
+_SCOPED_ALLOWED_ROOTS: ContextVar[tuple[Path, ...] | None] = ContextVar(
+    "podling_prep_allowed_roots", default=None
+)
 
 
 class DatasetPrepError(ValueError):
     """Domain error raised for invalid paths, unsafe archives, or missing binaries."""
 
 
+@contextmanager
+def allowed_roots_scope(roots: Sequence[str | Path]) -> Generator[None]:
+    """Temporarily enforce allowed root prefixes for the current CLI/MCP call."""
+    resolved = tuple(Path(r).expanduser().resolve() for r in roots if str(r).strip())
+    token = _SCOPED_ALLOWED_ROOTS.set(resolved)
+    try:
+        yield
+    finally:
+        _SCOPED_ALLOWED_ROOTS.reset(token)
+
+
 def get_allowed_roots() -> tuple[Path, ...]:
-    """Return optional colon-separated root allowlist from PODLING_PREP_ALLOWED_ROOTS."""
+    """Return active allowlist from PODLING_PREP_ALLOWED_ROOTS or scoped config."""
     raw = os.environ.get("PODLING_PREP_ALLOWED_ROOTS", "").strip()
-    if not raw:
-        return ()
-    roots: list[Path] = []
-    for entry in raw.split(os.pathsep):
-        cleaned = entry.strip()
-        if cleaned:
-            roots.append(Path(cleaned).expanduser().resolve())
-    return tuple(roots)
+    if raw:
+        roots: list[Path] = []
+        for entry in raw.split(os.pathsep):
+            cleaned = entry.strip()
+            if cleaned:
+                roots.append(Path(cleaned).expanduser().resolve())
+        return tuple(roots)
+    scoped = _SCOPED_ALLOWED_ROOTS.get()
+    return scoped if scoped is not None else ()
 
 
 def check_allowed_root(path: Path) -> Path:
@@ -60,9 +78,7 @@ def check_allowed_root(path: Path) -> Path:
     resolved = path.expanduser().resolve()
     allowed = get_allowed_roots()
     if allowed and not any(resolved.is_relative_to(root) for root in allowed):
-        raise DatasetPrepError(
-            f"Path is outside PODLING_PREP_ALLOWED_ROOTS: {resolved}"
-        )
+        raise DatasetPrepError(f"Path is outside allowed roots: {resolved}")
     return resolved
 
 

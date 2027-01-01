@@ -1,0 +1,58 @@
+# Copy to tools/config.toml (gitignored) or ~/.config/podling-prep/config.toml
+# (or set PODLING_PREP_CONFIG=/path/to/config.toml).
+# Precedence: CLI flags / MCP tool args > environment variables > config.toml > built-in defaults.
+
+[paths]
+# Allowed host root prefixes (empty list = allow any explicit local path).
+# PODLING_PREP_ALLOWED_ROOTS (colon-separated) overrides this setting.
+allowed_roots = []
+datasets_root = "/path/to/datasets"
+reject_dir = "_reject"
+originals_dir = "_originals"
+skip_dirs = ["_reject", "_originals", "originals"]
+
+[models]
+# Path to an InsightFace SCRFD ONNX face detector (e.g. buffalo_l/det_10g.onnx).
+# PODLING_FACE_MODEL overrides this setting.
+face_detector = "/path/to/models/buffalo_l/det_10g.onnx"
+
+[audit]
+min_short_side = 512
+warn_short_side = 768
+max_aspect_ratio = 2.5
+
+[face]
+min_score = 0.5
+min_face_size = 48
+min_face_area_ratio = 0.005
+iou_threshold = 0.4
+input_size = 640
+# Use ["CUDAExecutionProvider", "CPUExecutionProvider"] with --extra face-gpu for CUDA.
+providers = ["CPUExecutionProvider"]
+# Physical CUDA device index passed to CUDAExecutionProvider (e.g. 0 or 1).
+cuda_device_id = 0
+
+[video]
+default_mode = "interval" # "interval" or "scene"
+interval_seconds = 1.0
+scene_threshold = 0.35
+max_frames = 200
+skip_black_frames = true
+black_luma_threshold = 16.0
+
+[archives]
+max_files = 5000
+max_single_bytes = 209715200
+max_total_bytes = 4294967296
+
+[naming]
+# Supported placeholders: {dataset}, {index}, {index:0Nd}
+pattern = "{dataset}_{index:04d}"
+start = 1
+sort_by = "name" # "name" | "mtime" | "sha256"
+# Case-insensitive filename prefixes left untouched (e.g. FaceCrop_ used by Image Prep).
+skip_prefixes = ["FaceCrop_"]
+
+[convert]
+target_format = "png" # "png" | "jpg" | "webp"
+quality = 95          # used when target_format is "jpg" or "webp"

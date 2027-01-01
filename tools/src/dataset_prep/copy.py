@@ -34,6 +34,7 @@ def _atomic_copy_file(source: Path, destination: Path) -> None:
     temp_path = Path(temp_name)
     try:
         shutil.copy2(source, temp_path)
+        os.chmod(temp_path, 0o644)
         os.link(temp_path, destination)
     finally:
         if temp_path.exists():

@@ -205,6 +205,7 @@ def extract_video_frames(
             dest = unique_dest_path(out_dir, f"{stem_prefix}_f{idx:04d}.png", reserved)
             # Atomic move across filesystems via temp copy + link when needed.
             if frame.stat().st_dev == out_dir.stat().st_dev:
+                os.chmod(frame, 0o644)
                 os.replace(frame, dest)
             else:
                 fd, tmp_name = tempfile.mkstemp(
@@ -214,6 +215,7 @@ def extract_video_frames(
                 tmp_path = Path(tmp_name)
                 try:
                     shutil.copy2(frame, tmp_path)
+                    os.chmod(tmp_path, 0o644)
                     os.link(tmp_path, dest)
                 finally:
                     if tmp_path.exists():

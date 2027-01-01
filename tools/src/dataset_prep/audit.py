@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from .face import FaceDetectorProtocol, ScrfdFaceDetector, evaluate_face_presence
 from .models import AuditResult, DuplicateGroup, ImageIssue
 from .paths import (
     DEFAULT_SKIP_DIRS,
@@ -47,6 +48,16 @@ def audit_dataset(
     check_duplicates: bool = True,
     check_captions: bool = True,
     check_integrity: bool = True,
+    check_faces: bool = False,
+    face_model: str | Path | None = None,
+    min_face_score: float = 0.5,
+    min_face_size: int = 48,
+    min_face_area_ratio: float = 0.005,
+    face_iou_threshold: float = 0.4,
+    face_input_size: int = 640,
+    face_providers: tuple[str, ...] = ("CPUExecutionProvider",),
+    face_cuda_device_id: int = 0,
+    face_detector: FaceDetectorProtocol | None = None,
     skip_dirs: frozenset[str] = DEFAULT_SKIP_DIRS,
 ) -> AuditResult:
     """Audit a dataset directory for Fizgig training readiness (read-only)."""
@@ -68,10 +79,22 @@ def audit_dataset(
     low_res: list[ImageIssue] = []
     warn_low_res: list[ImageIssue] = []
     weird_aspect: list[ImageIssue] = []
+    no_face: list[ImageIssue] = []
     missing_captions: list[str] = []
     empty_captions: list[str] = []
     unextracted_videos: list[str] = []
     unextracted_archives: list[str] = []
+
+    active_face_detector: FaceDetectorProtocol | None = None
+    if check_faces:
+        active_face_detector = face_detector or ScrfdFaceDetector(
+            model_path=face_model,
+            score_threshold=min(0.25, min_face_score),
+            iou_threshold=face_iou_threshold,
+            input_size=face_input_size,
+            providers=face_providers,
+            cuda_device_id=face_cuda_device_id,
+        )
 
     hash_buckets: dict[str, list[str]] = defaultdict(list)
     visible_image_stems: set[str] = set()
@@ -192,6 +215,28 @@ def audit_dataset(
         if check_duplicates:
             hash_buckets[sha256_file(file_path)].append(rel)
 
+        if active_face_detector is not None and supported:
+            face_check = evaluate_face_presence(
+                file_path,
+                active_face_detector,
+                min_score=min_face_score,
+                min_face_size=min_face_size,
+                min_face_area_ratio=min_face_area_ratio,
+                dataset_root=root,
+            )
+            if not face_check.has_proper_face:
+                no_face.append(
+                    ImageIssue(
+                        name=file_path.name,
+                        path=rel,
+                        issue="no_face",
+                        detail=face_check.reason,
+                        width=width,
+                        height=height,
+                        aspect_ratio=ratio,
+                    )
+                )
+
     duplicates = [
         DuplicateGroup(sha256=digest, files=paths)
         for digest, paths in sorted(hash_buckets.items())
@@ -225,6 +270,7 @@ def audit_dataset(
             unsupported_formats,
             low_res,
             weird_aspect,
+            no_face,
             unextracted_videos,
             unextracted_archives,
         )
@@ -246,6 +292,7 @@ def audit_dataset(
         low_res=low_res,
         warn_low_res=warn_low_res,
         weird_aspect=weird_aspect,
+        no_face=no_face,
         duplicates=duplicates,
         missing_captions=missing_captions,
         empty_captions=empty_captions,

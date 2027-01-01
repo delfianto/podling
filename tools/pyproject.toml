@@ -10,6 +10,22 @@ dependencies = [
 
 [project.optional-dependencies]
 mcp = ["mcp==2.3.0"]
+face = [
+    "numpy>=2.2; python_version < '3.15'",
+    "onnxruntime>=1.32.0; python_version < '3.15'",
+]
+face-gpu = [
+    "numpy>=2.2; python_version < '3.15'",
+    "onnxruntime-gpu>=1.32.0; python_version < '3.15'",
+]
+
+[tool.uv]
+conflicts = [
+    [
+        { extra = "face" },
+        { extra = "face-gpu" },
+    ],
+]
 
 [project.scripts]
 podling-prep = "dataset_prep.cli:main"

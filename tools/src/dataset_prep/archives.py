@@ -170,6 +170,7 @@ def _move_or_copy_no_clobber(src: Path, dst: Path) -> None:
     tmp_path = Path(tmp_name)
     try:
         shutil.copy2(src, tmp_path)
+        os.chmod(tmp_path, 0o644)
         os.link(tmp_path, dst)
     finally:
         if tmp_path.exists():

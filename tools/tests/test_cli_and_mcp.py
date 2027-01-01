@@ -23,9 +23,14 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
             Image.new("RGB", (320, 320), (20, 40, 60)).save(
                 root / "tiny.png", format="PNG"
             )
+            empty_cfg = Path(tmp) / "empty.toml"
+            empty_cfg.write_text("", encoding="utf-8")
+
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                rc = cli_main(["audit", str(root), "--fail-on-issues"])
+                rc = cli_main(
+                    ["--config", str(empty_cfg), "audit", str(root), "--fail-on-issues"]
+                )
             self.assertEqual(rc, 1)
             data = json.loads(buf.getvalue())
             self.assertFalse(data["ready"])
@@ -33,22 +38,28 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
 
             buf2 = io.StringIO()
             with contextlib.redirect_stdout(buf2):
-                rc2 = cli_main(["audit", str(Path(tmp) / "missing")])
+                rc2 = cli_main(
+                    ["--config", str(empty_cfg), "audit", str(Path(tmp) / "missing")]
+                )
             self.assertEqual(rc2, 2)
             self.assertIn("error", json.loads(buf2.getvalue()))
 
-    async def test_mcp_exposes_expected_7_tools_and_executes_audit(self) -> None:
+    async def test_mcp_exposes_expected_11_tools_and_annotations(self) -> None:
         server = create_server()
         tools = await server.list_tools()
         names = {tool.name for tool in tools}
         self.assertEqual(
             names,
             {
+                "get_config",
                 "audit_dataset",
                 "probe_video",
                 "copy_to_dataset",
                 "flatten_dataset",
+                "convert_images",
                 "convert_avif_to_png",
+                "filter_faces",
+                "rename_dataset",
                 "extract_video_frames",
                 "extract_comic_archive",
             },
@@ -63,13 +74,16 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
             for t in tools
             if t.annotations and t.annotations.read_only_hint is False
         }
-        self.assertEqual(read_tools, {"audit_dataset", "probe_video"})
+        self.assertEqual(read_tools, {"get_config", "audit_dataset", "probe_video"})
         self.assertEqual(
             write_tools,
             {
                 "copy_to_dataset",
                 "flatten_dataset",
+                "convert_images",
                 "convert_avif_to_png",
+                "filter_faces",
+                "rename_dataset",
                 "extract_video_frames",
                 "extract_comic_archive",
             },

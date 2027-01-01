@@ -29,13 +29,20 @@ Use Podling's standalone host-side toolkit under `tools/` (`podling-prep` CLI or
 4. **Flatten nested folders**
    - Run `flatten_dataset` / `podling-prep flatten <dir>` (dry-run, then `--apply`).
    - Uses `<subdir>__<filename>` naming, keeps paired `.txt` sidecars aligned, skips `_reject`/`_originals`/`originals`, and prunes empty subdirectories while leaving duplicates in place for review.
-5. **Convert AVIF to lossless PNG**
-   - Run `convert_avif_to_png` / `podling-prep convert-avif <dir>` (dry-run, then `--apply`).
-   - Writes lossless PNG (EXIF-transposed) and moves original `.avif` files into `_originals/` so you can verify and delete them later. Only pass `--delete-originals` / `delete_originals=True` when explicitly asked.
-6. **Quarantine & re-audit**
+5. **Convert image format (default: lossless PNG)**
+   - Run `convert_images` / `podling-prep convert <dir> --from jpg,jpeg,avif` (or `convert_avif_to_png` / `convert-avif`), dry-run first then `--apply`.
+   - Target format and quality default from `[convert]` in `config.toml` (`target_format = "png"`, `quality = 95`; supports `"png"`, `"jpg"`, `"webp"`). Moves originals into `_originals/` by default; only pass `--delete-originals` / `delete_originals=True` when explicitly asked.
+6. **Filter images without a proper face**
+   - Run `filter_faces` / `podling-prep filter-faces <dir>` (dry-run, then `--apply`) using the SCRFD-10GF ONNX detector configured in `tools/config.toml` (gitignored, copied from `tools/config.example.toml`) or `PODLING_FACE_MODEL`. Install `--extra face` (CPU) or `--extra face-gpu` (CUDA, configure `providers` and `cuda_device_id` in `config.toml`).
+   - Defaults: `min_score=0.5`, `min_face_size=48` px, `min_face_area_ratio=0.005` (0.5% of image area).
+   - Moves rejected images (and paired `.txt` sidecars) safely into `_reject/` with exact reasons (`no_face_detected`, `low_score`, `face_too_small`, `face_area_too_small`).
+7. **Normalize filenames (optional)**
+   - Run `rename_dataset` / `podling-prep rename <dir>` (dry-run, then `--apply`).
+   - Uses `[naming]` defaults from `config.toml` (`pattern = "{dataset}_{index:04d}"`, `start = 1`, `sort_by = "name"`, `skip_prefixes = ["FaceCrop_"]`). Two-phase staging prevents collisions, preserves `FaceCrop_*` markers required by Image Prep/training, and keeps paired `.txt` sidecars synchronized.
+8. **Quarantine & re-audit**
    - Review `corrupt_files` (especially `.tmp_*` truncated dotfiles), `low_res`, `warn_low_res`, `weird_aspect`, and `duplicates`.
-   - Move rejected images into `_reject/` (never silently delete unverified files) and re-run `audit_dataset` until `ready: true`.
-7. **Hand off to Podling**
+   - Move rejected images into `_reject/` (never silently delete unverified files) and re-run `audit_dataset` (with `check_faces=True` / `--check-faces` when verifying face presence) until `ready: true`.
+9. **Hand off to Podling**
    - Run Image Prep (face crops/resizing), then Auto-Caption (`Zero-swap`, `Auto-save .txt`), then verify `caption_ready: true` with `audit_dataset` before submitting to training.
 
 ## Hard Invariants

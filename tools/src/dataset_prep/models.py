@@ -84,6 +84,7 @@ class AuditResult(PrepModel):
     low_res: list[ImageIssue]
     warn_low_res: list[ImageIssue]
     weird_aspect: list[ImageIssue]
+    no_face: list[ImageIssue] = []
     duplicates: list[DuplicateGroup]
     missing_captions: list[str]
     empty_captions: list[str]
@@ -125,3 +126,55 @@ class ArchiveExtractResult(PrepModel):
     total_bytes: int
     files: list[str]
     warnings: list[str] = []
+
+
+class FaceBox(PrepModel):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    width: float
+    height: float
+    score: float
+    area_ratio: float
+    landmarks: list[tuple[float, float]] = []
+
+
+class FaceCheckResult(PrepModel):
+    name: str
+    path: str
+    width: int
+    height: int
+    has_proper_face: bool
+    face_count: int
+    best_face: FaceBox | None = None
+    reason: str
+
+
+class RenameResult(PrepModel):
+    dry_run: bool
+    dataset: str
+    pattern: str
+    start: int
+    sort_by: str
+    renamed: int
+    captions_renamed: int
+    unchanged: int
+    skipped_prefix: int = 0
+    items: list[FilePlanItem]
+
+
+class FaceFilterResult(PrepModel):
+    dry_run: bool
+    dataset: str
+    model: str
+    min_score: float
+    min_face_size: int
+    min_face_area_ratio: float
+    checked: int
+    kept: int
+    rejected: int
+    captions_moved: int
+    items: list[FilePlanItem]
+    checks: list[FaceCheckResult]
+    errors: list[str] = []

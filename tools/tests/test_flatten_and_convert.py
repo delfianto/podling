@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, features
 
-from dataset_prep.convert import convert_avif_to_png
+from dataset_prep.convert import convert_avif_to_png, convert_images
 from dataset_prep.flatten import flatten_dataset
 
 
@@ -113,3 +113,60 @@ class FlattenAndConvertTests(unittest.TestCase):
             self.assertEqual(result.quarantined, 0)
             self.assertFalse((root / "_originals").exists())
             self.assertTrue((root / "only.png").is_file())
+
+    def test_convert_images_jpg_to_png_and_rgba_png_to_jpg_and_webp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ds"
+            _save_image(
+                root / "photo.jpg", "JPEG", size=(640, 480), color=(90, 120, 150)
+            )
+            (root / "photo.txt").write_text("jpg caption", encoding="utf-8")
+            _save_image(
+                root / "other.jpeg", "JPEG", size=(512, 512), color=(40, 60, 80)
+            )
+
+            res = convert_images(
+                root,
+                dry_run=False,
+                target_format="png",
+                source_formats=("jpg", "jpeg"),
+            )
+            self.assertEqual(res.converted, 2)
+            self.assertEqual(res.quarantined, 2)
+            self.assertEqual(res.failed, 0)
+            self.assertTrue((root / "photo.png").is_file())
+            self.assertTrue((root / "other.png").is_file())
+            self.assertEqual(
+                (root / "photo.txt").read_text(encoding="utf-8"), "jpg caption"
+            )
+            self.assertTrue((root / "_originals" / "photo.jpg").is_file())
+            self.assertTrue((root / "_originals" / "other.jpeg").is_file())
+
+            # Converting RGBA PNG -> JPG composites onto RGB cleanly.
+            alpha_root = Path(tmp) / "alpha"
+            alpha_root.mkdir()
+            Image.new("RGBA", (128, 128), (10, 20, 30, 128)).save(
+                alpha_root / "icon.png", format="PNG"
+            )
+            res_jpg = convert_images(
+                alpha_root,
+                dry_run=False,
+                target_format="jpg",
+                source_formats=("png",),
+                quality=92,
+                delete_originals=True,
+            )
+            self.assertEqual(res_jpg.converted, 1)
+            with Image.open(alpha_root / "icon.jpg") as jpg:
+                self.assertEqual(jpg.format, "JPEG")
+                self.assertEqual(jpg.mode, "RGB")
+
+            res_webp = convert_images(
+                alpha_root,
+                dry_run=False,
+                target_format="webp",
+                source_formats=("jpg",),
+                quality=90,
+            )
+            self.assertEqual(res_webp.converted, 1)
+            self.assertTrue((alpha_root / "icon.webp").is_file())
