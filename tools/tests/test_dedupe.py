@@ -135,6 +135,18 @@ class DedupeTests(unittest.TestCase):
             self.assertEqual(included.total_images, 2)
             self.assertEqual(included.exact_duplicates, 1)
 
+    def test_facecrop_never_preferred_over_full_image(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ds"
+            _pattern(root / "of_meridee_0001.png")
+            shutil.copyfile(root / "of_meridee_0001.png", root / "FaceCrop_0001.png")
+
+            result = dedupe_dataset(root, dry_run=True, skip_prefixes=())
+            self.assertEqual(result.quarantined, 1)
+            self.assertEqual(len(result.groups), 1)
+            self.assertEqual(result.groups[0].keep, "of_meridee_0001.png")
+            self.assertEqual(result.groups[0].duplicates, ["FaceCrop_0001.png"])
+
     def test_cli_dedupe_dry_run_returns_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

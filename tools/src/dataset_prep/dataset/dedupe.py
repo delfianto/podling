@@ -159,6 +159,7 @@ def dedupe_dataset(
         ordered = sorted(
             cluster,
             key=lambda i: (
+                records[i][0].name.casefold().startswith("facecrop_"),
                 len(records[i][0].relative_to(root).parts),
                 records[i][0].name.casefold(),
                 records[i][0].as_posix(),
