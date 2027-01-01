@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { CheckCircle2, Loader2, Play, Square, Zap } from "@lucide/vue";
+import { Check, CheckCircle2, Loader2, Play, Search, Square, Zap } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { apiGet, apiPost } from "@/shared/api/client";
-import { BaseBadge, BaseButton, BaseCard, BaseSelect, BaseToggle } from "@/shared/ui";
+import {
+  BaseBadge,
+  BaseButton,
+  BaseCard,
+  BaseInput,
+  BasePillGroup,
+  BaseSelect,
+  BaseToggle,
+} from "@/shared/ui";
 import { useSchemaStore } from "@/features/composer";
 
 const emit = defineEmits<{
@@ -42,6 +50,8 @@ interface PrepJob {
 
 const schemaStore = useSchemaStore();
 const selected = ref<Set<string>>(new Set());
+const filterQuery = ref("");
+const listMode = ref<"all" | "selected">("all");
 const targetMp = ref("1.0");
 const workers = ref("8");
 const faceCrops = ref(true);
@@ -101,6 +111,19 @@ function attachStream(jobId: string): void {
   });
 }
 
+const filteredDatasets = computed(() => {
+  const term = filterQuery.value.trim().toLowerCase();
+  return schemaStore.datasets.filter((ds) => {
+    if (listMode.value === "selected" && !selected.value.has(ds.name)) return false;
+    if (term && !ds.name.toLowerCase().includes(term)) return false;
+    return true;
+  });
+});
+
+const selectedImageCount = computed(() =>
+  schemaStore.datasets.reduce((sum, ds) => (selected.value.has(ds.name) ? sum + ds.count : sum), 0),
+);
+
 function toggleFolder(name: string): void {
   const next = new Set(selected.value);
   if (next.has(name)) next.delete(name);
@@ -108,12 +131,15 @@ function toggleFolder(name: string): void {
   selected.value = next;
 }
 
-function selectAll(): void {
-  selected.value = new Set(schemaStore.datasets.map((d) => d.name));
+function selectFiltered(): void {
+  const next = new Set(selected.value);
+  for (const ds of filteredDatasets.value) next.add(ds.name);
+  selected.value = next;
 }
 
 function clearSelection(): void {
   selected.value = new Set();
+  if (listMode.value === "selected") listMode.value = "all";
 }
 
 async function startBatch(): Promise<void> {
@@ -185,34 +211,87 @@ onBeforeUnmount(closeStream);
     </template>
 
     <div class="space-y-4">
-      <!-- Dataset Multi-Select -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-subtle">
-            Select datasets ({{ selected.size }} / {{ schemaStore.datasets.length }})
-          </span>
-          <div class="flex items-center gap-1.5">
-            <BaseButton size="compact" variant="ghost" @click="selectAll">Select all</BaseButton>
-            <BaseButton size="compact" variant="ghost" @click="clearSelection">Clear</BaseButton>
+      <!-- Scalable Multi-Select Dataset Table -->
+      <div class="overflow-hidden rounded-md border border-hairline bg-base-100">
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-base-200/40 px-3 py-2"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <div class="w-56 min-w-0">
+              <BaseInput
+                v-model="filterQuery"
+                size="compact"
+                placeholder="Filter by name or prefix (e.g. igx_)…"
+              >
+                <template #prefix><Search class="size-3.5" /></template>
+              </BaseInput>
+            </div>
+            <BasePillGroup
+              :model-value="listMode"
+              :options="[
+                { value: 'all', label: `All (${schemaStore.datasets.length})` },
+                { value: 'selected', label: `Selected (${selected.size})` },
+              ]"
+              @update:model-value="(val) => (listMode = val as 'all' | 'selected')"
+            />
+          </div>
+          <div class="flex shrink-0 items-center gap-2 text-caption text-muted">
+            <span v-if="selected.size > 0" class="hidden font-mono-num sm:inline">
+              {{ selectedImageCount.toLocaleString() }} images queued
+            </span>
+            <BaseButton
+              size="compact"
+              variant="ghost"
+              :disabled="!filteredDatasets.length"
+              @click="selectFiltered"
+            >
+              {{ filterQuery.trim() ? `Select ${filteredDatasets.length}` : "Select all" }}
+            </BaseButton>
+            <BaseButton
+              size="compact"
+              variant="ghost"
+              :disabled="selected.size === 0"
+              @click="clearSelection"
+            >
+              Clear
+            </BaseButton>
           </div>
         </div>
-        <div
-          class="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-hairline bg-base-200/30 p-2"
-        >
+
+        <div class="max-h-60 divide-y divide-hairline/60 overflow-y-auto">
           <button
-            v-for="ds in schemaStore.datasets"
+            v-for="ds in filteredDatasets"
             :key="ds.name"
             type="button"
-            class="rounded-md border px-2.5 py-1 font-mono text-caption transition-colors"
-            :class="
-              selected.has(ds.name)
-                ? 'border-primary bg-primary/15 text-primary'
-                : 'border-hairline bg-base-100 text-subtle hover:border-primary/40'
-            "
+            class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
+            :class="selected.has(ds.name) ? 'bg-primary/8' : ''"
             @click="toggleFolder(ds.name)"
           >
-            {{ ds.name }} <span class="text-muted">({{ ds.count }})</span>
+            <span
+              class="flex size-4 shrink-0 items-center justify-center rounded border transition-colors"
+              :class="
+                selected.has(ds.name)
+                  ? 'border-primary bg-primary text-primary-content'
+                  : 'border-hairline bg-base-200'
+              "
+            >
+              <Check v-if="selected.has(ds.name)" class="size-3 stroke-3" />
+            </span>
+            <span class="min-w-0 flex-1 truncate font-mono text-base-content" :title="ds.name">
+              {{ ds.name }}
+            </span>
+            <span class="shrink-0 font-mono-num text-caption text-muted">
+              {{ ds.count.toLocaleString() }} imgs
+            </span>
           </button>
+
+          <p v-if="!filteredDatasets.length" class="px-3 py-6 text-center text-xs text-muted">
+            {{
+              listMode === "selected"
+                ? "No datasets selected yet."
+                : "No datasets match this filter."
+            }}
+          </p>
         </div>
       </div>
 
