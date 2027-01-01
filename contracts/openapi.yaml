@@ -322,6 +322,97 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/captioning/jobs/{job}/resume:
+    post:
+      operationId: resumeCaptioningJob
+      summary: Resume an interrupted, cancelled, or failed caption job from saved
+        SQLite stage checkpoints
+      tags:
+      - captioning
+      security:
+      - fizgigSessionCookie: []
+        fizgigCsrfToken: []
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionJobStatusResponse'
+        '400':
+          description: Invalid request or domain rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Forbidden or invalid CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Requested resource or operation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: Conflicting job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '413':
+          description: Request body exceeds byte limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '415':
+          description: Expected application/json content type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '422':
+          description: Request payload validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '502':
+          description: Upstream Fizgig unavailable or returned invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: Dataset captioning unavailable or misconfigured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+      x-legacy-path: /api/dataset-captioner/{job}/resume
+      x-max-body-bytes: 8192
+      parameters:
+      - name: job
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeJob'
   /api/v1/captioning/jobs/{job}/apply:
     post:
       operationId: applyCaptioningJob
@@ -669,6 +760,52 @@ components:
           minimum: 0
           title: Stage Total
           type: integer
+        batch_size:
+          default: 0
+          minimum: 0
+          title: Batch Size
+          type: integer
+        parallel_requests:
+          default: 2
+          maximum: 8
+          minimum: 1
+          title: Parallel Requests
+          type: integer
+        auto_apply_variant:
+          anyOf:
+          - enum:
+            - long
+            - short
+            - taggy
+            type: string
+          - type: 'null'
+          default: null
+          title: Auto Apply Variant
+        batch_index:
+          default: 1
+          minimum: 1
+          title: Batch Index
+          type: integer
+        batch_count:
+          default: 1
+          minimum: 1
+          title: Batch Count
+          type: integer
+        completed:
+          default: 0
+          minimum: 0
+          title: Completed
+          type: integer
+        written:
+          default: 0
+          minimum: 0
+          title: Written
+          type: integer
+        skipped:
+          default: 0
+          minimum: 0
+          title: Skipped
+          type: integer
         preview:
           items:
             $ref: '#/components/schemas/CaptionPreviewItem'
@@ -847,6 +984,29 @@ components:
       - bundles
       title: LocalBundlesResponseModel
       type: object
+    ResumeJob:
+      additionalProperties: false
+      properties:
+        parallel_requests:
+          anyOf:
+          - maximum: 8
+            minimum: 1
+            type: integer
+          - type: 'null'
+          default: null
+          title: Parallel Requests
+        auto_apply_variant:
+          anyOf:
+          - enum:
+            - long
+            - short
+            - taggy
+            type: string
+          - type: 'null'
+          default: null
+          title: Auto Apply Variant
+      title: ResumeJob
+      type: object
     StartJob:
       additionalProperties: false
       properties:
@@ -869,6 +1029,28 @@ components:
           - type: 'null'
           default: null
           title: Trigger
+        batch_size:
+          default: 0
+          maximum: 1000
+          minimum: 0
+          title: Batch Size
+          type: integer
+        parallel_requests:
+          default: 2
+          maximum: 8
+          minimum: 1
+          title: Parallel Requests
+          type: integer
+        auto_apply_variant:
+          anyOf:
+          - enum:
+            - long
+            - short
+            - taggy
+            type: string
+          - type: 'null'
+          default: null
+          title: Auto Apply Variant
       required:
       - folder
       - preset

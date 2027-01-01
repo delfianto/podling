@@ -41,6 +41,9 @@ const {
   variant,
   variants,
   limit,
+  batchSize,
+  parallelRequests,
+  autoApply,
   trigger,
   job,
   busy,
@@ -62,6 +65,9 @@ const selectedPreset = computed(() => presets.value.find((item) => item.id === p
         :variant="variant"
         :variants="variants"
         :limit="limit"
+        :batch-size="batchSize"
+        :parallel-requests="parallelRequests"
+        :auto-apply="autoApply"
         :trigger="trigger"
         :total-count="totalCount"
         :uncaptioned-count="uncaptionedCount"
@@ -73,9 +79,13 @@ const selectedPreset = computed(() => presets.value.find((item) => item.id === p
         @update:preset="preset = $event"
         @update:variant="variant = $event"
         @update:limit="limit = $event"
+        @update:batch-size="batchSize = $event"
+        @update:parallel-requests="parallelRequests = $event"
+        @update:auto-apply="autoApply = $event"
         @update:trigger="trigger = $event"
         @start="runAction('start')"
         @cancel="runAction('cancel')"
+        @resume="runAction('resume')"
         @apply="runAction('apply')"
         @save-dirty="emit('save-dirty')"
         @review-captioned="emit('review-captioned')"

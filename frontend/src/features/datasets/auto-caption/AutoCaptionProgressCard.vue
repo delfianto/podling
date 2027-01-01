@@ -53,6 +53,9 @@ function segmentWidth(segmentNumber: number): string {
           {{ metrics.countSummary }} in pass
         </span>
         <span v-else>{{ metrics.countSummary }} generated</span>
+        <span v-if="metrics.written > 0" class="text-success">
+          · {{ metrics.written }} .txt written
+        </span>
         <span v-if="job.failed > 0" class="text-error">· {{ job.failed }} failed</span>
         <span class="font-semibold text-base-content">({{ metrics.overallPct }}%)</span>
       </div>

@@ -31,6 +31,10 @@ export interface ActiveCaptionJobSummary {
   stage_count?: number;
   stage_done?: number;
   stage_total?: number;
+  batch_index?: number;
+  batch_count?: number;
+  completed?: number;
+  written?: number;
 }
 
 export const DATASETS_LIST_KEY: InjectionKey<ComputedRef<DatasetSummary[]>> =

@@ -1,4 +1,4 @@
-"""Multi-stage captioning pipeline execution with parallel witnesses and ONNX taggers."""
+"""Zero-swap multi-slot captioning pipeline with per-slot witness persistence and streaming output."""
 
 from __future__ import annotations
 
@@ -20,6 +20,43 @@ from .repository import CaptionRepository
 StageKind = Literal["witness", "distill", "validate", "format"]
 GenerateFn = Callable[[httpx.AsyncClient, Stage, str, str | None], Awaitable[str]]
 TagImageFn = Callable[[Path], str]
+
+_MAX_IMAGE_CACHE_ENTRIES = 64
+_SHORT_STAGE_LABELS: dict[str, str] = {
+    "Combine observations": "Combine",
+    "Check against the image": "Check",
+    "Format captions": "Format",
+}
+
+
+def _parse_evidence(raw: object) -> list[str]:
+    if not isinstance(raw, str):
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    return (
+        [item for item in parsed if isinstance(item, str)]
+        if isinstance(parsed, list)
+        else []
+    )
+
+
+def _parse_evidence_slots(raw: object, witness_count: int) -> list[str | None]:
+    slots: list[str | None] = [None] * witness_count
+    if not isinstance(raw, str):
+        return slots
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return slots
+    if isinstance(parsed, list):
+        for idx in range(min(len(parsed), witness_count)):
+            item = parsed[idx]
+            if isinstance(item, str):
+                slots[idx] = item
+    return slots
 
 
 def build_stage_plan(preset: Preset) -> list[tuple[str, StageKind, Stage | None]]:
@@ -71,6 +108,29 @@ def validate_preset_against_daemon_profiles(
             raise RuntimeError(
                 f"Profile {stage.model!r} does not support vision inputs"
             )
+
+
+def _group_contiguous_stages(
+    raw_plan: list[tuple[str, StageKind, Stage, int]],
+) -> list[tuple[str, str, list[tuple[str, StageKind, Stage, int]]]]:
+    """Fuse consecutive stages sharing the exact same model profile into one resident group."""
+    groups: list[tuple[str, str, list[tuple[str, StageKind, Stage, int]]]] = []
+    for entry in raw_plan:
+        model = entry[2].model
+        if groups and groups[-1][0] == model:
+            groups[-1][2].append(entry)
+        else:
+            groups.append((model, "", [entry]))
+    labeled: list[tuple[str, str, list[tuple[str, StageKind, Stage, int]]]] = []
+    for model, _, entries in groups:
+        if len(entries) == 1:
+            label = entries[0][0]
+        else:
+            label = " · ".join(
+                _SHORT_STAGE_LABELS.get(item[0], item[0]) for item in entries
+            )
+        labeled.append((model, label, entries))
+    return labeled
 
 
 async def execute_onnx_tagger_stage(
@@ -129,7 +189,7 @@ async def process_image_stage(
         path = folder / name
         if path.is_symlink() or stamp_fn(path) != row["stamp"]:
             raise ValueError("Source image changed during captioning")
-        evidence: list[str] = json.loads(row["evidence"])
+        evidence = _parse_evidence(row["evidence"])
         image: str | None = None
         context = ""
         if kind in {"witness", "validate"}:
@@ -182,6 +242,16 @@ async def process_image_stage(
         on_progress()
 
 
+def _is_stage_done(kind: StageKind, row: sqlite3.Row, witness_number: int) -> bool:
+    if kind == "witness":
+        return len(_parse_evidence(row["evidence"])) >= witness_number
+    if kind == "distill":
+        return row["draft"] is not None
+    if kind == "validate":
+        return bool(row["validated"])
+    return row["short"] is not None
+
+
 async def _execute_parallel_witnesses(
     *,
     client: httpx.AsyncClient,
@@ -191,19 +261,26 @@ async def _execute_parallel_witnesses(
     preset: Preset,
     rows: list[sqlite3.Row],
     max_concurrent_models: int,
+    parallel_requests: int = 1,
     generate_fn: GenerateFn,
     encode_image_fn: Callable[[Path, int], str],
     stamp_fn: Callable[[Path], str],
     on_progress: Callable[[], None] | None = None,
 ) -> None:
     witness_count = len(preset.witnesses)
+    per_model_slots = max(1, parallel_requests)
     distinct_models = list(dict.fromkeys(stage.model for stage in preset.witnesses))
-    concurrency = min(max_concurrent_models, len(distinct_models))
-    semaphore = asyncio.Semaphore(concurrency)
-    model_locks = {model: asyncio.Lock() for model in distinct_models}
-    slots_by_image: dict[str, list[str | None]] = {
-        row["name"]: [None] * witness_count for row in rows
+    model_cap = asyncio.Semaphore(min(max_concurrent_models, len(distinct_models)))
+    model_semaphores = {
+        model: asyncio.Semaphore(per_model_slots) for model in distinct_models
     }
+    slots_by_image: dict[str, list[str | None]] = {}
+    pending_readers: dict[str, int] = {}
+    for row in rows:
+        slots = _parse_evidence_slots(row["evidence"], witness_count)
+        slots_by_image[row["name"]] = slots
+        pending_readers[row["name"]] = sum(1 for item in slots if item is None)
+
     failed_images: set[str] = set()
     image_cache: dict[str, str] = {}
     encode_locks: dict[str, asyncio.Lock] = {
@@ -217,22 +294,45 @@ async def _execute_parallel_witnesses(
                 raise ValueError("Source image changed during captioning")
             cached = image_cache.get(name)
             if cached is not None:
+                remaining = pending_readers.get(name, 1) - 1
+                pending_readers[name] = remaining
+                if remaining <= 0:
+                    image_cache.pop(name, None)
                 return cached
             encoded = await asyncio.to_thread(
                 encode_image_fn, path, preset.max_image_side
             )
-            image_cache[name] = encoded
+            remaining = pending_readers.get(name, 1) - 1
+            pending_readers[name] = remaining
+            if remaining > 0:
+                if len(image_cache) >= _MAX_IMAGE_CACHE_ENTRIES:
+                    image_cache.pop(next(iter(image_cache)), None)
+                image_cache[name] = encoded
             return encoded
 
-    async def run_witness_worker(witness_idx: int, stage: Stage) -> None:
-        async with model_locks[stage.model], semaphore:
-            for row in rows:
+    async def run_witness_stage(witness_idx: int, stage: Stage) -> None:
+        missing_rows = [
+            row for row in rows if slots_by_image[row["name"]][witness_idx] is None
+        ]
+        if not missing_rows:
+            return
+        cursor = 0
+        worker_count = min(per_model_slots, len(missing_rows))
+
+        async def worker() -> None:
+            nonlocal cursor
+            while True:
+                if cursor >= len(missing_rows):
+                    return
+                row = missing_rows[cursor]
+                cursor += 1
                 name = row["name"]
                 if name in failed_images:
                     continue
                 try:
                     image = await get_encoded_image(name, row["stamp"])
-                    result = await generate_fn(client, stage, "", image)
+                    async with model_semaphores[stage.model]:
+                        result = await generate_fn(client, stage, "", image)
                 except (
                     OSError,
                     ValueError,
@@ -243,6 +343,7 @@ async def _execute_parallel_witnesses(
                 ) as exc:
                     if name not in failed_images:
                         failed_images.add(name)
+                        image_cache.pop(name, None)
                         repo.record_image_error(job_id, name, str(exc))
                         if on_progress:
                             on_progress()
@@ -250,23 +351,24 @@ async def _execute_parallel_witnesses(
 
                 if name in failed_images:
                     continue
-                slots = slots_by_image[name]
-                slots[witness_idx] = result
-                if all(item is not None for item in slots):
-                    repo.record_witness(
-                        job_id, name, [item for item in slots if item is not None]
-                    )
-                    if on_progress:
-                        on_progress()
+                slots_by_image[name][witness_idx] = result
+                all_done = repo.record_witness_slot(
+                    job_id, name, witness_idx, witness_count, result
+                )
+                if all_done and on_progress:
+                    on_progress()
+
+        async with model_cap:
+            await asyncio.gather(*(worker() for _ in range(worker_count)))
 
     await asyncio.gather(
-        *(run_witness_worker(idx, stage) for idx, stage in enumerate(preset.witnesses))
+        *(run_witness_stage(idx, stage) for idx, stage in enumerate(preset.witnesses))
     )
 
 
 async def execute_caption_pipeline(
     *,
-    client: httpx.AsyncClient,
+    client: httpx.AsyncClient | None,
     repo: CaptionRepository,
     job_id: str,
     folder: Path,
@@ -275,21 +377,27 @@ async def execute_caption_pipeline(
     encode_image_fn: Callable[[Path, int], str] = encode_image_data_url,
     stamp_fn: Callable[[Path], str] = source_stamp,
     max_concurrent_models: int = 1,
+    parallel_requests: int = 1,
     tag_image_fn: TagImageFn | None = None,
+    batch_size: int = 0,
+    on_batch_complete: Callable[[list[str]], None] | None = None,
+    on_models_transition: Callable[[list[str]], Awaitable[None]] | None = None,
     on_progress: Callable[[], None] | None = None,
 ) -> None:
-    """Run all configured stages in order, supporting ONNX taggers and parallel witnesses."""
-    if preset.onnx_tagger is not None and tag_image_fn is not None:
-        await execute_onnx_tagger_stage(
-            repo=repo,
-            job_id=job_id,
-            folder=folder,
-            preset=preset,
-            tag_image_fn=tag_image_fn,
-            stamp_fn=stamp_fn,
-            on_progress=on_progress,
-        )
+    """Run resident model groups with multi-slot concurrency, per-slot witness persistence, and streaming .txt output."""
+    all_rows = repo.list_job_image_rows(job_id)
+    if not all_rows:
+        return
 
+    chunk_size = batch_size if batch_size > 0 else len(all_rows)
+    batches = [
+        all_rows[i : i + chunk_size] for i in range(0, len(all_rows), chunk_size)
+    ]
+    batch_count = len(batches)
+    slots_per_worker = max(1, parallel_requests)
+
+    has_tagger_stage = preset.onnx_tagger is not None and tag_image_fn is not None
+    pure_tagger = has_tagger_stage and not preset.witnesses
     distinct_witness_models = {stage.model for stage in preset.witnesses}
     run_parallel_witnesses = (
         max_concurrent_models >= 2
@@ -297,67 +405,240 @@ async def execute_caption_pipeline(
         and len(distinct_witness_models) >= 2
     )
 
-    plan_stages: list[tuple[str, StageKind, Stage]] = [
-        (label, kind, stage)
-        for label, kind, stage in build_stage_plan(preset)
-        if stage is not None and not (run_parallel_witnesses and kind == "witness")
-    ]
-    has_tagger_stage = preset.onnx_tagger is not None and tag_image_fn is not None
-    stage_count = (
-        (1 if has_tagger_stage else 0)
-        + (1 if run_parallel_witnesses else 0)
-        + len(plan_stages)
-    )
-    stage_index = 1 if has_tagger_stage else 0
-
-    if run_parallel_witnesses:
-        stage_index += 1
-        label = f"Witnesses 1–{len(preset.witnesses)}"
-        rows = repo.set_stage_and_list_pending(job_id, label)
-        repo.set_stage_meta(job_id, stage_index, max(1, stage_count), len(rows))
-        if on_progress:
-            on_progress()
-
-        def _on_parallel_progress() -> None:
-            repo.increment_stage_done(job_id)
-            if on_progress:
-                on_progress()
-
-        await _execute_parallel_witnesses(
-            client=client,
-            repo=repo,
-            job_id=job_id,
-            folder=folder,
-            preset=preset,
-            rows=rows,
-            max_concurrent_models=max_concurrent_models,
-            generate_fn=generate_fn,
-            encode_image_fn=encode_image_fn,
-            stamp_fn=stamp_fn,
-            on_progress=_on_parallel_progress,
+    raw_plan: list[tuple[str, StageKind, Stage, int]] = []
+    witness_counter = 0
+    for label, kind, stage in build_stage_plan(preset):
+        if kind == "witness":
+            witness_counter += 1
+        if stage is None or (run_parallel_witnesses and kind == "witness"):
+            continue
+        raw_plan.append(
+            (label, kind, stage, witness_counter if kind == "witness" else 0)
         )
 
-    for label, kind, stage in plan_stages:
-        stage_index += 1
-        rows = repo.set_stage_and_list_pending(job_id, label)
-        repo.set_stage_meta(job_id, stage_index, max(1, stage_count), len(rows))
-        if on_progress:
-            on_progress()
-        for image in rows:
-            await process_image_stage(
-                client=client,
-                repo=repo,
-                job_id=job_id,
-                folder=folder,
-                preset=preset,
-                kind=kind,
-                stage=stage,
-                row=image,
-                generate_fn=generate_fn,
-                encode_image_fn=encode_image_fn,
-                stamp_fn=stamp_fn,
-                on_progress=None,
+    model_groups = _group_contiguous_stages(raw_plan)
+    stage_count = max(
+        1,
+        (1 if has_tagger_stage else 0)
+        + (1 if run_parallel_witnesses else 0)
+        + len(model_groups),
+    )
+
+    for batch_index, initial_batch in enumerate(batches, 1):
+        if all(bool(row["completed"]) for row in initial_batch):
+            continue
+        batch_names = [row["name"] for row in initial_batch]
+        stage_index = 0
+        loaded_models: set[str] = set()
+
+        if has_tagger_stage and tag_image_fn is not None:
+            stage_index += 1
+            label = "Tag images (ONNX)" if pure_tagger else "Extract booru tags (ONNX)"
+            batch_rows = [
+                row
+                for row in repo.get_batch_rows(job_id, batch_names)
+                if not row["completed"] and row["error"] is None
+            ]
+            already_done = [row for row in batch_rows if row["taggy"] is not None]
+            todo = [row for row in batch_rows if row["taggy"] is None]
+            repo.set_batch_stage(
+                job_id,
+                label,
+                batch_index=batch_index,
+                batch_count=batch_count,
+                stage_index=stage_index,
+                stage_count=stage_count,
+                stage_done=len(already_done),
+                stage_total=len(batch_rows),
             )
-            repo.increment_stage_done(job_id)
             if on_progress:
                 on_progress()
+            for row in todo:
+                name = row["name"]
+                try:
+                    path = folder / name
+                    if path.is_symlink() or stamp_fn(path) != row["stamp"]:
+                        raise ValueError("Source image changed during captioning")
+                    tags_text = await asyncio.to_thread(tag_image_fn, path)
+                    repo.record_tagger(
+                        job_id,
+                        name,
+                        tags_text,
+                        set_long_if_empty=pure_tagger,
+                    )
+                except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+                    repo.record_image_error(job_id, name, str(exc))
+                repo.increment_stage_done(job_id)
+                if pure_tagger:
+                    done_names = repo.mark_batch_completed(job_id, [name])
+                    if done_names and on_batch_complete:
+                        on_batch_complete(done_names)
+                if on_progress:
+                    on_progress()
+
+        if run_parallel_witnesses:
+            if client is None:
+                raise RuntimeError("HTTP client is required for witness stages")
+            stage_index += 1
+            label = f"Witnesses 1–{len(preset.witnesses)}"
+            witness_count = len(preset.witnesses)
+            batch_rows = [
+                row
+                for row in repo.get_batch_rows(job_id, batch_names)
+                if not row["completed"] and row["error"] is None
+            ]
+            already_done = [
+                row
+                for row in batch_rows
+                if all(
+                    item is not None
+                    for item in _parse_evidence_slots(row["evidence"], witness_count)
+                )
+            ]
+            todo = [
+                row
+                for row in batch_rows
+                if not all(
+                    item is not None
+                    for item in _parse_evidence_slots(row["evidence"], witness_count)
+                )
+            ]
+            repo.set_batch_stage(
+                job_id,
+                label,
+                batch_index=batch_index,
+                batch_count=batch_count,
+                stage_index=stage_index,
+                stage_count=stage_count,
+                stage_done=len(already_done),
+                stage_total=len(batch_rows),
+            )
+            if on_progress:
+                on_progress()
+
+            if todo:
+
+                def _on_parallel_progress() -> None:
+                    repo.increment_stage_done(job_id)
+                    if on_progress:
+                        on_progress()
+
+                await _execute_parallel_witnesses(
+                    client=client,
+                    repo=repo,
+                    job_id=job_id,
+                    folder=folder,
+                    preset=preset,
+                    rows=todo,
+                    max_concurrent_models=max_concurrent_models,
+                    parallel_requests=slots_per_worker,
+                    generate_fn=generate_fn,
+                    encode_image_fn=encode_image_fn,
+                    stamp_fn=stamp_fn,
+                    on_progress=_on_parallel_progress,
+                )
+                loaded_models.update(distinct_witness_models)
+
+        for group_idx, (group_model, group_label, group_stages) in enumerate(
+            model_groups
+        ):
+            if client is None:
+                raise RuntimeError("HTTP client is required for LLM caption stages")
+
+            remaining_models = {m for m, _, _ in model_groups[group_idx:]}
+            finished_models = sorted(loaded_models - remaining_models)
+            if finished_models and on_models_transition is not None:
+                await on_models_transition(finished_models)
+                loaded_models -= set(finished_models)
+
+            stage_index += 1
+            is_final_group = group_idx == len(model_groups) - 1
+            batch_rows = [
+                row
+                for row in repo.get_batch_rows(job_id, batch_names)
+                if not row["completed"] and row["error"] is None
+            ]
+            already_done = [
+                row
+                for row in batch_rows
+                if all(
+                    _is_stage_done(kind, row, w_num)
+                    for _, kind, _, w_num in group_stages
+                )
+            ]
+            todo = [
+                row
+                for row in batch_rows
+                if not all(
+                    _is_stage_done(kind, row, w_num)
+                    for _, kind, _, w_num in group_stages
+                )
+            ]
+            repo.set_batch_stage(
+                job_id,
+                group_label,
+                batch_index=batch_index,
+                batch_count=batch_count,
+                stage_index=stage_index,
+                stage_count=stage_count,
+                stage_done=len(already_done),
+                stage_total=len(batch_rows),
+            )
+            if on_progress:
+                on_progress()
+
+            if todo:
+                loaded_models.add(group_model)
+                cursor = 0
+                worker_count = min(slots_per_worker, len(todo))
+                batch_todo = todo
+                stages_for_group = group_stages
+                publish_on_done = is_final_group
+
+                async def group_worker(
+                    _todo: list[sqlite3.Row] = batch_todo,
+                    _stages: list[tuple[str, StageKind, Stage, int]] = stages_for_group,
+                    _is_final: bool = publish_on_done,
+                ) -> None:
+                    nonlocal cursor
+                    while True:
+                        if cursor >= len(_todo):
+                            return
+                        image = _todo[cursor]
+                        cursor += 1
+                        name = image["name"]
+                        for _, kind, stage, w_num in _stages:
+                            fresh = repo.get_image_row(job_id, name)
+                            if fresh is None or fresh["error"] is not None:
+                                break
+                            if _is_stage_done(kind, fresh, w_num):
+                                continue
+                            await process_image_stage(
+                                client=client,
+                                repo=repo,
+                                job_id=job_id,
+                                folder=folder,
+                                preset=preset,
+                                kind=kind,
+                                stage=stage,
+                                row=fresh,
+                                generate_fn=generate_fn,
+                                encode_image_fn=encode_image_fn,
+                                stamp_fn=stamp_fn,
+                                on_progress=None,
+                            )
+                        repo.increment_stage_done(job_id)
+                        if _is_final:
+                            done_names = repo.mark_batch_completed(job_id, [name])
+                            if done_names and on_batch_complete:
+                                on_batch_complete(done_names)
+                        if on_progress:
+                            on_progress()
+
+                await asyncio.gather(*(group_worker() for _ in range(worker_count)))
+
+        newly_completed = repo.mark_batch_completed(job_id, batch_names)
+        if on_batch_complete and newly_completed:
+            on_batch_complete(newly_completed)
+        if on_progress:
+            on_progress()

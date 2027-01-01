@@ -10,6 +10,10 @@ describe("computeCaptionProgress", () => {
       stageCount: 1,
       stageDone: 0,
       stageTotal: 0,
+      batchIndex: 1,
+      batchCount: 1,
+      isBatched: false,
+      written: 0,
       isMultiStage: false,
       stageSummary: "",
       countSummary: "0/0",
@@ -63,6 +67,81 @@ describe("computeCaptionProgress", () => {
     expect(pass4End.overallPct).toBe(99);
   });
 
+  it("computes monotonic progress across small batches including uneven final batch", () => {
+    const b1Start = computeCaptionProgress({
+      status: "running",
+      stage: "Witnesses 1–2",
+      total: 50,
+      generated: 0,
+      failed: 0,
+      completed: 0,
+      written: 0,
+      batch_index: 1,
+      batch_count: 3,
+      stage_index: 1,
+      stage_count: 4,
+      stage_done: 0,
+      stage_total: 24,
+    });
+    const b1Mid = computeCaptionProgress({
+      status: "running",
+      stage: "Combine observations",
+      total: 50,
+      generated: 24,
+      failed: 0,
+      completed: 0,
+      written: 0,
+      batch_index: 1,
+      batch_count: 3,
+      stage_index: 2,
+      stage_count: 4,
+      stage_done: 12,
+      stage_total: 24,
+    });
+    const b2Start = computeCaptionProgress({
+      status: "running",
+      stage: "Witnesses 1–2",
+      total: 50,
+      generated: 24,
+      failed: 0,
+      completed: 24,
+      written: 24,
+      batch_index: 2,
+      batch_count: 3,
+      stage_index: 1,
+      stage_count: 4,
+      stage_done: 0,
+      stage_total: 24,
+    });
+    const b3Mid = computeCaptionProgress({
+      status: "running",
+      stage: "Format captions",
+      total: 50,
+      generated: 50,
+      failed: 0,
+      completed: 48,
+      written: 48,
+      batch_index: 3,
+      batch_count: 3,
+      stage_index: 4,
+      stage_count: 4,
+      stage_done: 1,
+      stage_total: 2,
+    });
+
+    expect(b1Start.isBatched).toBe(true);
+    expect(b1Start.overallPct).toBe(0);
+    expect(b1Mid.overallPct).toBe(18);
+    expect(b2Start.overallPct).toBe(48);
+    expect(b2Start.written).toBe(24);
+    expect(b2Start.stageSummary).toBe("Batch 2/3 · Pass 1/4 · Witnesses 1–2");
+    expect(b3Mid.overallPct).toBe(99);
+    expect(b3Mid.stageSummary).toBe("Batch 3/3 · Pass 4/4 · Format captions");
+    expect(b1Start.overallPct).toBeLessThan(b1Mid.overallPct);
+    expect(b1Mid.overallPct).toBeLessThan(b2Start.overallPct);
+    expect(b2Start.overallPct).toBeLessThan(b3Mid.overallPct);
+  });
+
   it("handles single-pass running jobs and terminal states", () => {
     const single = computeCaptionProgress({
       status: "running",
@@ -83,6 +162,7 @@ describe("computeCaptionProgress", () => {
       total: 20,
       generated: 18,
       failed: 2,
+      written: 18,
       stage_index: 4,
       stage_count: 4,
       stage_done: 20,
@@ -90,6 +170,7 @@ describe("computeCaptionProgress", () => {
     });
     expect(done.overallPct).toBe(100);
     expect(done.passPct).toBe(100);
+    expect(done.written).toBe(18);
     expect(done.stageSummary).toBe("Job complete");
     expect(done.countSummary).toBe("18/20");
 

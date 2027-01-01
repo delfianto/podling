@@ -8,6 +8,10 @@ export interface CaptionProgressInput {
   stage_count?: number;
   stage_done?: number;
   stage_total?: number;
+  batch_index?: number;
+  batch_count?: number;
+  completed?: number;
+  written?: number;
 }
 
 export interface CaptionProgressMetrics {
@@ -17,6 +21,10 @@ export interface CaptionProgressMetrics {
   stageCount: number;
   stageDone: number;
   stageTotal: number;
+  batchIndex: number;
+  batchCount: number;
+  isBatched: boolean;
+  written: number;
   isMultiStage: boolean;
   stageSummary: string;
   countSummary: string;
@@ -33,6 +41,10 @@ export function computeCaptionProgress(
       stageCount: 1,
       stageDone: 0,
       stageTotal: 0,
+      batchIndex: 1,
+      batchCount: 1,
+      isBatched: false,
+      written: 0,
       isMultiStage: false,
       stageSummary: "",
       countSummary: "0/0",
@@ -41,6 +53,10 @@ export function computeCaptionProgress(
 
   const stageCount = Math.max(1, job.stage_count ?? 1);
   const stageIndex = Math.min(stageCount, Math.max(1, job.stage_index ?? 1));
+  const batchCount = Math.max(1, job.batch_count ?? 1);
+  const batchIndex = Math.min(batchCount, Math.max(1, job.batch_index ?? 1));
+  const isBatched = batchCount > 1;
+  const written = Math.max(0, job.written ?? 0);
   const hasStageTotals = typeof job.stage_total === "number" && job.stage_total > 0;
   const stageTotal = hasStageTotals ? job.stage_total! : Math.max(0, job.total);
   const stageDone = hasStageTotals
@@ -53,6 +69,15 @@ export function computeCaptionProgress(
   if (job.status === "complete") {
     overallPct = 100;
     passPct = 100;
+  } else if (job.status === "running" && isBatched && job.total > 0) {
+    const passFraction = stageTotal > 0 ? stageDone / stageTotal : 0;
+    passPct = Math.min(100, Math.round(passFraction * 100));
+    const completedBefore = Math.min(job.total, Math.max(0, job.completed ?? 0));
+    const batchPassFraction = (stageIndex - 1 + passFraction) / stageCount;
+    overallPct = Math.min(
+      99,
+      Math.round(((completedBefore + stageTotal * batchPassFraction) / job.total) * 100),
+    );
   } else if (job.status === "running" && isMultiStage && stageTotal > 0) {
     const passFraction = stageDone / stageTotal;
     passPct = Math.min(100, Math.round(passFraction * 100));
@@ -63,12 +88,13 @@ export function computeCaptionProgress(
     overallPct = pct;
   }
 
-  const stageSummary =
-    job.status !== "running"
-      ? `Job ${job.status}`
-      : isMultiStage
-        ? `Pass ${stageIndex}/${stageCount} · ${job.stage}`
-        : job.stage;
+  let stageSummary: string;
+  if (job.status !== "running") {
+    stageSummary = `Job ${job.status}`;
+  } else {
+    const passText = isMultiStage ? `Pass ${stageIndex}/${stageCount} · ${job.stage}` : job.stage;
+    stageSummary = isBatched ? `Batch ${batchIndex}/${batchCount} · ${passText}` : passText;
+  }
 
   const countSummary =
     job.status === "running" && hasStageTotals
@@ -82,6 +108,10 @@ export function computeCaptionProgress(
     stageCount,
     stageDone,
     stageTotal,
+    batchIndex,
+    batchCount,
+    isBatched,
+    written,
     isMultiStage,
     stageSummary,
     countSummary,

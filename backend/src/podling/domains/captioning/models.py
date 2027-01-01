@@ -79,6 +79,14 @@ class StartJob(StrictModel):
     preset: str
     limit: int = Field(default=12, ge=0, le=10000)
     trigger: str | None = Field(default=None, max_length=128)
+    batch_size: int = Field(default=0, ge=0, le=1000)
+    parallel_requests: int = Field(default=2, ge=1, le=8)
+    auto_apply_variant: Variant | None = None
+
+
+class ResumeJob(StrictModel):
+    parallel_requests: int | None = Field(default=None, ge=1, le=8)
+    auto_apply_variant: Variant | None = None
 
 
 class ApplyJob(StrictModel):

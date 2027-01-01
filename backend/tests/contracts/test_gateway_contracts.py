@@ -11,6 +11,7 @@ from starlette.testclient import TestClient
 
 from fizgig_mcp.caption_jobs import CaptionJobs, StartJob
 from fizgig_mcp.webui import TelemetryCollector, create_webui_app
+from podling.domains.captioning.models import ResumeJob
 
 
 class GatewayContracts(unittest.TestCase):
@@ -95,6 +96,13 @@ class GatewayContracts(unittest.TestCase):
             (413, {"json": dict(body, trigger="x" * 8192)}),
             (422, {"json": dict(body, limit=True)}),
             (422, {"json": dict(body, limit=10001)}),
+            (422, {"json": dict(body, batch_size=-1)}),
+            (422, {"json": dict(body, batch_size=1001)}),
+            (422, {"json": dict(body, batch_size=True)}),
+            (422, {"json": dict(body, parallel_requests=0)}),
+            (422, {"json": dict(body, parallel_requests=9)}),
+            (422, {"json": dict(body, parallel_requests=True)}),
+            (422, {"json": dict(body, auto_apply_variant="bad")}),
             (422, {"json": dict(body, extra=True)}),
         ]:
             with self.subTest(expected=code):
@@ -122,6 +130,35 @@ class GatewayContracts(unittest.TestCase):
         self.jobs.apply.assert_called_once_with("one", "taggy")
         self.assertEqual(self.client.post(root + "/cancel", json={}).status_code, 202)
         self.jobs.cancel.assert_called_once_with("one")
+        self.jobs.resume.return_value = {"id": "one", "status": "running"}
+        resumed = self.client.post(root + "/resume", json={})
+        self.assertEqual(
+            (resumed.status_code, resumed.json()),
+            (202, {"id": "one", "status": "running"}),
+        )
+        self.jobs.resume.assert_called_once_with("one", ResumeJob())
+        self.assertEqual(
+            self.client.post(
+                root + "/resume", json={"parallel_requests": 0}
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post(
+                root + "/resume", json={"parallel_requests": 9}
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post(
+                root + "/resume",
+                json={"parallel_requests": 3, "auto_apply_variant": "short"},
+            ).status_code,
+            202,
+        )
+        self.jobs.resume.assert_called_with(
+            "one", ResumeJob(parallel_requests=3, auto_apply_variant="short")
+        )
 
     def test_binary_media_query_and_multiple_cookies_survive_proxy(self):
         response = self.client.get("/api/media", params={"path": "a & b/海#1.jpg"})

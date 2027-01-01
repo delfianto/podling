@@ -34,6 +34,9 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   const preset = ref("");
   const variant = ref<CaptionVariant>("long");
   const limit = ref("0");
+  const batchSize = ref("0");
+  const parallelRequests = ref("2");
+  const autoApply = ref(true);
   const trigger = ref("");
   const job = ref<CaptionJob | null>(null);
   const busy = ref(false);
@@ -76,8 +79,17 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
   }
 
   watch(variants, (values) => {
-    if (!values.includes(variant.value)) variant.value = "long";
+    if (!values.includes(variant.value)) variant.value = values[0] ?? "long";
   });
+
+  watch(
+    () => job.value?.auto_apply_variant,
+    (jobVariant) => {
+      if (jobVariant && variants.value.includes(jobVariant)) {
+        variant.value = jobVariant;
+      }
+    },
+  );
 
   async function fetchJob() {
     if (busy.value || job.value?.status !== "running") return;
@@ -218,23 +230,44 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     pause();
   });
 
-  async function runAction(action: "start" | "cancel" | "apply") {
+  async function runAction(action: "start" | "cancel" | "resume" | "apply") {
     const activeFolder = folder.value;
     const id = job.value?.id;
     busy.value = true;
     error.value = "";
     try {
       if (action === "start") {
+        const parsedBatch = Number.parseInt(batchSize.value, 10);
+        const safeBatch = Number.isFinite(parsedBatch) && parsedBatch >= 0 ? parsedBatch : 0;
+        const parsedParallel = Number.parseInt(parallelRequests.value, 10);
+        const safeParallel =
+          Number.isFinite(parsedParallel) && parsedParallel >= 1 ? Math.min(8, parsedParallel) : 2;
         const rawStarted = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs`, {
           folder: activeFolder,
           preset: preset.value,
           limit: Number(limit.value),
           trigger: trigger.value,
+          batch_size: safeBatch,
+          parallel_requests: safeParallel,
+          auto_apply_variant: autoApply.value ? variant.value : null,
         });
         const started = parseCaptionJobStatusResponse(rawStarted);
         if (activeFolder === folder.value) job.value = started;
       } else if (action === "cancel") {
         await apiPost(`${CAPTIONER_ROUTE}/jobs/${id}/cancel`, {});
+      } else if (action === "resume") {
+        const parsedParallel = Number.parseInt(parallelRequests.value, 10);
+        const safeParallel =
+          Number.isFinite(parsedParallel) && parsedParallel >= 1 ? Math.min(8, parsedParallel) : 2;
+        const rawResumed = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs/${id}/resume`, {
+          parallel_requests: safeParallel,
+          auto_apply_variant: autoApply.value ? variant.value : null,
+        });
+        const resumed = parseCaptionJobStatusResponse(rawResumed);
+        if (activeFolder === folder.value) {
+          job.value = resumed;
+          toast.success("Resumed caption job");
+        }
       } else {
         const rawApplied = await apiPost<unknown>(`${CAPTIONER_ROUTE}/jobs/${id}/apply`, {
           variant: variant.value,
@@ -258,6 +291,9 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
     variant,
     variants,
     limit,
+    batchSize,
+    parallelRequests,
+    autoApply,
     trigger,
     job,
     busy,

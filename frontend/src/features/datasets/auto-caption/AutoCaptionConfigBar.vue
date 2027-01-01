@@ -1,8 +1,28 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { ArrowRight, Check, Wand2, X } from "@lucide/vue";
-import { BaseBadge, BaseButton, BaseInput, BasePillGroup, BaseSelect } from "@/shared/ui";
+import { ArrowRight, Check, RotateCcw, Wand2, X } from "@lucide/vue";
+import {
+  BaseBadge,
+  BaseButton,
+  BaseInput,
+  BasePillGroup,
+  BaseSelect,
+  BaseToggle,
+} from "@/shared/ui";
 import { type CaptionJob, type CaptionPreset, type CaptionVariant } from "./use-caption-job";
+
+const PIPELINE_MODE_OPTIONS = [
+  { value: "0", label: "Zero-swap (stream .txt)" },
+  { value: "100", label: "Chunk 100 images" },
+  { value: "250", label: "Chunk 250 images" },
+];
+
+const PARALLEL_SLOT_OPTIONS = [
+  { value: "1", label: "1 req / GPU" },
+  { value: "2", label: "2 req / GPU" },
+  { value: "3", label: "3 req / GPU" },
+  { value: "4", label: "4 req / GPU" },
+];
 
 const props = withDefaults(
   defineProps<{
@@ -12,6 +32,9 @@ const props = withDefaults(
     variant: CaptionVariant;
     variants: CaptionVariant[];
     limit: string;
+    batchSize?: string;
+    parallelRequests?: string;
+    autoApply?: boolean;
     trigger: string;
     totalCount?: number;
     uncaptionedCount?: number;
@@ -22,6 +45,9 @@ const props = withDefaults(
     dirty: boolean;
   }>(),
   {
+    batchSize: "0",
+    parallelRequests: "2",
+    autoApply: true,
     totalCount: 0,
     uncaptionedCount: 0,
     entriesLoaded: false,
@@ -33,9 +59,13 @@ const emit = defineEmits<{
   "update:preset": [value: string];
   "update:variant": [value: CaptionVariant];
   "update:limit": [value: string];
+  "update:batchSize": [value: string];
+  "update:parallelRequests": [value: string];
+  "update:autoApply": [value: boolean];
   "update:trigger": [value: string];
   start: [];
   cancel: [];
+  resume: [];
   apply: [];
   "save-dirty": [];
   "review-captioned": [];
@@ -82,10 +112,29 @@ const startLabel = computed(() => {
   return "Start Auto-Caption";
 });
 
+const isResumable = computed(
+  () =>
+    props.job !== null &&
+    (props.job.status === "interrupted" ||
+      props.job.status === "cancelled" ||
+      props.job.status === "failed"),
+);
 const hasCompletedJob = computed(
   () => props.job !== null && props.job.status === "complete" && props.job.generated > 0,
 );
-const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && !props.dirty);
+const writtenCount = computed(() => props.job?.written ?? 0);
+const isApplied = computed(
+  () =>
+    hasCompletedJob.value &&
+    !props.dirty &&
+    (writtenCount.value >= (props.job?.generated ?? 0) || allCaptioned.value),
+);
+const hasUnappliedDrafts = computed(
+  () =>
+    hasCompletedJob.value &&
+    writtenCount.value < (props.job?.generated ?? 0) &&
+    !allCaptioned.value,
+);
 </script>
 
 <template>
@@ -140,9 +189,52 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
 
         <label class="flex flex-col gap-1">
           <span class="text-caption font-semibold uppercase tracking-wider text-muted">
-            Trigger Prefix
+            GPU slots
+          </span>
+          <div class="w-32">
+            <BaseSelect
+              :model-value="parallelRequests"
+              size="compact"
+              select-class="w-full"
+              aria-label="GPU slots"
+              :options="PARALLEL_SLOT_OPTIONS"
+              @update:model-value="emit('update:parallelRequests', String($event))"
+            />
+          </div>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-caption font-semibold uppercase tracking-wider text-muted">
+            Pipeline mode
           </span>
           <div class="w-44">
+            <BaseSelect
+              :model-value="batchSize"
+              size="compact"
+              select-class="w-full"
+              aria-label="Pipeline mode"
+              :options="PIPELINE_MODE_OPTIONS"
+              @update:model-value="emit('update:batchSize', String($event))"
+            />
+          </div>
+        </label>
+
+        <div v-if="variants.length > 1" class="flex flex-col gap-1">
+          <span class="text-caption font-semibold uppercase tracking-wider text-muted">
+            Output variant
+          </span>
+          <BasePillGroup
+            :model-value="variant"
+            :options="variants.map((v) => ({ value: v, label: v }))"
+            @update:model-value="(val) => emit('update:variant', val as CaptionVariant)"
+          />
+        </div>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-caption font-semibold uppercase tracking-wider text-muted">
+            Trigger Prefix
+          </span>
+          <div class="w-40">
             <BaseInput
               :model-value="trigger"
               size="compact"
@@ -152,6 +244,15 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
             />
           </div>
         </label>
+
+        <div class="flex h-8.5 items-center px-1">
+          <BaseToggle
+            :model-value="autoApply"
+            size="compact"
+            label="Write .txt incrementally"
+            @update:model-value="emit('update:autoApply', Boolean($event))"
+          />
+        </div>
 
         <BaseButton
           v-if="job?.status === 'running'"
@@ -174,6 +275,29 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
           </BaseButton>
         </template>
 
+        <template v-else-if="isResumable && job">
+          <BaseButton
+            size="compact"
+            variant="primary"
+            :disabled="busy"
+            title="Resume from saved SQLite stage checkpoints without re-running completed batches"
+            @click="emit('resume')"
+          >
+            <template #icon-left><RotateCcw class="size-3.5" /></template>
+            <span>Resume Job ({{ job.completed ?? 0 }}/{{ job.total }})</span>
+          </BaseButton>
+          <BaseButton
+            v-if="!allCaptioned"
+            size="compact"
+            variant="outline"
+            :disabled="busy || !preset"
+            @click="emit('start')"
+          >
+            <template #icon-left><Wand2 class="size-3.5" /></template>
+            <span>{{ startLabel }}</span>
+          </BaseButton>
+        </template>
+
         <BaseButton v-else-if="allCaptioned" size="compact" variant="outline" disabled>
           <template #icon-left><Check class="size-3.5" /></template>
           <span>{{ startLabel }}</span>
@@ -184,7 +308,7 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
           size="compact"
           variant="primary"
           :disabled="busy || !preset"
-          title="Starts a background captioning job saving drafts without overwriting existing .txt files"
+          title="Starts a background captioning job without overwriting existing .txt files"
           @click="emit('start')"
         >
           <template #icon-left><Wand2 class="size-3.5" /></template>
@@ -194,13 +318,15 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
 
       <div v-if="hasCompletedJob" class="flex flex-wrap items-center gap-2">
         <template v-if="isApplied">
-          <BaseBadge variant="success" size="sm">Applied to dataset</BaseBadge>
+          <BaseBadge variant="success" size="sm">
+            Applied ({{ writtenCount || totalCount }} .txt)
+          </BaseBadge>
           <BaseButton size="compact" variant="outline" @click="emit('review-captioned')">
             <span>Review Captions</span>
             <template #icon-right><ArrowRight class="size-3.5" /></template>
           </BaseButton>
         </template>
-        <template v-else>
+        <template v-else-if="hasUnappliedDrafts">
           <span class="text-caption font-semibold uppercase tracking-wider text-muted">
             Variant
           </span>
@@ -238,8 +364,14 @@ const isApplied = computed(() => hasCompletedJob.value && allCaptioned.value && 
       in Review or Caption Studio to regenerate it.
     </p>
 
+    <p v-else-if="autoApply" class="text-caption text-muted">
+      Runs the witness sweep once across both GPUs with zero model swaps, then streams each
+      <code class="font-mono">.txt</code> sidecar to disk as the final model finishes each image
+      (existing <code class="font-mono">.txt</code> files are never overwritten).
+    </p>
+
     <p v-else class="text-caption text-muted">
-      Auto-Caption saves drafts to the job first without overwriting existing
+      Draft-only mode: saves all passes in SQLite without writing
       <code class="font-mono">.txt</code> files until you click
       <strong class="font-medium text-subtle">Apply to Dataset</strong>.
     </p>

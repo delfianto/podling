@@ -45,6 +45,14 @@ const CaptionJobStatusSchema = z.object({
   stage_count: z.number().int().min(1).optional(),
   stage_done: z.number().int().min(0).optional(),
   stage_total: z.number().int().min(0).optional(),
+  batch_size: z.number().int().min(0).optional(),
+  parallel_requests: z.number().int().min(1).optional(),
+  auto_apply_variant: CaptionVariantSchema.nullable().optional(),
+  batch_index: z.number().int().min(1).optional(),
+  batch_count: z.number().int().min(1).optional(),
+  completed: z.number().int().min(0).optional(),
+  written: z.number().int().min(0).optional(),
+  skipped: z.number().int().min(0).optional(),
   preview: z.array(CaptionPreviewItemSchema).max(12),
 });
 

@@ -44,14 +44,17 @@ def source_stamp(path: Path) -> str:
 
 
 def _list_regular_images(folder: Path) -> list[Path]:
-    return sorted(
-        path
-        for path in folder.iterdir()
-        if not path.name.startswith(".")
-        and path.suffix.lower() in IMAGE_SUFFIXES
-        and not path.is_symlink()
-        and path.is_file()
-    )
+    paths: list[Path] = []
+    with os.scandir(folder) as it:
+        for entry in it:
+            if (
+                not entry.name.startswith(".")
+                and Path(entry.name).suffix.lower() in IMAGE_SUFFIXES
+                and not entry.is_symlink()
+                and entry.is_file(follow_symlinks=False)
+            ):
+                paths.append(Path(entry.path))
+    return sorted(paths)
 
 
 def count_unique_image_stems(folder: Path) -> Counter[str]:

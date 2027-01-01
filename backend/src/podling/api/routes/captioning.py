@@ -11,7 +11,12 @@ from pydantic import ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
-from podling.domains.captioning.models import ApplyJob, CaptionJobError, StartJob
+from podling.domains.captioning.models import (
+    ApplyJob,
+    CaptionJobError,
+    ResumeJob,
+    StartJob,
+)
 
 from ..dependencies import GatewayDependencies
 from ..middleware.session import TOKEN_META_RE, forwarded_headers, send_stateless
@@ -106,6 +111,15 @@ def build_caption_api_handler(
                 if action == "cancel":
                     deps.caption_jobs.cancel(job)
                     return JSONResponse({"cancelled": True}, status_code=202)
+                if action == "resume":
+                    resume_data = (
+                        ResumeJob.model_validate_json(payload)
+                        if payload.strip()
+                        else ResumeJob()
+                    )
+                    return JSONResponse(
+                        deps.caption_jobs.resume(job, resume_data), status_code=202
+                    )
                 if action == "apply":
                     data = ApplyJob.model_validate_json(payload)
                     return JSONResponse(deps.caption_jobs.apply(job, data.variant))

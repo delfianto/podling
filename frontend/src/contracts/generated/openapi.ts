@@ -34,6 +34,14 @@ export interface CaptionJobStatusResponse {
   stage_count?: number;
   stage_done?: number;
   stage_total?: number;
+  batch_size?: number;
+  parallel_requests?: number;
+  auto_apply_variant?: "long" | "short" | "taggy" | null;
+  batch_index?: number;
+  batch_count?: number;
+  completed?: number;
+  written?: number;
+  skipped?: number;
   preview: Array<CaptionPreviewItem>;
 }
 
@@ -80,11 +88,19 @@ export interface LocalBundlesResponseModel {
   externalRoots?: Record<string, string> | null;
 }
 
+export interface ResumeJob {
+  parallel_requests?: number | null;
+  auto_apply_variant?: "long" | "short" | "taggy" | null;
+}
+
 export interface StartJob {
   folder: string;
   preset: string;
   limit?: number;
   trigger?: string | null;
+  batch_size?: number;
+  parallel_requests?: number;
+  auto_apply_variant?: "long" | "short" | "taggy" | null;
 }
 
 export interface TrainingPlanRequestModel {
@@ -132,6 +148,12 @@ export interface PodlingOwnedOperations {
     method: "POST";
     path: "/api/v1/captioning/jobs/{job}/cancel";
     response: CaptionCancelResponse;
+  };
+  resumeCaptioningJob: {
+    method: "POST";
+    path: "/api/v1/captioning/jobs/{job}/resume";
+    requestBody: ResumeJob;
+    response: CaptionJobStatusResponse;
   };
   applyCaptioningJob: {
     method: "POST";

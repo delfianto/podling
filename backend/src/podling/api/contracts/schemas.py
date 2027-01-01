@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from podling.domains.captioning.models import (
     ApplyJob,
     JobState,
+    ResumeJob,
     StartJob,
     Variant,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "JobState",
     "LocalBundleDefinition",
     "LocalBundlesResponseModel",
+    "ResumeJob",
     "StartJob",
     "TrainingPlanRequestModel",
     "TrainingPlanResponseModel",
@@ -93,6 +95,14 @@ class CaptionJobStatusResponse(BaseModel):
     stage_count: int = Field(default=1, ge=1)
     stage_done: int = Field(default=0, ge=0)
     stage_total: int = Field(default=0, ge=0)
+    batch_size: int = Field(default=0, ge=0)
+    parallel_requests: int = Field(default=2, ge=1, le=8)
+    auto_apply_variant: Variant | None = None
+    batch_index: int = Field(default=1, ge=1)
+    batch_count: int = Field(default=1, ge=1)
+    completed: int = Field(default=0, ge=0)
+    written: int = Field(default=0, ge=0)
+    skipped: int = Field(default=0, ge=0)
     preview: list[CaptionPreviewItem] = Field(max_length=12)
 
 

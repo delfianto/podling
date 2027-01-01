@@ -206,6 +206,7 @@ class CompatibilitySurfaceTests(unittest.IsolatedAsyncioTestCase):
                         ("/api/v1/captioning/jobs/{job}/events", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/{job}/images", ["GET", "HEAD"]),
                         ("/api/v1/captioning/jobs/{job}/cancel", ["POST"]),
+                        ("/api/v1/captioning/jobs/{job}/resume", ["POST"]),
                         ("/api/v1/captioning/jobs/{job}/apply", ["POST"]),
                         ("/ui-api/local/bundles", ["GET", "HEAD"]),
                         ("/api/dataset-captioner/{action}", ["GET", "HEAD", "POST"]),

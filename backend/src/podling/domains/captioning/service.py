@@ -32,22 +32,23 @@ from .models import (
     CaptionJobError,
     OnnxTaggerConfig,
     Preset,
+    ResumeJob,
     Settings,
     Stage,
     StartJob,
     Variant,
     format_preset_options,
     load_caption_settings,
+    preset_variants,
 )
 from .pipeline import (
     StageKind,
     collect_preset_models,
     execute_caption_pipeline,
-    execute_onnx_tagger_stage,
     process_image_stage,
     validate_preset_against_daemon_profiles,
 )
-from .publishing import publish_job_captions
+from .publishing import publish_batch_captions, publish_job_captions
 from .repository import CaptionRepository
 
 
@@ -169,6 +170,14 @@ class CaptionJobs:
         preset = settings.presets.get(data.preset)
         if preset is None:
             raise CaptionJobError("Unknown caption preset")
+        allowed_variants = preset_variants(preset)
+        if (
+            data.auto_apply_variant is not None
+            and data.auto_apply_variant not in allowed_variants
+        ):
+            raise CaptionJobError(
+                f"Preset {data.preset!r} does not produce variant {data.auto_apply_variant!r}"
+            )
         folder = self.folder(data.folder)
         eligible = select_eligible_images(folder, data.limit)
         if not eligible:
@@ -188,10 +197,81 @@ class CaptionJobs:
             data.preset,
             trigger,
             [(path.name, self.stamp(path)) for path in eligible],
+            batch_size=data.batch_size,
+            parallel_requests=data.parallel_requests,
+            auto_apply_variant=data.auto_apply_variant,
         )
         self.active_job = job
         self.task = asyncio.create_task(
-            self.run(job, folder, preset, registry, url, tagger_spec=tagger_spec)
+            self.run(
+                job,
+                folder,
+                preset,
+                registry,
+                url,
+                tagger_spec=tagger_spec,
+                batch_size=data.batch_size,
+                parallel_requests=data.parallel_requests,
+                auto_apply_variant=data.auto_apply_variant,
+            )
+        )
+        self._notify(job)
+        return self.status(job)
+
+    def resume(self, job: str, data: ResumeJob | None = None) -> dict[str, Any]:
+        if self.task and not self.task.done():
+            raise CaptionJobError("A caption job is already running", 409)
+        row = self.repo.get_job_row(job)
+        if row["status"] not in {"interrupted", "cancelled", "failed"}:
+            raise CaptionJobError(
+                "Only interrupted, cancelled, or failed caption jobs can be resumed",
+                409,
+            )
+        settings, registry, url = self.settings()
+        preset = settings.presets.get(row["preset"])
+        if preset is None:
+            raise CaptionJobError("Unknown caption preset")
+        auto_apply_variant: Variant | None = (
+            data.auto_apply_variant
+            if data is not None and data.auto_apply_variant is not None
+            else row.get("auto_apply_variant")
+        )
+        if auto_apply_variant is not None and auto_apply_variant not in preset_variants(
+            preset
+        ):
+            raise CaptionJobError(
+                f"Preset {row['preset']!r} does not produce variant {auto_apply_variant!r}"
+            )
+        folder = self.folder(row["folder"])
+        batch_size = int(row.get("batch_size") or 0)
+        parallel_requests = (
+            data.parallel_requests
+            if data is not None and data.parallel_requests is not None
+            else int(row.get("parallel_requests") or 2)
+        )
+        tagger_spec = (
+            _resolve_tagger_spec(self.tagger_root, settings.taggers[preset.onnx_tagger])
+            if preset.onnx_tagger is not None
+            else None
+        )
+        self.repo.prepare_for_resume(
+            job,
+            parallel_requests=parallel_requests,
+            auto_apply_variant=auto_apply_variant,
+        )
+        self.active_job = job
+        self.task = asyncio.create_task(
+            self.run(
+                job,
+                folder,
+                preset,
+                registry,
+                url,
+                tagger_spec=tagger_spec,
+                batch_size=batch_size,
+                parallel_requests=parallel_requests,
+                auto_apply_variant=auto_apply_variant,
+            )
         )
         self._notify(job)
         return self.status(job)
@@ -265,6 +345,9 @@ class CaptionJobs:
         url: str,
         *,
         tagger_spec: OnnxTaggerSpec | None = None,
+        batch_size: int = 0,
+        parallel_requests: int = 2,
+        auto_apply_variant: Variant | None = None,
     ) -> None:
         preset_models = collect_preset_models(preset)
         tag_fn = (
@@ -272,17 +355,34 @@ class CaptionJobs:
             if tagger_spec is not None
             else None
         )
+
+        def _on_batch_complete(completed_names: list[str]) -> None:
+            if auto_apply_variant is not None:
+                publish_batch_captions(
+                    repo=self.repo,
+                    dataset_root=self.root,
+                    job_id=job,
+                    variant=auto_apply_variant,
+                    names=completed_names,
+                    stamp_fn=self.stamp,
+                )
+
         try:
             if not preset_models:
                 if tag_fn is None:
                     raise RuntimeError("ONNX tagger configuration is missing")
-                await execute_onnx_tagger_stage(
+                await execute_caption_pipeline(
+                    client=None,
                     repo=self.repo,
                     job_id=job,
                     folder=folder,
                     preset=preset,
-                    tag_image_fn=tag_fn,
+                    generate_fn=self.generate,
+                    encode_image_fn=self.image_url,
                     stamp_fn=self.stamp,
+                    tag_image_fn=tag_fn,
+                    batch_size=batch_size,
+                    on_batch_complete=_on_batch_complete,
                     on_progress=lambda: self._notify(job),
                 )
             else:
@@ -293,6 +393,19 @@ class CaptionJobs:
                             validate_preset_against_daemon_profiles(preset, profiles)
                         runtime = await fetch_daemon_runtime(client)
                         max_concurrent = runtime.max_loaded_models if runtime else 1
+                        effective_parallel = (
+                            max(1, parallel_requests) if runtime is not None else 1
+                        )
+
+                        async def _on_models_transition(
+                            finished_models: list[str],
+                        ) -> None:
+                            if profiles is not None and self.unload_on_finish:
+                                with contextlib.suppress(Exception):
+                                    await unload_daemon_profiles(
+                                        client, finished_models
+                                    )
+
                         await execute_caption_pipeline(
                             client=client,
                             repo=self.repo,
@@ -303,7 +416,11 @@ class CaptionJobs:
                             encode_image_fn=self.image_url,
                             stamp_fn=self.stamp,
                             max_concurrent_models=max_concurrent,
+                            parallel_requests=effective_parallel,
                             tag_image_fn=tag_fn,
+                            batch_size=batch_size,
+                            on_batch_complete=_on_batch_complete,
+                            on_models_transition=_on_models_transition,
                             on_progress=lambda: self._notify(job),
                         )
                     finally:

@@ -147,6 +147,11 @@ def create_webui_app(
                 methods=["POST"],
             ),
             Route(
+                "/api/v1/captioning/jobs/{job}/resume",
+                _build_v1_caption_action(caption_api, "resume"),
+                methods=["POST"],
+            ),
+            Route(
                 "/api/v1/captioning/jobs/{job}/apply",
                 _build_v1_caption_action(caption_api, "apply"),
                 methods=["POST"],

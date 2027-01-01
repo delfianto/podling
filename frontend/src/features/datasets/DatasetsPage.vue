@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ArrowRight, Check, LayoutGrid, List, Scissors, Wand2 } from "@lucide/vue";
+import { ArrowRight, Check, LayoutGrid, List, RotateCcw, Scissors, Wand2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { type DatasetSummary } from "@/shared/types";
 import WorkspaceLayout from "@/shared/layout/WorkspaceLayout.vue";
@@ -48,11 +48,37 @@ const isFullyCaptioned = computed(() => {
   return !!ds && ds.count > 0 && (ds.captioned ?? 0) >= ds.count;
 });
 
+const RELOAD_THROTTLE_MS = 1500;
+let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+let lastReloadAt = 0;
+
+function clearReloadTimer(): void {
+  if (reloadTimer) {
+    clearTimeout(reloadTimer);
+    reloadTimer = undefined;
+  }
+}
+
 function reloadCaptionsAndDatasets() {
+  clearReloadTimer();
+  lastReloadAt = Date.now();
   if (selectedFolder.value) {
     void loadDatasetCaptions(selectedFolder.value, true);
   }
   void schemaStore.fetchDatasets();
+}
+
+function scheduleThrottledReload() {
+  const elapsed = Date.now() - lastReloadAt;
+  if (elapsed >= RELOAD_THROTTLE_MS) {
+    reloadCaptionsAndDatasets();
+    return;
+  }
+  if (reloadTimer) return;
+  reloadTimer = setTimeout(() => {
+    reloadTimer = undefined;
+    reloadCaptionsAndDatasets();
+  }, RELOAD_THROTTLE_MS - elapsed);
 }
 
 const captionJob = useCaptionJob(selectedFolder, reloadCaptionsAndDatasets);
@@ -74,19 +100,28 @@ function scheduleSettledReloads(): void {
     );
   }
 }
-onBeforeUnmount(clearSettleTimers);
+onBeforeUnmount(() => {
+  clearReloadTimer();
+  clearSettleTimers();
+});
 
 watch(
-  () => [captionJob.job.value?.status, captionJob.job.value?.generated] as const,
-  ([status, generated], [prevStatus, prevGenerated]) => {
+  () =>
+    [
+      captionJob.job.value?.status,
+      captionJob.job.value?.written,
+      captionJob.job.value?.completed,
+    ] as const,
+  ([status, written, completed], [prevStatus, prevWritten, prevCompleted]) => {
     const finished = prevStatus === "running" && (status === "complete" || status === "cancelled");
-    const progressed =
-      generated !== undefined && prevGenerated !== undefined && generated > prevGenerated;
+    const batchPublished =
+      (written !== undefined && prevWritten !== undefined && written > prevWritten) ||
+      (completed !== undefined && prevCompleted !== undefined && completed > prevCompleted);
     if (finished) {
       reloadCaptionsAndDatasets();
       scheduleSettledReloads();
-    } else if (progressed) {
-      reloadCaptionsAndDatasets();
+    } else if (batchPublished) {
+      scheduleThrottledReload();
     }
   },
 );
@@ -120,11 +155,19 @@ const otherJobProgress = computed(() =>
 const showRunningBanner = computed(
   () => activeSubTab.value !== "autocaption" && captionJob.job.value?.status === "running",
 );
+const showResumableBanner = computed(
+  () =>
+    activeSubTab.value !== "autocaption" &&
+    (captionJob.job.value?.status === "interrupted" ||
+      captionJob.job.value?.status === "cancelled") &&
+    !busyOtherFolder.value,
+);
 const showReadyToApplyBanner = computed(
   () =>
     activeSubTab.value !== "autocaption" &&
     captionJob.job.value?.status === "complete" &&
     captionJob.job.value.generated > 0 &&
+    (captionJob.job.value.written ?? 0) < captionJob.job.value.generated &&
     !loadingCaptions.value &&
     uncaptionedCount.value > 0,
 );
@@ -256,6 +299,36 @@ onMounted(async () => {
           @click="captionJob.runAction('cancel')"
         >
           Cancel
+        </BaseButton>
+      </div>
+    </div>
+
+    <div
+      v-else-if="showResumableBanner && captionJob.job.value"
+      class="panel mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 px-3.5 py-2 text-xs"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <BaseBadge variant="warning" mono>{{ captionJob.job.value.status }}</BaseBadge>
+        <span class="truncate text-base-content">
+          <strong class="font-mono-num font-semibold">
+            {{ captionJob.job.value.completed ?? 0 }} / {{ captionJob.job.value.total }}
+          </strong>
+          completed ({{ captionJob.job.value.written ?? 0 }} .txt written) on
+          <span class="font-mono">{{ selectedDataset?.name }}</span>.
+        </span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <BaseButton size="compact" variant="ghost" @click="activeSubTab = 'autocaption'">
+          Open Auto-Caption
+        </BaseButton>
+        <BaseButton
+          size="compact"
+          variant="primary"
+          :disabled="captionJob.busy.value"
+          @click="captionJob.runAction('resume')"
+        >
+          <template #icon-left><RotateCcw class="size-3.5" /></template>
+          <span>Resume Job</span>
         </BaseButton>
       </div>
     </div>

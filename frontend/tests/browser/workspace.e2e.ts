@@ -535,6 +535,89 @@ test("auto-caption stage trace auto-loads next page on scroll without clicking l
   expect(offsets).toEqual([0, 50]);
 });
 
+test("interrupted auto-caption job offers one-click resume and completes cleanly", async ({
+  page,
+  workerApi,
+}) => {
+  await page.route("**/api/v1/captioning/options*", (route) =>
+    route.fulfill({
+      json: { presets: [{ id: "detailed", label: "Detailed", variants: ["long", "short"] }] },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/latest*", (route) =>
+    route.fulfill({
+      json: {
+        job: {
+          id: "cap-resume",
+          folder: "studies",
+          preset: "detailed",
+          trigger: "studies",
+          status: "interrupted",
+          stage: "Witnesses 1–2",
+          failure: "Caption server restarted",
+          total: 2,
+          generated: 1,
+          failed: 0,
+          completed: 1,
+          written: 1,
+          batch_size: 24,
+          batch_index: 1,
+          batch_count: 1,
+          auto_apply_variant: "long",
+          preview: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/cap-resume/images*", (route) =>
+    route.fulfill({
+      json: { job_id: "cap-resume", filter: "latest", total: 0, limit: 50, offset: 0, items: [] },
+    }),
+  );
+  await page.route("**/api/v1/captioning/jobs/cap-resume/resume", (route) => {
+    workerApi.writes.push({
+      path: "/api/v1/captioning/jobs/cap-resume/resume",
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({
+      status: 202,
+      json: {
+        id: "cap-resume",
+        folder: "studies",
+        preset: "detailed",
+        trigger: "studies",
+        status: "complete",
+        stage: "Format captions",
+        failure: null,
+        total: 2,
+        generated: 2,
+        failed: 0,
+        completed: 2,
+        written: 2,
+        batch_size: 24,
+        batch_index: 1,
+        batch_count: 1,
+        auto_apply_variant: "long",
+        preview: [],
+      },
+    });
+  });
+
+  await page.goto("/datasets?tab=autocaption&dataset=studies");
+  const resumeBtn = page.getByRole("button", { name: "Resume Job (1/2)" });
+  await expect(resumeBtn).toBeVisible();
+  await resumeBtn.click();
+
+  await expect(page.getByText("Applied (2 .txt)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review Captions" })).toBeVisible();
+  expect(workerApi.writes).toEqual([
+    {
+      path: "/api/v1/captioning/jobs/cap-resume/resume",
+      body: { parallel_requests: 2, auto_apply_variant: "long" },
+    },
+  ]);
+});
+
 test("image prep exposes detector/identity controls and tests face detection on one photo", async ({
   page,
   workerApi,

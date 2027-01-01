@@ -59,6 +59,7 @@ class V1AliasParityTests(unittest.TestCase):
             jobs.latest.return_value = sample_job
             jobs.status.return_value = sample_job
             jobs.start.return_value = sample_job
+            jobs.resume.return_value = sample_job
             jobs.apply.return_value = {"written": 1, "skipped": 0}
 
             state_status = 200
@@ -139,6 +140,12 @@ class V1AliasParityTests(unittest.TestCase):
                     (
                         "/api/v1/captioning/jobs/j1/cancel",
                         "/api/dataset-captioner/j1/cancel",
+                        {},
+                        202,
+                    ),
+                    (
+                        "/api/v1/captioning/jobs/j1/resume",
+                        "/api/dataset-captioner/j1/resume",
                         {},
                         202,
                     ),

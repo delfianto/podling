@@ -110,6 +110,12 @@ describe("useCaptionJob", () => {
     state.preset.value = "detailed";
     await state.runAction("start");
     expect(state.job.value?.status).toBe("running");
+    const startCall = calls.find((c) => c.url.pathname === "/api/v1/captioning/jobs");
+    expect(startCall?.body).toMatchObject({
+      batch_size: 0,
+      parallel_requests: 2,
+      auto_apply_variant: "long",
+    });
 
     await state.fetchJob();
     expect(statusCalls).toBe(1);
@@ -172,5 +178,35 @@ describe("useCaptionJob", () => {
     const cancelCall = calls.find((c) => c.url.pathname === "/api/v1/captioning/jobs/run-9/cancel");
     expect(cancelCall?.method).toBe("POST");
     expect(cancelCall?.body).toEqual({});
+  });
+
+  it("posts parallel_requests and auto_apply_variant when resuming an interrupted job", async () => {
+    const folder = ref("/datasets/a");
+    const calls = intercept(({ url }) => {
+      if (url.pathname.endsWith("/options")) {
+        return Response.json({
+          presets: [{ id: "detailed", label: "Detailed", variants: ["long"] }],
+        });
+      }
+      if (url.pathname.endsWith("/latest")) {
+        return Response.json({
+          job: makeJob({ id: "run-7", status: "interrupted", completed: 2 }),
+        });
+      }
+      if (url.pathname.endsWith("/resume")) {
+        return Response.json(makeJob({ id: "run-7", status: "running", completed: 2 }));
+      }
+      return Response.json({ ok: true });
+    });
+
+    const state = scope.run(() => useCaptionJob(folder, vi.fn()))!;
+    await flush();
+    expect(state.job.value?.status).toBe("interrupted");
+    await state.runAction("resume");
+
+    const resumeCall = calls.find((c) => c.url.pathname === "/api/v1/captioning/jobs/run-7/resume");
+    expect(resumeCall?.method).toBe("POST");
+    expect(resumeCall?.body).toEqual({ parallel_requests: 2, auto_apply_variant: "long" });
+    expect(state.job.value?.status).toBe("running");
   });
 });
