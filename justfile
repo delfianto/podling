@@ -17,14 +17,16 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 frontend_dir := "frontend"
 backend_dir := "backend"
+tools_dir := "tools"
 
 default:
     @just --list
 
-# Frozen installs for both workspaces
+# Frozen installs for all workspaces
 setup:
     cd {{frontend_dir}} && bun install --frozen-lockfile
     cd {{backend_dir}} && uv sync --locked --extra mcp
+    cd {{tools_dir}} && uv sync --locked --extra mcp
 
 # Run the HTTP gateway and Vite dev server together (stops only the child PID it started)
 dev:
@@ -53,10 +55,11 @@ dev-frontend:
 dev-backend:
     cd {{backend_dir}} && FIZGIG_WEBUI_HOST="${FIZGIG_WEBUI_HOST:-127.0.0.1}" FIZGIG_WEBUI_PORT="${FIZGIG_WEBUI_PORT:-8081}" uv run --locked --extra mcp python -m podling.api.app
 
-# Non-mutating formatting, lint, contract drift, and type checks across both workspaces
+# Non-mutating formatting, lint, contract drift, and type checks across all workspaces
 check: check-contracts
     cd {{frontend_dir}} && bun run check && bun run typecheck
     cd {{backend_dir}} && uv run --locked --extra mcp ruff format --check src tests tools && uv run --locked --extra mcp ruff check src tests tools && uv run --locked --extra mcp basedpyright
+    cd {{tools_dir}} && uv run --locked --extra mcp ruff format --check src tests && uv run --locked --extra mcp ruff check src tests && uv run --locked --extra mcp basedpyright
 
 # Regenerate contracts/openapi.yaml and frontend generated TypeScript types
 contracts:
@@ -67,7 +70,7 @@ check-contracts:
     cd {{backend_dir}} && uv run --locked --extra mcp python -m podling.api.contracts.export --check
 
 # Run all unit and integration suites (hermetic, no GPU/live services)
-test: test-frontend test-backend
+test: test-frontend test-backend test-tools
 
 # Run WebUI unit/integration tests under both Bun and Vitest
 test-frontend:
@@ -76,6 +79,10 @@ test-frontend:
 # Run Python unittest suite
 test-backend:
     cd {{backend_dir}} && uv run --locked --extra mcp python -m unittest discover -s tests -v
+
+# Run local dataset-prep toolkit unittest suite
+test-tools:
+    cd {{tools_dir}} && uv run --locked --extra mcp python -m unittest discover -s tests -v
 
 # Build a fresh production bundle and execute Playwright Chromium workflows
 test-browser:

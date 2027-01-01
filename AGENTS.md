@@ -22,6 +22,7 @@ Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`
 
 - **Frontend (`frontend/`):** `bun install --frozen-lockfile`, `bun run check`, `bun run typecheck`, `bun test`, `bun run test`, `bun run build`, `bun run test:browser`.
 - **Backend (`backend/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.
+- **Local dataset-prep tools (`tools/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests`, `uv run --locked --extra mcp ruff check src tests`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`. (Standalone host-side CLI `podling-prep` and local `stdio` MCP `podling-prep-mcp`; never bundled into the container image or `:8083` MCP.)
 
 ## Deployment and compatibility invariants
 

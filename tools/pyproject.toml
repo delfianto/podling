@@ -1,0 +1,41 @@
+[project]
+name = "dataset-prep"
+version = "0.1.0"
+description = "Local host-side dataset intake, hygiene, audit, frame/archive extraction, and AVIF-to-PNG tooling for Podling/Fizgig"
+requires-python = ">=3.12"
+dependencies = [
+    "pillow>=11",
+    "pydantic>=2.14.4",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0"]
+
+[project.scripts]
+podling-prep = "dataset_prep.cli:main"
+podling-prep-mcp = "dataset_prep.mcp_server:main"
+
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.basedpyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+reportDeprecated = "error"
+include = ["src", "tests"]
+extraPaths = ["src"]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "ruff>=0.17.7",
+]
