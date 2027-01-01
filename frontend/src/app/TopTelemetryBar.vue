@@ -23,15 +23,16 @@ const gpus = computed(() => resolveAvailableGpus(run.stats));
         <span
           v-for="gpu in gpus.slice(0, 2)"
           :key="gpu.index"
-          class="hidden lg:flex items-center gap-1.5 text-caption font-mono text-muted"
+          class="hidden lg:flex items-center gap-1.5 text-caption font-mono-num text-muted"
         >
-          <span class="h-1.5 w-10 bg-hairline-strong rounded-xs overflow-hidden">
+          <span class="h-1.5 w-16 shrink-0 bg-hairline-strong rounded-xs overflow-hidden">
             <span
               class="block h-full"
               :class="gpu.util > 92 ? 'bg-warning' : 'bg-primary'"
               :style="{ width: gpu.util + '%' }"
-            /> </span
-          >{{ gpu.util }}%
+            />
+          </span>
+          <span class="w-[4ch] shrink-0 text-right">{{ gpu.util }}%</span>
         </span>
         <ChevronDown class="size-3.5" />
       </BaseButton>
