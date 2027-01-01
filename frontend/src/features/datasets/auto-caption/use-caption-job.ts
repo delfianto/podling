@@ -195,7 +195,8 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
       pause();
       job.value = null;
       error.value = "";
-      trigger.value = datasetBasename(nextFolder);
+      const initialTrigger = datasetBasename(nextFolder);
+      trigger.value = initialTrigger;
       if (!nextFolder) return;
       const controller = new AbortController();
       lookup = controller;
@@ -214,7 +215,13 @@ export function useCaptionJob(folder: Ref<string>, onApplied: () => void) {
           { folder: nextFolder },
           { signal: controller.signal },
         );
-        if (!controller.signal.aborted) job.value = parseCaptionLatestJobResponse(rawLatest).job;
+        if (!controller.signal.aborted) {
+          const latest = parseCaptionLatestJobResponse(rawLatest).job;
+          job.value = latest;
+          if (latest?.trigger && trigger.value === initialTrigger) {
+            trigger.value = latest.trigger;
+          }
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           error.value = err instanceof Error ? err.message : String(err);

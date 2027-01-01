@@ -209,4 +209,45 @@ describe("useCaptionJob", () => {
     expect(resumeCall?.body).toEqual({ parallel_requests: 2, auto_apply_variant: "long" });
     expect(state.job.value?.status).toBe("running");
   });
+
+  it("syncs trigger from the latest job without clobbering manual edits", async () => {
+    const folder = ref("/datasets/igx_raisya_nadliya");
+    const lateLatest = deferredResponse();
+    intercept(({ url }) => {
+      if (url.pathname.endsWith("/options")) {
+        return Response.json({
+          presets: [{ id: "detailed", label: "Detailed", variants: ["long"] }],
+        });
+      }
+      if (url.searchParams.get("folder") === "/datasets/igx_raisya_nadliya") {
+        return Response.json({
+          job: makeJob({
+            id: "job-raisya",
+            folder: "igx_raisya_nadliya",
+            trigger: "raisya_nadliya",
+          }),
+        });
+      }
+      return lateLatest.pending;
+    });
+
+    const state = scope.run(() => useCaptionJob(folder, vi.fn()))!;
+    await flush();
+    expect(state.trigger.value).toBe("raisya_nadliya");
+
+    folder.value = "/datasets/igx_amelya_putri";
+    await nextTick();
+    state.trigger.value = "custom_trigger";
+    lateLatest.respond(
+      Response.json({
+        job: makeJob({
+          id: "job-amelya",
+          folder: "igx_amelya_putri",
+          trigger: "amelya_putri",
+        }),
+      }),
+    );
+    await flush();
+    expect(state.trigger.value).toBe("custom_trigger");
+  });
 });
