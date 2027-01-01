@@ -258,34 +258,37 @@ onBeforeUnmount(closeStream);
           </div>
         </div>
 
-        <div class="max-h-60 divide-y divide-hairline/60 overflow-y-auto">
+        <div
+          class="max-h-56 overflow-y-auto"
+          :class="filteredDatasets.length ? 'sm:columns-2 lg:columns-3 xl:columns-4 gap-0' : ''"
+        >
           <button
             v-for="ds in filteredDatasets"
             :key="ds.name"
             type="button"
-            class="flex w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
-            :class="selected.has(ds.name) ? 'bg-primary/8' : ''"
+            class="flex w-full break-inside-avoid items-center gap-2 border-b border-r border-hairline/50 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
+            :class="selected.has(ds.name) ? 'bg-primary/10' : ''"
             @click="toggleFolder(ds.name)"
           >
             <span
-              class="flex size-4 shrink-0 items-center justify-center rounded border transition-colors"
+              class="flex size-3.5 shrink-0 items-center justify-center rounded border transition-colors"
               :class="
                 selected.has(ds.name)
                   ? 'border-primary bg-primary text-primary-content'
                   : 'border-hairline bg-base-200'
               "
             >
-              <Check v-if="selected.has(ds.name)" class="size-3 stroke-3" />
+              <Check v-if="selected.has(ds.name)" class="size-2.5 stroke-3" />
             </span>
             <span class="min-w-0 flex-1 truncate font-mono text-base-content" :title="ds.name">
               {{ ds.name }}
             </span>
             <span class="shrink-0 font-mono-num text-caption text-muted">
-              {{ ds.count.toLocaleString() }} imgs
+              {{ ds.count.toLocaleString() }}
             </span>
           </button>
 
-          <p v-if="!filteredDatasets.length" class="px-3 py-6 text-center text-xs text-muted">
+          <p v-if="!filteredDatasets.length" class="px-3 py-5 text-center text-xs text-muted">
             {{
               listMode === "selected"
                 ? "No datasets selected yet."
