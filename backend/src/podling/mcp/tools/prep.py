@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import time
 from pathlib import Path
 from typing import Any, Literal
@@ -13,6 +12,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from podling.core.settings import load_backend_config
 from podling.domains.datasets.models import DatasetDomainError
 from podling.domains.datasets.paths import (
     container_dataset_path,
@@ -28,7 +28,7 @@ MAX_PREP_WAIT_SECONDS = 1800
 
 
 def _datasets_root() -> Path:
-    return Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+    return Path(load_backend_config().paths.datasets_root)
 
 
 def _append_log_lines(existing: list[str], chunk: Any) -> list[str]:

@@ -66,8 +66,11 @@ class Catalog:
         self.config = read_json(path)
         if self.config.get("version") != 1:
             raise CatalogError("Only local catalog version 1 is supported")
-        self.manifest = Path(os.environ.get("FIZGIG_MANIFEST_ROOT", "/catalog"))
-        self.models = Path(os.environ.get("FIZGIG_MODELS_ROOT", "/models"))
+        from podling.core.settings import load_backend_config
+
+        paths = load_backend_config().paths
+        self.manifest = Path(paths.manifest_root)
+        self.models = Path(paths.models_root)
         self.external = {
             name: Path(root)
             for name, root in self.config.get("external_roots", {}).items()

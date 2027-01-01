@@ -8,3 +8,4 @@ dist/
 *.local
 .env
 tools/config.toml
+backend/config.toml

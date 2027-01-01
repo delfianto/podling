@@ -14,7 +14,7 @@ backend/
 │   ├── podling/
 │   │   ├── api/                     # HTTP gateway: app, dependencies, __main__, middleware/session, routes/{catalog,captioning,proxy,spa}
 │   │   ├── mcp/                     # Stateful StreamableHTTP SSE MCP server: server, auth, api_bridge, elicitation, prompts, __main__, tools/{monitoring,training,datasets,catalog,prep,captioning,workbench}
-│   │   ├── core/                    # Typed config (from_env), paths, redaction, errors
+│   │   ├── core/                    # Layered TOML settings/naming (settings.py), config (from_env), paths, redaction, errors
 │   │   ├── domains/
 │   │   │   ├── captioning/          # Strict models, SQLite repo, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/             # models.json v1 validator and atomic prefs.json applier
@@ -52,6 +52,15 @@ uv run --locked --extra mcp ruff format --check src tests tools ../scripts/smoke
 uv run --locked --extra mcp ruff check src tests tools ../scripts/smoke
 uv run --locked --extra mcp basedpyright
 uv run --locked --extra mcp python -m unittest discover -s tests -v
+```
+
+## Configuration (`config.toml`)
+
+Copy `backend/config.example.toml` to `backend/config.toml` (gitignored) or `~/.config/podling/config.toml`, or point `PODLING_CONFIG` at an explicit TOML file. Precedence: explicit args / CLI flags > environment variables > `config.toml` > built-in defaults. The `[naming]` table controls LoRA naming (`lora_pattern`, default `"{family}_{dataset}"`) and regex trigger extraction (`trigger_regex`, default `"^[^_]+_(.+)$"`, with fallback to the full folder name when empty or unmatched).
+
+```sh
+uv run --locked --extra mcp python -m podling.core.settings --show
+uv run --locked --extra mcp python -m podling.core.settings --dataset igo_kheren_natanya --family krea2
 ```
 
 ## Components

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from podling.core.redaction import redact
+from podling.core.settings import load_backend_config
 from podling.domains.datasets.captions import (
     inspect_dataset_folder,
     read_paired_caption,
@@ -39,7 +39,7 @@ def register_dataset_tools(
         return await api.request("datasets")
 
     def datasets_root() -> Path:
-        return Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+        return Path(load_backend_config().paths.datasets_root)
 
     @server.tool(annotations=read)
     async def get_dataset_info(dataset: str) -> Json:

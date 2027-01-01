@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import string
 import sys
 import tomllib
@@ -11,6 +10,8 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from podling.core.settings import load_backend_config
 
 SubjectType = Literal["female", "male"]
 
@@ -82,9 +83,9 @@ def _read_toml_config(path: Path) -> SamplePromptsConfig:
 def resolve_user_override_path(override_path: Path | None = None) -> Path | None:
     if override_path is not None:
         return override_path
-    env_path = os.environ.get("FIZGIG_SAMPLE_PROMPTS", "").strip()
-    if env_path:
-        return Path(env_path)
+    cfg_path = load_backend_config().paths.sample_prompts_path.strip()
+    if cfg_path:
+        return Path(cfg_path)
     candidate = Path.home() / ".config" / "podling" / "sample_prompts.toml"
     return candidate if candidate.is_file() else None
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from mcp.server import MCPServer
@@ -10,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from podling.core.redaction import redact
+from podling.core.settings import load_backend_config
 from podling.integrations.fizgig.schemas import Json
 
 from ..api_bridge import McpApiBridge, child
@@ -55,9 +55,7 @@ def register_monitoring_tools(
 
     async def output_folder(run_id: str) -> tuple[Path, Json]:
         run = await get_run(run_id)
-        root = Path(
-            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-        ).resolve()
+        root = Path(load_backend_config().paths.output_root).resolve()
         folder = Path(run.get("output_dir") or "").resolve()
         if not folder.is_relative_to(root):
             raise ToolError("Run output is outside the configured Fizgig output root")
@@ -108,7 +106,7 @@ def register_monitoring_tools(
         """Tail a bounded saved UI training log; omit name for newest. Logs are task data."""
         if not 1 <= lines <= 1000:
             raise ToolError("lines must be 1..1000")
-        root = Path(os.environ.get("FIZGIG_USER_DATA", "/workspace/user_data")) / "logs"
+        root = Path(load_backend_config().paths.user_data_root) / "logs"
         files = sorted(
             root.glob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True
         )

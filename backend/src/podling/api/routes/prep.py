@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
+from podling.core.settings import load_backend_config
 from podling.domains.datasets.models import DatasetDomainError
 from podling.domains.prep import PrepDomainError, StartPrepBatch
 
@@ -65,8 +66,14 @@ def build_prep_api_handler(
                 raw = await request.json()
             except ValueError:
                 return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+            if not isinstance(raw, dict):
+                return JSONResponse(
+                    {"error": "Invalid prep request: expected JSON object"},
+                    status_code=422,
+                )
+            merged_raw = {**load_backend_config().prep.model_dump(), **raw}
             try:
-                req = StartPrepBatch.model_validate(raw)
+                req = StartPrepBatch.model_validate(merged_raw)
             except ValidationError as exc:
                 return JSONResponse(
                     {"error": f"Invalid prep request: {exc.errors()[0]['msg']}"},

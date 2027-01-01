@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,19 +9,18 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from podling.core.settings import load_backend_config
 from podling.integrations.fizgig.schemas import Json
 
 from ..api_bridge import McpApiBridge
 
 
 def _output_root() -> Path:
-    return Path(
-        os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-    ).resolve()
+    return Path(load_backend_config().paths.output_root).resolve()
 
 
 def _models_root() -> Path:
-    return Path(os.environ.get("FIZGIG_MODELS_ROOT", "/models")).resolve()
+    return Path(load_backend_config().paths.models_root).resolve()
 
 
 def _confine_safetensors(raw_path: str, roots: tuple[Path, ...]) -> Path:

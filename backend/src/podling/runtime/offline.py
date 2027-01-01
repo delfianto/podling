@@ -9,6 +9,38 @@ from __future__ import annotations
 import ipaddress
 import os
 import sys
+import tomllib
+from pathlib import Path
+
+
+def _config_offline_default() -> bool:
+    """Read [server].offline with stdlib only so the .pth hook stays lightweight."""
+    explicit = os.environ.get("PODLING_CONFIG", "").strip()
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    else:
+        xdg_raw = os.environ.get("XDG_CONFIG_HOME", "").strip()
+        xdg_base = Path(xdg_raw).expanduser() if xdg_raw else Path.home() / ".config"
+        candidates.extend(
+            [
+                Path.cwd() / "config.toml",
+                Path(__file__).resolve().parents[3] / "config.toml",
+                xdg_base / "podling" / "config.toml",
+            ]
+        )
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            data = tomllib.loads(path.read_bytes().decode("utf-8"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            return True
+        server = data.get("server")
+        if isinstance(server, dict) and isinstance(server.get("offline"), bool):
+            return server["offline"]
+        return True
+    return True
 
 
 def local_host(host) -> bool:
@@ -36,7 +68,11 @@ def audit(event: str, args: tuple) -> None:
 
 
 def install() -> None:
-    if os.environ.get("FIZGIG_OFFLINE", "1") != "1":
+    env_val = os.environ.get("FIZGIG_OFFLINE")
+    if env_val is not None:
+        if env_val != "1":
+            return
+    elif not _config_offline_default():
         return
     for key in (
         "HF_HUB_OFFLINE",

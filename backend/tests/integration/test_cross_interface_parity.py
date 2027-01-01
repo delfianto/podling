@@ -110,7 +110,15 @@ class CrossInterfaceParityTests(unittest.IsolatedAsyncioTestCase):
             )
             webui_app = create_webui_app(gw_http, dist, catalog)
 
-            with patch.dict(os.environ, {"FIZGIG_DATASETS_ROOT": str(root)}):
+            empty_cfg = root / "empty.toml"
+            empty_cfg.write_text("", encoding="utf-8")
+            with patch.dict(
+                os.environ,
+                {
+                    "PODLING_CONFIG": str(empty_cfg),
+                    "FIZGIG_DATASETS_ROOT": str(root),
+                },
+            ):
                 mcp_http = httpx.AsyncClient(
                     base_url="http://127.0.0.1:8081",
                     transport=httpx.ASGITransport(app=webui_app),

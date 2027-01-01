@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Literal
 
@@ -11,6 +10,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from podling.core.settings import derive_trigger, load_backend_config
 from podling.domains.datasets.models import DatasetDomainError
 from podling.domains.datasets.paths import container_dataset_path
 from podling.domains.training.models import TrainingDomainError
@@ -35,7 +35,7 @@ from ..elicitation import try_elicit_confirmation
 
 
 def _datasets_root() -> Path:
-    return Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+    return Path(load_backend_config().paths.datasets_root)
 
 
 def _normalize_folder_for_training(image_folder: str) -> str:
@@ -251,7 +251,7 @@ def register_training_tools(
         except ValueError as exc:
             raise ToolError(str(exc)) from None
         effective_trigger = trigger.strip() or (
-            Path(cleaned_dataset).name if cleaned_dataset else ""
+            derive_trigger(Path(cleaned_dataset).name) if cleaned_dataset else ""
         )
         prompts = build_sample_prompts(
             family, effective_trigger, subject_type=subject_type

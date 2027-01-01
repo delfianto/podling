@@ -1,0 +1,83 @@
+# Copy to backend/config.toml (gitignored) or ~/.config/podling/config.toml
+# (or set PODLING_CONFIG=/path/to/config.toml).
+# Precedence: explicit args / CLI flags > environment variables > config.toml > built-in defaults.
+# Omit any key to inherit its built-in default. Never store passwords or secrets in this file.
+
+[paths]
+# Dataset root for MCP tools, inspection, and batch prep (FIZGIG_DATASETS_ROOT).
+datasets_root = "/datasets"
+# Dataset root for batch caption jobs (FIZGIG_DATASET_ROOT).
+caption_dataset_root = "/datasets"
+# Output LoRA directory (FIZGIG_OUTPUT_ROOT).
+output_root = "/workspace/output_loras"
+# Persistent user data root for logs and preferences (FIZGIG_USER_DATA).
+user_data_root = "/workspace/user_data"
+# Optional originals archive root for batch prep when move_originals = true (FIZGIG_ORIGINALS_ROOT).
+# Empty string defaults to <datasets_root>/../originals.
+originals_root = ""
+# Offline catalog manifest and model roots (FIZGIG_MANIFEST_ROOT, FIZGIG_MODELS_ROOT, FIZGIG_MODEL_CATALOG).
+manifest_root = "/catalog"
+models_root = "/models"
+catalog_path = "/etc/fizgig/models.json"
+# SQLite caption job database directory (FIZGIG_CAPTION_STATE). Use persistent storage.
+caption_state_dir = "/workspace/user_data/caption-jobs"
+# Local ONNX tagger models root (FIZGIG_TAGGER_MODELS_ROOT).
+tagger_models_root = "/srv/models/captioner"
+# Optional SCRFD face detector ONNX path for batch image prep (FIZGIG_PREP_DETECTOR_MODEL).
+# Leave empty if face detection is not installed or disabled.
+prep_detector_model = ""
+# Optional override TOML for checkpoint sample prompts (FIZGIG_SAMPLE_PROMPTS).
+# Empty string falls back to ~/.config/podling/sample_prompts.toml if present.
+sample_prompts_path = ""
+# Built Vue frontend assets directory (FIZGIG_WEBUI_DIST).
+webui_dist = "/opt/fizgig-webui"
+
+[server]
+# External Fizgig backend URL reached by the HTTP gateway (FIZGIG_UPSTREAM_URL).
+upstream_url = "http://127.0.0.1:18081"
+webui_host = "0.0.0.0"
+webui_port = 8081
+mcp_host = "0.0.0.0"
+mcp_port = 8083
+# Gateway URL reached by the MCP companion; loopback only (FIZGIG_API_URL).
+api_url = "http://127.0.0.1:8081"
+# Allowed DNS Host headers for MCP (FIZGIG_MCP_ALLOWED_HOSTS, comma-separated env override).
+mcp_allowed_hosts = ["localhost:*", "127.0.0.1:*", "fizgig:*"]
+# Enforce loopback-only Python network policy when true (FIZGIG_OFFLINE).
+offline = true
+# Path to secret file holding Fizgig password/token (FIZGIG_AUTH_FILE).
+auth_file = "/run/secrets/FIZGIG_PASSWORD"
+
+[captioning]
+# Path to captioning presets YAML; empty disables batch caption jobs (FIZGIG_CAPTION_CONFIG).
+config_path = ""
+runner = "llama"
+# Optional llama.rs daemon URL, e.g. "http://127.0.0.1:8090" (FIZGIG_CAPTION_URL).
+caption_url = ""
+unload_on_finish = true
+
+[prep]
+# Defaults used when a /api/v1/prep/jobs request omits these fields.
+target_mp = 1.0
+face_crops = true
+min_face_px = 400
+workers = 8
+move_originals = true
+backup_originals = true
+
+[naming]
+# LoRA name template. Supported placeholders: {family}, {dataset}, {trigger}
+# Example: igo_kheren_natanya + krea2 -> krea2_igo_kheren_natanya
+# Append "_v1" if you prefer versioned names: "{family}_{dataset}_v1"
+lora_pattern = "{family}_{dataset}"
+# Regex applied to the dataset folder leaf name to extract a default trigger word.
+# Falls back to the full folder name when empty or when the pattern does not match.
+# Example: "^[^_]+_(.+)$" turns "igo_kheren_natanya" into "kheren_natanya".
+# Example: "^(?:igo|igx|of|grv)_(.+)$" strips only specific known prefixes.
+trigger_regex = "^[^_]+_(.+)$"
+# Capturing group index extracted from trigger_regex (0 = entire match).
+trigger_group = 1
+# Format string applied to the extracted group. Supported placeholders: {match}, {dataset}
+trigger_template = "{match}"
+sanitize_lowercase = true
+max_lora_length = 128

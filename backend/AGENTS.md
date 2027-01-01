@@ -34,7 +34,7 @@ backend/
 │   ├── podling/
 │   │   ├── api/                         # Starlette HTTP gateway: app, dependencies, __main__, middleware/session, routes/{catalog,captioning,proxy,spa}
 │   │   ├── mcp/                         # Stateful StreamableHTTP SSE MCP server: server, auth, api_bridge, elicitation, prompts, __main__, tools/{monitoring,training,datasets,catalog,prep,captioning,workbench}
-│   │   ├── core/                        # Typed config (from_env), paths, redaction, domain errors
+│   │   ├── core/                        # Layered TOML settings & naming (settings.py), typed config (from_env), paths, redaction, domain errors
 │   │   ├── domains/
 │   │   │   ├── captioning/              # Strict models, SQLite repository, images, pipeline, no-clobber publishing, CaptionJobs service
 │   │   │   ├── catalog/                 # Manifest-backed models.json v1 validator & atomic prefs.json applier
@@ -132,6 +132,12 @@ Verified against `create_server(...).list_tools()` and locked by SHA-256 digest 
 
 ### 5.4 Offline Runtime Policy (`podling.runtime.offline`; `fizgig_local.offline` shim)
 - When `FIZGIG_OFFLINE` defaults to `"1"`, `install()` sets `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATASETS_OFFLINE=1`, and `HF_HUB_DISABLE_TELEMETRY=1`, and adds a `sys.addaudithook` rejecting non-loopback `socket.getaddrinfo` and `socket.connect` calls. Setting `FIZGIG_OFFLINE=0` disables it. It is an in-process Python runtime policy, not an OS or container sandbox.
+
+### 5.5 Layered TOML Configuration & Naming (`podling.core.settings`)
+- Search order: explicit `config_path` -> `PODLING_CONFIG` -> `./config.toml` -> `backend/config.toml` -> `$XDG_CONFIG_HOME/podling/config.toml` (`~/.config/podling/config.toml`) -> built-in defaults. Existing `FIZGIG_*` env vars override TOML values cleanly.
+- Copy `backend/config.example.toml` (generic defaults, zero host paths) to gitignored `backend/config.toml` with minimal overrides only. Never store passwords/secrets in TOML (`[server].auth_file` stores only the secret file path).
+- When `environ` is explicitly supplied to `load_backend_config(environ=...)` / `*.from_env(environ)`, automatic file discovery is disabled unless `PODLING_CONFIG` or `allow_file_discovery=True` is set, keeping tests hermetic from operator `backend/config.toml`.
+- `[naming]` defines `lora_pattern` (default `"{family}_{dataset}"`, placeholders `{family}`, `{dataset}`, `{trigger}`), `trigger_regex` (default `"^[^_]+_(.+)$"`), `trigger_group` (default `1`), and `trigger_template` (default `"{match}"`), backing `suggest_lora_name`, `CaptionJobs.start` (when `trigger` is omitted), and `recommend_training_params` (when `trigger` is empty).
 
 ---
 

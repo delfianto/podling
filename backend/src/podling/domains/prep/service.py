@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import math
-import os
 import queue
 import shutil
 import threading
@@ -19,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 
+from podling.core.settings import load_backend_config
 from podling.domains.datasets.paths import (
     TRAINING_IMAGE_SUFFIXES,
     normalize_dataset_input,
@@ -28,9 +28,6 @@ from podling.domains.datasets.paths import (
 JobStatus = Literal["queued", "running", "complete", "cancelled", "error"]
 DatasetItemStatus = Literal["pending", "running", "complete", "error", "cancelled"]
 
-DEFAULT_DETECTOR_PATH = Path(
-    "/srv/appdata/fizgig/.insightface/models/buffalo_l/det_10g.onnx"
-)
 SSE_COALESCE_SECONDS = 0.1
 
 
@@ -211,26 +208,25 @@ class BatchPrepJobs:
     def _resolve_datasets_root(self) -> Path:
         if self._datasets_root is not None:
             return self._datasets_root
-        return Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+        return Path(load_backend_config().paths.datasets_root)
 
-    def _resolve_detector_path(self) -> Path:
+    def _resolve_detector_path(self) -> Path | None:
         if self._detector_path is not None:
             return self._detector_path
-        env_path = os.environ.get("FIZGIG_PREP_DETECTOR_MODEL")
-        if env_path:
-            return Path(env_path)
-        return DEFAULT_DETECTOR_PATH
+        raw = load_backend_config().paths.prep_detector_model.strip()
+        return Path(raw) if raw else None
 
     def _resolve_originals_root(self, datasets_root: Path) -> Path:
         if self._originals_root is not None:
             return self._originals_root
-        env_path = os.environ.get("FIZGIG_ORIGINALS_ROOT")
-        if env_path:
-            return Path(env_path)
+        raw = load_backend_config().paths.originals_root.strip()
+        if raw:
+            return Path(raw)
         return datasets_root.parent / "originals"
 
     def detector_available(self) -> bool:
-        return self._resolve_detector_path().is_file()
+        path = self._resolve_detector_path()
+        return path is not None and path.is_file()
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -366,7 +362,7 @@ class BatchPrepJobs:
         pool: queue.Queue[Any] = queue.Queue()
         use_detector = False
         detector_path = self._resolve_detector_path()
-        if req.face_crops and detector_path.is_file():
+        if req.face_crops and detector_path is not None and detector_path.is_file():
             try:
                 import onnxruntime as ort  # type: ignore[import-untyped]
 

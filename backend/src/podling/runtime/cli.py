@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
+from podling.core.settings import load_backend_config
 from podling.domains.catalog.catalog import Catalog, CatalogError
 
 
 def main() -> int:
+    paths = load_backend_config().paths
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--catalog",
         type=Path,
-        default=os.environ.get("FIZGIG_MODEL_CATALOG", "/etc/fizgig/models.json"),
+        default=paths.catalog_path,
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="List configured bundles; no model loads")
@@ -37,8 +38,7 @@ def main() -> int:
     apply.add_argument(
         "--prefs",
         type=Path,
-        default=Path(os.environ.get("FIZGIG_USER_DATA", "/workspace/user_data"))
-        / "prefs.json",
+        default=Path(paths.user_data_root) / "prefs.json",
     )
     args = parser.parse_args()
     try:

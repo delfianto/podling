@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 import re
 from pathlib import Path
 from typing import Any, Literal
@@ -15,6 +14,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from podling.core.settings import load_backend_config
 from podling.domains.datasets.models import DatasetDomainError
 from podling.domains.datasets.paths import normalize_dataset_input
 from podling.integrations.fizgig.schemas import Json
@@ -32,7 +32,7 @@ _TERMINAL_STATES = frozenset({"complete", "failed", "cancelled"})
 
 
 def _datasets_root() -> Path:
-    return Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
+    return Path(load_backend_config().paths.datasets_root)
 
 
 def _validate_job_id(job_id: str) -> str:
@@ -258,7 +258,7 @@ def register_captioning_tools(
     @server.tool(annotations=read)
     async def get_caption_daemon_status() -> Json:
         """Check configured llama.rs daemon runtime capacity, loaded workers, and registered profiles."""
-        caption_url = os.environ.get("FIZGIG_CAPTION_URL", "").strip()
+        caption_url = load_backend_config().captioning.caption_url.strip()
         if not caption_url:
             return {"configured": False, "reason": "FIZGIG_CAPTION_URL is not set"}
         try:
@@ -304,7 +304,7 @@ def register_captioning_tools(
         """Cooperatively drain and unload llama.rs workers to free VRAM for training or external jobs."""
         if not 0 <= wait_ms <= 60000:
             raise ToolError("wait_ms must be 0..60000")
-        caption_url = os.environ.get("FIZGIG_CAPTION_URL", "").strip()
+        caption_url = load_backend_config().captioning.caption_url.strip()
         if not caption_url:
             return {"configured": False, "unloaded": []}
         target_dev = device.strip() or None

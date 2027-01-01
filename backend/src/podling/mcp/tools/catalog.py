@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
+from podling.core.settings import load_backend_config
 from podling.integrations.fizgig.schemas import Json
 
 
@@ -17,9 +17,7 @@ def register_catalog_tools(server: MCPServer, read: ToolAnnotations) -> None:
         """Read explicit local manifest bundles; no downloads or preference changes."""
         from podling.domains.catalog.catalog import Catalog
 
-        catalog = Catalog(
-            Path(os.environ.get("FIZGIG_MODEL_CATALOG", "/etc/fizgig/models.json"))
-        )
+        catalog = Catalog(Path(load_backend_config().paths.catalog_path))
         return {"active": catalog.config.get("active", []), "bundles": catalog.bundles}
 
     @server.tool(annotations=read)
@@ -27,9 +25,7 @@ def register_catalog_tools(server: MCPServer, read: ToolAnnotations) -> None:
         """Preflight an existing bundle's files, sizes and headers without loading tensors."""
         from podling.domains.catalog.catalog import Catalog
 
-        catalog = Catalog(
-            Path(os.environ.get("FIZGIG_MODEL_CATALOG", "/etc/fizgig/models.json"))
-        )
+        catalog = Catalog(Path(load_backend_config().paths.catalog_path))
         return {
             "bundle_id": bundle_id,
             "preferences": catalog.resolve_bundle(bundle_id),

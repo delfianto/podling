@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
+
+from podling.core.settings import NamingConfig, derive_lora_name
 
 from .models import TrainingValidationError
 
@@ -98,9 +99,8 @@ def extract_builtin_presets(
     return presets
 
 
-def suggest_lora_name(dataset_name: str, family: str) -> str:
-    """Derive a clean training-safe LoRA identifier matching the Composer UI."""
-    leaf = dataset_name.rstrip("/").rsplit("/", 1)[-1] or "dataset"
-    clean = re.sub(r"[^a-z0-9_-]", "_", leaf.lower()).strip("_") or "dataset"
-    fam = re.sub(r"[^a-z0-9_-]", "_", family.lower()).strip("_") or "lora"
-    return f"{fam}_{clean}_v1"[:128]
+def suggest_lora_name(
+    dataset_name: str, family: str, naming: NamingConfig | None = None
+) -> str:
+    """Derive a clean training-safe LoRA identifier using configured naming rules."""
+    return derive_lora_name(dataset_name, family, naming=naming)

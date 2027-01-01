@@ -407,9 +407,13 @@ class McpWorkflowsTests(unittest.IsolatedAsyncioTestCase):
             return types.ElicitResult(action="decline")
 
         with (
+            tempfile.NamedTemporaryFile(
+                suffix=".toml", mode="w", encoding="utf-8"
+            ) as empty_cfg,
             patch.dict(
                 os.environ,
                 {
+                    "PODLING_CONFIG": empty_cfg.name,
                     "FIZGIG_CAPTION_URL": "http://llama.invalid",
                     "FIZGIG_DATASETS_ROOT": str(self.datasets),
                     "FIZGIG_OUTPUT_ROOT": str(self.output),
@@ -433,7 +437,7 @@ class McpWorkflowsTests(unittest.IsolatedAsyncioTestCase):
                 )
                 values = built.structured_content["values"]
                 self.assertEqual(values["EPOCHS"], 16)
-                self.assertEqual(values["LORA_NAME"], "krea2_alice_v1")
+                self.assertEqual(values["LORA_NAME"], "krea2_alice")
                 self.assertNotIn("__internal", values)
 
                 # Without elicitation or confirm_warnings: stays unsubmitted, no VRAM yield

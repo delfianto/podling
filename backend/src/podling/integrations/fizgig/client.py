@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import os
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -14,6 +13,7 @@ import httpx2 as httpx
 
 from podling.core.errors import PodlingError
 from podling.core.redaction import redact
+from podling.core.settings import load_backend_config
 from podling.domains.training.models import (
     MUTATING_TRAINING_ROUTES,
     UNCERTAIN_MUTATION_MESSAGE,
@@ -209,7 +209,7 @@ class FizgigAPI:
 
     async def try_yield_caption_vram(self) -> None:
         """Best-effort cooperative unload of llama.rs workers on the training GPU."""
-        caption_url = os.environ.get("FIZGIG_CAPTION_URL", "").strip()
+        caption_url = load_backend_config().captioning.caption_url.strip()
         if not caption_url:
             return
         device: str | None = None
@@ -232,10 +232,9 @@ class FizgigAPI:
                 )
 
     async def plan(self, family: str, values: Json, image_folder: str) -> Any:
-        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
-        output_root = Path(
-            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-        )
+        paths = load_backend_config().paths
+        datasets = Path(paths.datasets_root)
+        output_root = Path(paths.output_root)
         req = TrainingPlanRequest(
             family=family, values=values, image_folder=image_folder
         )
@@ -265,10 +264,9 @@ class FizgigAPI:
         confirm_warnings: bool = False,
         confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
-        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
-        output_root = Path(
-            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-        )
+        paths = load_backend_config().paths
+        datasets = Path(paths.datasets_root)
+        output_root = Path(paths.output_root)
         req = TrainingPlanRequest(
             family=family, values=values, image_folder=image_folder
         )
@@ -295,10 +293,9 @@ class FizgigAPI:
         confirm_warnings: bool = False,
         confirm_warnings_fn: Callable[[tuple[str, ...]], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
-        datasets = Path(os.environ.get("FIZGIG_DATASETS_ROOT", "/datasets"))
-        output_root = Path(
-            os.environ.get("FIZGIG_OUTPUT_ROOT", "/workspace/output_loras")
-        )
+        paths = load_backend_config().paths
+        datasets = Path(paths.datasets_root)
+        output_root = Path(paths.output_root)
         req = TrainingPlanRequest(
             family=family, values=values, image_folder=image_folder
         )

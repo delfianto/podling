@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import httpx2 as httpx
 
+from podling.core.settings import derive_trigger
 from podling.integrations.llama.client import (
     fetch_daemon_profiles,
     fetch_daemon_runtime,
@@ -190,7 +191,11 @@ class CaptionJobs:
             else None
         )
         job = uuid4().hex
-        trigger = folder.name if data.trigger is None else data.trigger.strip()
+        trigger = (
+            derive_trigger(folder.name)
+            if data.trigger is None
+            else data.trigger.strip()
+        )
         self.repo.create_job(
             job,
             str(folder.relative_to(self.root)),
