@@ -112,6 +112,7 @@ Once staged intake looks clean and verified, follow [dataset-prep](../dataset-pr
 2. `copy_to_dataset` into the target training folder under `datasets_root` (SHA-256 deduplicated).
 3. Extract archives/videos and flatten nested folders.
 4. Trim letterbox/pillarbox black bars (especially video captures).
+5. Run `dedupe_dataset` / `podling-prep dedupe <dir>` (dry-run, then `--apply`) to quarantine exact and perceptual near-duplicates into `_duplicates/` before conversion/restoration.
 5. Convert to lossless PNG (`convert_images`).
 6. Route `lowres_or_noisy/` and low-res video frames through **Fibo2** restoration + **SeedVR2** upscaling (pilot sample first).
 7. Run `filter_faces` (SCRFD), optional `rename_dataset`, and final `audit_dataset --check-faces` until `ready: true`.
@@ -121,7 +122,6 @@ Once staged intake looks clean and verified, follow [dataset-prep](../dataset-pr
 These helpers are **not yet implemented** in `tools/src/dataset_prep/` — decide which ones to build once we test a few manual crawls:
 
 - **`crawl_video` / generic `gallery-dl` wrapper:** Built-in `podling-crawl` now covers Reddit, Pinterest, and the ported gallery hosters (`dataset_crawl/hosts/`). Remaining backlog: a constrained generic `gallery-dl` / `yt-dlp` wrapper for platforms without a native adapter, enforcing domain/path allow-lists, polite rate limits, highest-resolution selection, resumable archives, and manifest provenance. `gallery-dl` supports many NSFW/adult sites — do not restrict it to mainstream domains when an adult source matches the brief.
-- **`dedupe_perceptual`:** Perceptual hash (`pHash`/`dHash`) near-duplicate clustering across resized/re-compressed Reddit and Pinterest reposts (complementing SHA-256 exact dedupe in `copy_to_dataset`).
 - **`trim_letterbox`:** Dry-run-first border detector and cropper for black/solid letterbox & pillarbox bars (single images + `ffmpeg cropdetect` helper for videos) with `_originals/` backup and dark-scene safeguards.
 - **`triage_quality`:** Fast blur/compression-blockiness scorer + contact-sheet generator to automatically split crisp `stills/` from Fibo2/SeedVR2 candidates.
 - **`restore_manifest`:** Manifest builder/verifier for external Fibo2 + SeedVR2 batch runs (tracking before/after dimensions, checksums, and side-by-side pilot comparison sheets).

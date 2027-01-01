@@ -24,6 +24,10 @@ Run root [`justfile`](justfile) recipes (`just setup`, `just check`, `just test`
 - **Backend (`backend/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests tools`, `uv run --locked --extra mcp ruff check src tests tools`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`.
 - **Local dataset tools (`tools/`):** `uv sync --locked --extra mcp`, `uv run --locked --extra mcp ruff format --check src tests`, `uv run --locked --extra mcp ruff check src tests`, `uv run --locked --extra mcp basedpyright`, `uv run --locked --extra mcp python -m unittest discover -s tests -v`. Packages: `dataset_core` (shared config/models/paths), `dataset_prep` (prep CLI `podling-prep` + stdio MCP `podling-prep-mcp`), `dataset_crawl` (public crawl harness CLI `podling-crawl`; automated tests must use fake transports). Never bundled into the container image or `:8083` MCP.
 
+## Host scratch paths
+
+- Use `tmp`, not `temp`, for host-side scratch/temporary files on the exos pool: `/mnt/exos1/fizgig/tmp` is mounted into Fizgig containers as `/tmp` (compiler/torch scratch). Put task scratch under a dedicated subdirectory there (or another explicit `tmp` path), never create or rely on `/mnt/exos1/fizgig/temp`, and do not purge Fizgig's existing `tmp` contents.
+
 ## Deployment and compatibility invariants
 
 Preserve these contracts across refactors unless a migration step explicitly changes them with full test coverage:

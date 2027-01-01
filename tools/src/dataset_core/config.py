@@ -35,7 +35,7 @@ class PathsConfig(BaseModel):
     reject_dir: str = "_reject"
     originals_dir: str = "_originals"
     skip_dirs: list[str] = Field(
-        default_factory=lambda: ["_reject", "_originals", "originals"]
+        default_factory=lambda: ["_reject", "_duplicates", "_originals", "originals"]
     )
 
 
@@ -100,6 +100,16 @@ class ConvertConfig(BaseModel):
     quality: int = Field(default=95, ge=1, le=100)
 
 
+class DedupeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dhash_max_distance: int = Field(default=8, ge=0, le=64)
+    max_mae: float = Field(default=8.0, ge=0.0)
+    max_aspect_delta: float = Field(default=0.15, ge=0.0, lt=1.0)
+    quarantine_dir: str = "_duplicates"
+    skip_prefixes: list[str] = Field(default_factory=lambda: ["FaceCrop_"])
+
+
 class CrawlConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -143,6 +153,7 @@ class PrepConfig(BaseModel):
     archives: ArchivesConfig = Field(default_factory=ArchivesConfig)
     naming: NamingConfig = Field(default_factory=NamingConfig)
     convert: ConvertConfig = Field(default_factory=ConvertConfig)
+    dedupe: DedupeConfig = Field(default_factory=DedupeConfig)
     crawl: CrawlConfig = Field(default_factory=CrawlConfig)
 
 

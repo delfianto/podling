@@ -178,3 +178,25 @@ class FaceFilterResult(PrepModel):
     items: list[FilePlanItem]
     checks: list[FaceCheckResult]
     errors: list[str] = []
+
+
+class DedupeGroup(PrepModel):
+    keep: str
+    duplicates: list[str]
+    kind: str
+
+
+class DedupeResult(PrepModel):
+    dry_run: bool
+    dataset: str
+    total_images: int
+    unique_images: int
+    exact_duplicates: int
+    near_duplicates: int
+    quarantined: int
+    captions_moved: int
+    quarantine_dir: str
+    items: list[FilePlanItem]
+    groups: list[DedupeGroup]
+    warnings: list[str] = []
+    errors: list[str] = []

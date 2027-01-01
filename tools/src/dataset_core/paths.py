@@ -35,7 +35,7 @@ SIMPLE_ARCHIVE_EXTS = frozenset(
     {".cbz", ".cbr", ".cb7", ".cbt", ".zip", ".rar", ".7z", ".tar"}
 )
 TAR_SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tgz", ".tbz2", ".txz")
-DEFAULT_SKIP_DIRS = frozenset({"_reject", "_originals", "originals"})
+DEFAULT_SKIP_DIRS = frozenset({"_reject", "_duplicates", "_originals", "originals"})
 
 _SAFE_SEGMENT_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _MULTI_UNDERSCORE_RE = re.compile(r"_{3,}")

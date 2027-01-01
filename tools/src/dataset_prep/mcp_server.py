@@ -14,6 +14,7 @@ from dataset_core.paths import DatasetPrepError, allowed_roots_scope
 from .dataset.audit import audit_dataset
 from .dataset.convert import convert_avif_to_png, convert_images
 from .dataset.copy import copy_to_dataset
+from .dataset.dedupe import dedupe_dataset
 from .dataset.flatten import flatten_dataset
 from .dataset.rename import rename_dataset
 from .face.detection import filter_faces
@@ -192,6 +193,42 @@ def create_server() -> MCPServer:
                     prefix_with_subdir=prefix_with_subdir,
                     dedupe=dedupe,
                     remove_empty_dirs=remove_empty_dirs,
+                    skip_dirs=frozenset(cfg.paths.skip_dirs),
+                ).model_dump(mode="json")
+        except DatasetPrepError as exc:
+            raise ToolError(str(exc)) from None
+
+    @server.tool(annotations=write, name="dedupe_dataset")
+    def tool_dedupe_dataset(
+        dataset: str,
+        dry_run: bool = True,
+        recursive: bool = False,
+        dhash_max_distance: int | None = None,
+        max_mae: float | None = None,
+        max_aspect_delta: float | None = None,
+        quarantine_dir_name: str | None = None,
+        skip_prefixes: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Detect exact and near-duplicate images and quarantine extra copies into _duplicates/."""
+        try:
+            cfg = load_config()
+            with allowed_roots_scope(cfg.paths.allowed_roots):
+                return dedupe_dataset(
+                    dataset,
+                    dry_run=dry_run,
+                    recursive=recursive,
+                    dhash_max_distance=dhash_max_distance
+                    if dhash_max_distance is not None
+                    else cfg.dedupe.dhash_max_distance,
+                    max_mae=max_mae if max_mae is not None else cfg.dedupe.max_mae,
+                    max_aspect_delta=max_aspect_delta
+                    if max_aspect_delta is not None
+                    else cfg.dedupe.max_aspect_delta,
+                    quarantine_dir_name=quarantine_dir_name
+                    or cfg.dedupe.quarantine_dir,
+                    skip_prefixes=tuple(skip_prefixes)
+                    if skip_prefixes is not None
+                    else tuple(cfg.dedupe.skip_prefixes),
                     skip_dirs=frozenset(cfg.paths.skip_dirs),
                 ).model_dump(mode="json")
         except DatasetPrepError as exc:

@@ -9,7 +9,7 @@ allowed_roots = []
 datasets_root = "/path/to/datasets"
 reject_dir = "_reject"
 originals_dir = "_originals"
-skip_dirs = ["_reject", "_originals", "originals"]
+skip_dirs = ["_reject", "_duplicates", "_originals", "originals"]
 
 [models]
 # Path to an InsightFace SCRFD ONNX face detector (e.g. buffalo_l/det_10g.onnx).
@@ -56,6 +56,16 @@ skip_prefixes = ["FaceCrop_"]
 [convert]
 target_format = "png" # "png" | "jpg" | "webp"
 quality = 95 # used when target_format is "jpg" or "webp"
+
+[dedupe]
+# Exact SHA-256 duplicates plus near-duplicate detection: dHash Hamming distance,
+# 64x64 RGB mean absolute error, and max aspect-ratio ratio delta.
+dhash_max_distance = 8     # 0..64
+max_mae = 8.0              # < this MAE counts as near-duplicate
+max_aspect_delta = 0.15    # max relative aspect ratio difference
+quarantine_dir = "_duplicates"
+# Case-insensitive filename prefixes to leave untouched (e.g. Image Prep face crops).
+skip_prefixes = ["FaceCrop_"]
 
 [crawl]
 # Used by `podling-prep crawl-reddit` / `crawl-pinterest` and the crawl_* MCP tools.

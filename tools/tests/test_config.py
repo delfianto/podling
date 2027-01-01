@@ -38,6 +38,10 @@ max_aspect_ratio = 2.0
 min_score = 0.65
 min_face_size = 72
 
+[dedupe]
+max_mae = 6.0
+dhash_max_distance = 6
+
 [crawl]
 request_delay_seconds = 0.25
 lowres_short_side = 640
@@ -54,6 +58,8 @@ reddit_backend = "pullpush"
                 self.assertEqual(cfg.audit.min_short_side, 640)
                 self.assertEqual(cfg.face.min_score, 0.65)
                 self.assertEqual(cfg.face.min_face_size, 72)
+                self.assertEqual(cfg.dedupe.max_mae, 6.0)
+                self.assertEqual(cfg.dedupe.dhash_max_distance, 6)
                 self.assertEqual(cfg.crawl.request_delay_seconds, 0.25)
                 self.assertEqual(cfg.crawl.lowres_short_side, 640)
                 self.assertEqual(cfg.crawl.reddit_backend, "pullpush")

@@ -44,7 +44,7 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rc2, 2)
             self.assertIn("error", json.loads(buf2.getvalue()))
 
-    async def test_mcp_exposes_expected_11_tools_and_annotations(self) -> None:
+    async def test_mcp_exposes_expected_12_tools_and_annotations(self) -> None:
         server = create_server()
         tools = await server.list_tools()
         names = {tool.name for tool in tools}
@@ -56,6 +56,7 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
                 "probe_video",
                 "copy_to_dataset",
                 "flatten_dataset",
+                "dedupe_dataset",
                 "convert_images",
                 "convert_avif_to_png",
                 "filter_faces",
@@ -80,6 +81,7 @@ class CliAndMcpTests(unittest.IsolatedAsyncioTestCase):
             {
                 "copy_to_dataset",
                 "flatten_dataset",
+                "dedupe_dataset",
                 "convert_images",
                 "convert_avif_to_png",
                 "filter_faces",

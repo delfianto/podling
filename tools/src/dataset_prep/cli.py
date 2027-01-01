@@ -14,6 +14,7 @@ from dataset_core.paths import DatasetPrepError, allowed_roots_scope
 from .dataset.audit import audit_dataset
 from .dataset.convert import convert_avif_to_png, convert_images
 from .dataset.copy import copy_to_dataset
+from .dataset.dedupe import dedupe_dataset
 from .dataset.flatten import flatten_dataset
 from .dataset.rename import rename_dataset
 from .face.detection import filter_faces
@@ -86,6 +87,26 @@ def _build_parser() -> argparse.ArgumentParser:
     p_flat.add_argument("--no-prefix", action="store_true")
     p_flat.add_argument("--no-dedupe", action="store_true")
     p_flat.add_argument("--keep-empty-dirs", action="store_true")
+
+    p_dedupe = sub.add_parser(
+        "dedupe",
+        help="Quarantine exact and near-duplicate images into _duplicates/.",
+    )
+    p_dedupe.add_argument("dataset", help="Path to the dataset directory.")
+    p_dedupe.add_argument(
+        "--apply", action="store_true", help="Move duplicate files to quarantine."
+    )
+    p_dedupe.add_argument("--recursive", action="store_true")
+    p_dedupe.add_argument("--dhash-distance", type=int, default=None)
+    p_dedupe.add_argument("--max-mae", type=float, default=None)
+    p_dedupe.add_argument("--max-aspect-delta", type=float, default=None)
+    p_dedupe.add_argument("--quarantine-dir", default=None)
+    p_dedupe.add_argument(
+        "--skip-prefix",
+        action="append",
+        default=None,
+        help="Case-insensitive filename prefix to ignore (repeatable; default from config).",
+    )
 
     p_conv = sub.add_parser("convert-avif", help="Convert AVIF images to lossless PNG.")
     p_conv.add_argument("dataset", help="Path to the dataset directory.")
@@ -266,6 +287,30 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 _print_json(res.model_dump(mode="json"))
                 return 0
+
+            if args.command == "dedupe":
+                res = dedupe_dataset(
+                    args.dataset,
+                    dry_run=not args.apply,
+                    recursive=args.recursive,
+                    dhash_max_distance=args.dhash_distance
+                    if args.dhash_distance is not None
+                    else cfg.dedupe.dhash_max_distance,
+                    max_mae=args.max_mae
+                    if args.max_mae is not None
+                    else cfg.dedupe.max_mae,
+                    max_aspect_delta=args.max_aspect_delta
+                    if args.max_aspect_delta is not None
+                    else cfg.dedupe.max_aspect_delta,
+                    quarantine_dir_name=args.quarantine_dir
+                    or cfg.dedupe.quarantine_dir,
+                    skip_prefixes=tuple(args.skip_prefix)
+                    if args.skip_prefix is not None
+                    else tuple(cfg.dedupe.skip_prefixes),
+                    skip_dirs=skip_dirs,
+                )
+                _print_json(res.model_dump(mode="json"))
+                return 1 if res.errors else 0
 
             if args.command == "convert-avif":
                 res = convert_avif_to_png(
