@@ -47,6 +47,7 @@ class StartPrepBatch(BaseModel):
     min_face_px: int = Field(default=400, ge=128, le=2048)
     workers: int = Field(default=8, ge=1, le=32)
     move_originals: bool = True
+    backup_originals: bool = True
 
 
 @dataclass
@@ -427,12 +428,14 @@ class BatchPrepJobs:
                     self._emit(job, force=True)
                     continue
 
-                orig_dir = (
-                    originals_root / item.folder
-                    if req.move_originals
-                    else ds_dir / "originals"
-                )
-                orig_dir.mkdir(parents=True, exist_ok=True)
+                orig_dir: Path | None = None
+                if req.backup_originals:
+                    orig_dir = (
+                        originals_root / item.folder
+                        if req.move_originals
+                        else ds_dir / "originals"
+                    )
+                    orig_dir.mkdir(parents=True, exist_ok=True)
 
                 # Avoid colliding with any existing FaceCrop_NNNN files
                 fc_offset = 0
@@ -447,7 +450,7 @@ class BatchPrepJobs:
                 def process_one(
                     pair: tuple[int, Path],
                     _ds_dir: Path = ds_dir,
-                    _orig_dir: Path = orig_dir,
+                    _orig_dir: Path | None = orig_dir,
                     _fc_offset: int = fc_offset,
                     _item: PrepDatasetStatus = item,
                 ) -> tuple[bool, bool, str]:
@@ -468,12 +471,15 @@ class BatchPrepJobs:
                             out_png = _ds_dir / f"{src.stem}.png"
                             tmp_png = _ds_dir / f".tmp_{src.stem}.png"
                             resized.save(tmp_png, format="PNG", compress_level=1)
-                            orig_dst = _orig_dir / src.name
-                            if not orig_dst.exists():
-                                shutil.move(str(src), str(orig_dst))
-                            elif src != out_png:
-                                src.unlink(missing_ok=True)
+                            if _orig_dir is not None:
+                                orig_dst = _orig_dir / src.name
+                                if not orig_dst.exists():
+                                    shutil.move(str(src), str(orig_dst))
+                                elif src != out_png:
+                                    src.unlink(missing_ok=True)
                             tmp_png.replace(out_png)
+                            if _orig_dir is None and src != out_png:
+                                src.unlink(missing_ok=True)
                             cropped = False
                             if det is not None:
                                 (x1, y1, x2, y2), _score = det

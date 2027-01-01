@@ -110,3 +110,37 @@ class BatchPrepIntegrationTests(unittest.TestCase):
         self.assertTrue((self.datasets / "beta" / "002.png").is_file())
         self.assertTrue((self.originals / "alpha" / "001.jpg").is_file())
         self.assertTrue((self.originals / "beta" / "002.jpg").is_file())
+
+    def test_batch_prep_skip_backup_replaces_in_place_without_originals_dir(
+        self,
+    ) -> None:
+        start = self.client.post(
+            "/api/v1/prep/jobs",
+            json={
+                "folders": ["alpha"],
+                "target_mp": 0.5,
+                "face_crops": False,
+                "workers": 2,
+                "backup_originals": False,
+            },
+        )
+        self.assertEqual(start.status_code, 202)
+        job_id = start.json()["id"]
+
+        events: list[dict[str, object]] = []
+        with self.client.stream("GET", f"/api/v1/prep/jobs/{job_id}/events") as resp:
+            self.assertEqual(resp.status_code, 200)
+            for line in resp.iter_lines():
+                if line.startswith("data: "):
+                    events.append(json.loads(line[6:]))
+
+        self.assertTrue(events)
+        final = events[-1]
+        self.assertEqual(final["status"], "complete")
+        self.assertEqual(final["done"], 2)
+        self.assertEqual(final["errors"], 0)
+        self.assertTrue((self.datasets / "alpha" / "001.png").is_file())
+        self.assertTrue((self.datasets / "alpha" / "002.png").is_file())
+        self.assertFalse((self.datasets / "alpha" / "001.jpg").exists())
+        self.assertFalse((self.datasets / "alpha" / "originals").exists())
+        self.assertFalse((self.originals / "alpha").exists())

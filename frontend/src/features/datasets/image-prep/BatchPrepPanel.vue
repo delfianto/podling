@@ -55,7 +55,7 @@ const listMode = ref<"all" | "selected">("all");
 const targetMp = ref("1.0");
 const workers = ref("8");
 const faceCrops = ref(true);
-const moveOriginals = ref(true);
+const originalsMode = ref<"external" | "local" | "skip">("external");
 const detectorAvailable = ref(true);
 const job = ref<PrepJob | null>(null);
 const starting = ref(false);
@@ -151,7 +151,8 @@ async function startBatch(): Promise<void> {
       target_mp: Number(targetMp.value),
       face_crops: faceCrops.value,
       workers: Number(workers.value),
-      move_originals: moveOriginals.value,
+      move_originals: originalsMode.value === "external",
+      backup_originals: originalsMode.value !== "skip",
     });
     job.value = res;
     attachStream(res.id);
@@ -325,7 +326,18 @@ onBeforeUnmount(closeStream);
           />
         </div>
         <BaseToggle v-model="faceCrops" label="Face crops" />
-        <BaseToggle v-model="moveOriginals" label="Move originals to /originals" />
+        <div class="flex flex-col gap-1">
+          <span class="text-xs font-semibold text-subtle">Originals</span>
+          <BasePillGroup
+            :model-value="originalsMode"
+            :options="[
+              { value: 'external', label: 'Move to /originals' },
+              { value: 'local', label: 'Keep in folder' },
+              { value: 'skip', label: 'Skip backup', variant: 'warning' },
+            ]"
+            @update:model-value="(val) => (originalsMode = val as 'external' | 'local' | 'skip')"
+          />
+        </div>
 
         <div class="ml-auto flex items-center gap-2">
           <BaseButton v-if="isRunning" variant="error" :disabled="cancelling" @click="cancelBatch">
@@ -346,6 +358,11 @@ onBeforeUnmount(closeStream);
           </BaseButton>
         </div>
       </div>
+
+      <p v-if="originalsMode === 'skip'" class="text-caption text-warning">
+        Skip backup replaces source images in place without creating an
+        <code class="font-mono">originals/</code> folder.
+      </p>
 
       <!-- Live SSE Progress -->
       <div
