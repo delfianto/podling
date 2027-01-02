@@ -1,0 +1,33 @@
+paths:
+  models_dir: /srv/models
+  model: unsloth/gemma-4-31B-it-UD-Q4_K_XL.gguf
+compute:
+  device: gpu0,gpu1
+  gpu_layers: 999
+  tensor_split: 14,9
+  mlock: false
+vision:
+  projector: unsloth/gemma-4-31B-it-mmproj-F16.gguf
+inference:
+  context_size: 8192
+  batch_size: 1024
+  threads: 12
+engine:
+  load_mode: mmap
+  ubatch_size: 256
+  batch_threads: 12
+  parallel: 1
+  reasoning: "off"
+sampling:
+  temperature: 0.0
+  repeat_penalty: 1.0
+speculative:
+  type: draft-mtp
+  model: unsloth/mtp-gemma-4-31B-it-Q8_0.gguf
+  draft_max: 1
+  draft_p_min: 0.0
+  draft_cache_type_k: q4_0
+  draft_cache_type_v: q4_0
+lora:
+  - path: flashalign/gemma4-31b/profile.gguf
+    scale: 1.0

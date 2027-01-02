@@ -142,7 +142,8 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
                     "qwen3vl_formatted",
                     "validated_dual",
                     "character_lora_dual",
-                    "character_lora_muse15",
+                    "character_lora_gemma26b_fa",
+                    "character_lora_gemma31b_fa",
                     "character_lora_anime",
                     "wd_eva02_tags",
                     "camie_v2_tags",
@@ -150,7 +151,12 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
             )
             by_id = {p["id"]: p["variants"] for p in options["presets"]}
             self.assertEqual(by_id["character_lora_dual"], ["long", "short", "taggy"])
-            self.assertEqual(by_id["character_lora_muse15"], ["long", "short", "taggy"])
+            self.assertEqual(
+                by_id["character_lora_gemma26b_fa"], ["long", "short", "taggy"]
+            )
+            self.assertEqual(
+                by_id["character_lora_gemma31b_fa"], ["long", "short", "taggy"]
+            )
             self.assertEqual(by_id["character_lora_anime"], ["long", "short", "taggy"])
             self.assertEqual(by_id["wd_eva02_tags"], ["taggy"])
             self.assertEqual(by_id["camie_v2_tags"], ["taggy"])
@@ -158,7 +164,7 @@ class CaptionJobTests(unittest.IsolatedAsyncioTestCase):
             assert registry is not None
             raw_registry = yaml.safe_load(registry.read_text(encoding="utf-8"))
             self.assertEqual(raw_registry["max_loaded_models"], 2)
-            self.assertEqual(len(raw_registry["profiles"]), 7)
+            self.assertEqual(len(raw_registry["profiles"]), 8)
             for profile in raw_registry["profiles"].values():
                 profile_path = (registry.parent / profile["config"]).resolve()
                 self.assertTrue(profile_path.is_file())
