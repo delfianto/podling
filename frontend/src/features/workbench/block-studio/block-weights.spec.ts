@@ -70,4 +70,30 @@ describe("workbench weights", () => {
     expect(editor.modifiedBlocksCount.value).toBe(0);
     expect(editor.loading.value).toBe(false);
   });
+  it("ignores weight edits while a checkpoint lookup is in flight", async () => {
+    const path = ref("alpha");
+    const gate = deferredResponse();
+    intercept(({ url }) => {
+      if (url.pathname.endsWith("layout")) return Response.json(layout);
+      return url.searchParams.get("path") === "beta" ? gate.pending : Response.json({ key: "k" });
+    });
+    const editor = scope.run(() => useBlockWeights(path))!;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    editor.setSingleBlock(0, 0.5);
+    expect(editor.blocks.value[0]?.weight).toBe(0.5);
+    path.value = "beta";
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(editor.loading.value).toBe(true);
+    editor.setSingleBlock(0, 1.5);
+    editor.setCategoryMaster("core", 1.8);
+    editor.applyPresetCurve("style");
+    editor.resetAllBlocks(0.2);
+    expect(editor.blocks.value[0]?.weight).toBe(0.5);
+    gate.respond(Response.json({ key: "k" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(editor.loading.value).toBe(false);
+    expect(editor.blocks.value[0]?.weight).toBe(1);
+    editor.setSingleBlock(0, 1.25);
+    expect(editor.blocks.value[0]?.weight).toBe(1.25);
+  });
 });

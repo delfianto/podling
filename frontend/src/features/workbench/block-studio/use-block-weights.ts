@@ -53,6 +53,7 @@ export function useBlockWeights(path: Ref<string>) {
     { immediate: true },
   );
   function setCategoryMaster(catId: string, val: number): void {
+    if (loading.value) return;
     const cat = categories.value.find((c) => c.id === catId);
     if (!cat || !Number.isFinite(val)) return;
     const clamped = Math.max(0, Math.min(2, Number(val.toFixed(2))));
@@ -66,12 +67,14 @@ export function useBlockWeights(path: Ref<string>) {
   }
 
   function setSingleBlock(index: number, val: number): void {
+    if (loading.value) return;
     const blk = blocks.value[index];
     if (!blk || !Number.isFinite(val)) return;
     blk.weight = Math.max(0, Math.min(2, Number(val.toFixed(2))));
   }
 
   function resetAllBlocks(value = 1.0): void {
+    if (loading.value) return;
     for (const blk of blocks.value) {
       blk.weight = value;
     }
@@ -81,6 +84,7 @@ export function useBlockWeights(path: Ref<string>) {
   }
 
   function applyPresetCurve(preset: "identity" | "style" | "balanced"): void {
+    if (loading.value) return;
     if (preset === "balanced") {
       resetAllBlocks(1.0);
       return;

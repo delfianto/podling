@@ -3,10 +3,11 @@ import { ref } from "vue";
 import { type StudioBlockItem } from "./block-layout";
 import { formatDecimal } from "@/shared/utils/format";
 
-defineProps<{ blocks: StudioBlockItem[] }>();
+const props = defineProps<{ blocks: StudioBlockItem[]; disabled?: boolean }>();
 const emit = defineEmits<{ change: [index: number, value: number] }>();
 const draggingIdx = ref<number | null>(null);
 function setSingleBlock(index: number, value: number) {
+  if (props.disabled) return;
   emit("change", index, value);
 }
 // Vertical pointer-drag scrubbing on individual equalizer columns
@@ -18,6 +19,7 @@ function computeWeightFromPointer(ev: PointerEvent, columnEl: HTMLElement): numb
 }
 
 function onBarPointerDown(idx: number, ev: PointerEvent): void {
+  if (props.disabled) return;
   const el = ev.currentTarget as HTMLElement | null;
   if (!el) return;
   el.setPointerCapture(ev.pointerId);
@@ -26,7 +28,7 @@ function onBarPointerDown(idx: number, ev: PointerEvent): void {
 }
 
 function onBarPointerMove(idx: number, ev: PointerEvent): void {
-  if (draggingIdx.value !== idx) return;
+  if (props.disabled || draggingIdx.value !== idx) return;
   const el = ev.currentTarget as HTMLElement | null;
   if (!el) return;
   setSingleBlock(idx, computeWeightFromPointer(ev, el));
@@ -58,7 +60,8 @@ function onBarPointerUp(idx: number, ev: PointerEvent): void {
     <div
       v-for="(blk, idx) in blocks"
       :key="blk.id"
-      class="group relative flex min-w-0 h-full flex-1 flex-col items-center justify-end cursor-ns-resize"
+      class="group relative flex min-w-0 h-full flex-1 flex-col items-center justify-end"
+      :class="disabled ? 'cursor-default opacity-60' : 'cursor-ns-resize'"
       @pointerdown="onBarPointerDown(idx, $event)"
       @pointermove="onBarPointerMove(idx, $event)"
       @pointerup="onBarPointerUp(idx, $event)"
@@ -113,11 +116,12 @@ function onBarPointerUp(idx: number, ev: PointerEvent): void {
       <input
         :value="blk.weight"
         type="number"
+        :disabled="disabled"
         :aria-label="blk.label + ' weight'"
         step="0.05"
         min="0"
         max="2"
-        class="w-11 bg-transparent text-right font-mono text-caption text-base-content focus:outline-none"
+        class="w-11 bg-transparent text-right font-mono text-caption text-base-content focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
         @input="setSingleBlock(idx, Number(($event.target as HTMLInputElement).value))"
       />
     </div>

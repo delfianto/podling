@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toRef } from "vue";
+import { computed, toRef } from "vue";
 import { RotateCcw, Sparkles } from "@lucide/vue";
 import { BaseBadge, BaseButton } from "@/shared/ui";
 import { useBlockWeights } from "./use-block-weights";
@@ -19,6 +19,7 @@ const {
   resetAllBlocks,
   applyPresetCurve,
 } = useBlockWeights(toRef(props, "selectedLoraPath"));
+const editingDisabled = computed(() => loading.value || !props.selectedLoraPath);
 </script>
 <template>
   <div
@@ -44,21 +45,36 @@ const {
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <BaseButton size="compact" variant="ghost" @click="applyPresetCurve('identity')">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="editingDisabled"
+            @click="applyPresetCurve('identity')"
+          >
             <template #icon-left><Sparkles class="h-3 w-3 text-primary" /></template>
             <span>Lock Identity</span>
           </BaseButton>
-          <BaseButton size="compact" variant="ghost" @click="applyPresetCurve('style')">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="editingDisabled"
+            @click="applyPresetCurve('style')"
+          >
             <span>Style Only</span>
           </BaseButton>
-          <BaseButton size="compact" variant="ghost" @click="resetAllBlocks(1.0)">
+          <BaseButton
+            size="compact"
+            variant="ghost"
+            :disabled="editingDisabled"
+            @click="resetAllBlocks(1.0)"
+          >
             <template #icon-left><RotateCcw class="h-3 w-3" /></template>
             <span>Reset 1.0×</span>
           </BaseButton>
         </div>
       </div>
 
-      <BlockEqualizer :blocks="blocks" @change="setSingleBlock" />
+      <BlockEqualizer :blocks="blocks" :disabled="editingDisabled" @change="setSingleBlock" />
     </div>
 
     <!-- Right: Semantic Category Master Sliders & Surgical Export -->
@@ -90,11 +106,12 @@ const {
           <input
             :value="cat.master"
             type="range"
+            :disabled="editingDisabled"
             :aria-label="cat.name"
             min="0"
             max="2"
             step="0.05"
-            class="range range-xs range-primary w-full"
+            class="range range-xs range-primary w-full disabled:opacity-50"
             @input="setCategoryMaster(cat.id, Number(($event.target as HTMLInputElement).value))"
           />
         </div>

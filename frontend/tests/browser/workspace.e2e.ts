@@ -291,7 +291,10 @@ test("workbench exports the selected source with server block IDs and resets on 
   workerApi,
 }) => {
   await page.goto("/workbench");
+  const target = page.getByLabel("Target LoRA");
+  await expect(target).toHaveValue("/output/alpha.safetensors");
   const weight = page.locator('input[type="number"]').first();
+  await expect(weight).toBeEnabled();
   await weight.fill("1.25");
   await page.getByRole("button", { name: "Export weighted LoRA" }).click();
   await expect.poll(() => workerApi.writes.length).toBe(1);
@@ -306,7 +309,7 @@ test("workbench exports the selected source with server block IDs and resets on 
   const overwrite = page.getByRole("switch", { name: "Allow overwriting existing file" });
   await overwrite.click();
   await expect(overwrite).toBeChecked();
-  await page.getByLabel("Target LoRA").selectOption("/output/beta.safetensors");
+  await target.selectOption("/output/beta.safetensors");
   await expect(weight).toHaveValue("1");
   await expect(overwrite).not.toBeChecked();
   await page.getByRole("button", { name: "Profiler" }).click();
@@ -315,6 +318,33 @@ test("workbench exports the selected source with server block IDs and resets on 
   await page.getByRole("button", { name: "Metadata" }).click();
   await expect(page).toHaveURL(/tool=metadata/);
   await expect(page.getByLabel("Target LoRA")).toHaveValue("/output/beta.safetensors");
+});
+
+test("workbench locks block weight edits while the selected LoRA layout is loading", async ({
+  page,
+}) => {
+  let releaseFamily!: () => void;
+  const familyGate = new Promise<void>((resolve) => {
+    releaseFamily = resolve;
+  });
+  let familyRequested!: () => void;
+  const familySeen = new Promise<void>((resolve) => {
+    familyRequested = resolve;
+  });
+  await page.route("**/api/studio/lorafamily*", async (route) => {
+    familyRequested();
+    await familyGate;
+    await route.fulfill({ json: { key: family.key } });
+  });
+  await page.goto("/workbench");
+  await familySeen;
+  const weight = page.locator('input[type="number"]').first();
+  await expect(weight).toBeVisible();
+  await expect(weight).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export weighted LoRA" })).toBeDisabled();
+  releaseFamily();
+  await expect(weight).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Export weighted LoRA" })).toBeEnabled();
 });
 
 test("a rejected login stays on the gate until the session is established", async ({
