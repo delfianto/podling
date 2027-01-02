@@ -147,6 +147,22 @@ class DedupeTests(unittest.TestCase):
             self.assertEqual(result.groups[0].keep, "of_meridee_0001.png")
             self.assertEqual(result.groups[0].duplicates, ["FaceCrop_0001.png"])
 
+    def test_higher_resolution_preferred_over_filename_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ds"
+            _pattern(root / "max.png", size=(640, 480))
+            with Image.open(root / "max.png") as image:
+                image.resize((320, 240), Image.Resampling.LANCZOS).save(
+                    root / "big.png", format="PNG"
+                )
+
+            result = dedupe_dataset(root, dry_run=True)
+            self.assertEqual(result.near_duplicates, 1)
+            self.assertEqual(result.quarantined, 1)
+            self.assertEqual(len(result.groups), 1)
+            self.assertEqual(result.groups[0].keep, "max.png")
+            self.assertEqual(result.groups[0].duplicates, ["big.png"])
+
     def test_cli_dedupe_dry_run_returns_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
