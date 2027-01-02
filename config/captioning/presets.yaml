@@ -103,6 +103,7 @@ presets:
     label: Character LoRA Dual-GPU · Framing & Angle → Gemma 4 12B
     witnesses:
       - model: joycaption-beta-one
+        max_tokens: 2048
         prompt: >-
           You are captioning one image in a Character LoRA training set that mixes
           full shots and close-up face crops. Start with exact shot framing
@@ -124,6 +125,7 @@ presets:
           facial bone structure or fixed body proportions. Return only factual
           natural-language prose.
       - model: caprl-qwen3vl-4b
+        max_tokens: 2048
         prompt: >-
           Report specific visible facts for a Character LoRA dataset combining face
           crops and body shots. Lead with shot framing (close-up portrait,
@@ -141,6 +143,7 @@ presets:
           prose only.
     distill:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Merge the witness observations into one specific, detailed Character LoRA
         caption draft (60 to 110 words) in complete natural-language sentences.
@@ -155,6 +158,7 @@ presets:
         structure or fixed body proportions. Return only the draft prose.
     validate_image:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Verify the observations and draft against this exact image. Confirm the
         opening shot framing (never label a close-up face crop as full body) and
@@ -170,6 +174,7 @@ presets:
         natural-language sentences.
     format_caption:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
         Keep the exact opening shot framing and camera/head angle in both.
@@ -186,6 +191,7 @@ presets:
     label: Character LoRA Dual-GPU · Framing & Angle → Gemma 4 26B-A4B (FlashAlign)
     witnesses:
       - model: joycaption-beta-one
+        max_tokens: 2048
         prompt: >-
           You are captioning one image in a Character LoRA training set that mixes
           full shots and close-up face crops. Start with exact shot framing
@@ -207,6 +213,7 @@ presets:
           facial bone structure or fixed body proportions. Return only factual
           natural-language prose.
       - model: caprl-qwen3vl-4b
+        max_tokens: 2048
         prompt: >-
           Report specific visible facts for a Character LoRA dataset combining face
           crops and body shots. Lead with shot framing (close-up portrait,
@@ -224,6 +231,7 @@ presets:
           prose only.
     distill:
       model: gemma4-26b-a4b-fa
+      max_tokens: 2048
       prompt: >-
         Merge the witness observations into one specific, detailed Character LoRA
         caption draft (60 to 110 words) in complete natural-language sentences.
@@ -238,6 +246,7 @@ presets:
         structure or fixed body proportions. Return only the draft prose.
     validate_image:
       model: gemma4-26b-a4b-fa
+      max_tokens: 2048
       prompt: >-
         Verify the observations and draft against this exact image. Confirm the
         opening shot framing (never label a close-up face crop as full body) and
@@ -253,6 +262,7 @@ presets:
         natural-language sentences.
     format_caption:
       model: gemma4-26b-a4b-fa
+      max_tokens: 2048
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
         Keep the exact opening shot framing and camera/head angle in both.
@@ -269,6 +279,7 @@ presets:
     label: Character LoRA Dual-GPU · Framing & Angle → Gemma 4 31B (FlashAlign)
     witnesses:
       - model: joycaption-beta-one
+        max_tokens: 2048
         prompt: >-
           You are captioning one image in a Character LoRA training set that mixes
           full shots and close-up face crops. Start with exact shot framing
@@ -290,6 +301,7 @@ presets:
           facial bone structure or fixed body proportions. Return only factual
           natural-language prose.
       - model: caprl-qwen3vl-4b
+        max_tokens: 2048
         prompt: >-
           Report specific visible facts for a Character LoRA dataset combining face
           crops and body shots. Lead with shot framing (close-up portrait,
@@ -307,6 +319,7 @@ presets:
           prose only.
     distill:
       model: gemma4-31b-fa
+      max_tokens: 2048
       prompt: >-
         Merge the witness observations into one specific, detailed Character LoRA
         caption draft (60 to 110 words) in complete natural-language sentences.
@@ -321,6 +334,7 @@ presets:
         structure or fixed body proportions. Return only the draft prose.
     validate_image:
       model: gemma4-31b-fa
+      max_tokens: 2048
       prompt: >-
         Verify the observations and draft against this exact image. Confirm the
         opening shot framing (never label a close-up face crop as full body) and
@@ -336,6 +350,7 @@ presets:
         natural-language sentences.
     format_caption:
       model: gemma4-31b-fa
+      max_tokens: 2048
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
         Keep the exact opening shot framing and camera/head angle in both.
@@ -353,6 +368,7 @@ presets:
     onnx_tagger: wd-eva02-v3
     witnesses:
       - model: toriigate-0.5
+        max_tokens: 2048
         prompt: >-
           Caption this anime or illustration image for Character LoRA training.
           Start with exact shot framing (close-up portrait, head-and-shoulders,
@@ -365,6 +381,7 @@ presets:
           background objects, and art style factually. Do not write character
           names, trigger tokens, or quality tags. Return only the caption.
       - model: caprl-qwen3vl-4b
+        max_tokens: 2048
         prompt: >-
           Provide specific factual observations for this illustrated Character
           LoRA image. Lead with shot framing and camera/head angle. Detail exact
@@ -375,6 +392,7 @@ presets:
           factual prose only.
     distill:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Synthesize the witness observations and supplied booru_tags into one
         specific, detailed factual anime Character LoRA draft (60 to 110 words) in
@@ -386,6 +404,7 @@ presets:
         tokens, and quality buzzwords. Return only the draft prose.
     validate_image:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Check the observations, booru_tags, and draft directly against this image.
         Ensure shot framing matches the crop (never call a face crop full body),
@@ -396,6 +415,7 @@ presets:
         sentences.
     format_caption:
       model: gemma4-12b-heretic
+      max_tokens: 2048
       prompt: >-
         Return only a JSON object with two string keys, "short" and "taggy".
         Write a single concise factual sentence (18 to 30 words, strictly shorter
